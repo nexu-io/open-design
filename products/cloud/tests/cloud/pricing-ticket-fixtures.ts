@@ -62,7 +62,7 @@ export async function pricingFixture(config: AppConfig) {
   });
   const app = createAuthRoutes({ config, store, cache, amrIdentity });
 
-  return { app, headers, tickets, destination, reject: () => { rejectTicket = true; } };
+  return { app, headers, tickets, destination, product: config.APP_PRODUCT, reject: () => { rejectTicket = true; } };
 }
 
 export function registerPricingTicketTests(makeFixture: (billingReturn: boolean) => ReturnType<typeof pricingFixture>, origin: string) {
@@ -129,6 +129,66 @@ export function registerPricingTicketTests(makeFixture: (billingReturn: boolean)
       reject();
       const rejected = await app.request('/auth/upgrade-handoff?targetPath=/ja/pricing&studioReturnPage=/agent&requireAuth=1', { headers });
       assert.equal(rejected.status, 400);
+    });
+  }
+
+  for (const billingReturn of [false, true]) {
+    it(`deduplicates only matching product-prefixed UUIDs on oversized Pricing tickets (billing return ${billingReturn})`, async () => {
+      const { app, headers, tickets, product } = await makeFixture(billingReturn);
+      const entry = '12345678-1234-4234-8234-123456789012';
+      const send = async (length: number, overrides: Record<string, string> = {}) => {
+        const params = new URLSearchParams({
+          targetPath: '/ja/pricing', studioReturnPage: '/agent', entry_id: entry,
+          od_origin: product, od_entry_id: product + '-' + entry, ...overrides,
+        });
+        const path = billingReturn ? '/dashboard' : params.get('targetPath')!.slice(3);
+        const suffix = billingReturn ? '' : '&od_locale=ja';
+        const fixed = path + '?surface=&entry_id=' + params.get('entry_id') + '&od_origin=' + params.get('od_origin')
+          + '&od_entry_id=' + params.get('od_entry_id') + (billingReturn ? '&billing=plan' : '') + '&workspaceId=ws_active';
+        const padding = length - fixed.length - suffix.length;
+        params.set('surface', '€'.repeat(Math.floor(padding / 9)) + 'x'.repeat(padding % 9));
+        const response = await app.request('/auth/upgrade-handoff?' + params, { headers });
+        const ticket = tickets.at(-1)!;
+        // A ticket that already fits, with or without the optional hint, must remain byte-identical.
+        const base = fixed.replace('surface=', 'surface=' + encodeURIComponent(params.get('surface')!));
+        if (base.length <= 1024) {
+          assert.equal(ticket.targetPath, length <= 1024 ? base + suffix : base);
+        }
+        const target = new URL(ticket.targetPath, origin);
+        assert.equal(target.pathname, billingReturn ? '/dashboard' : '/pricing');
+        assert.equal(target.searchParams.get('billing'), billingReturn ? 'plan' : null);
+        assert.equal(target.searchParams.get('workspaceId'), 'ws_active');
+        assert.equal(target.searchParams.get('od_entry_id'), params.get('od_entry_id'));
+        assert.equal(target.searchParams.get('surface'), params.get('surface'));
+        assert.equal(ticket.billingReturnTo, billingReturn ? new URL('/agent?billingReturn=1', origin).href : undefined);
+        return { status: response.status, length: ticket.targetPath.length,
+          entry: target.searchParams.get('entry_id'), locale: target.searchParams.get('od_locale') };
+      };
+      const locale = billingReturn ? null : 'ja';
+      assert.deepEqual(await send(1024), { status: 302, length: 1024, entry, locale });
+      if (billingReturn) {
+        assert.deepEqual(await send(1025), { status: 302, length: 979, entry: null, locale });
+      } else {
+        assert.deepEqual(await send(1025), { status: 302, length: 1012, entry, locale: null });
+        assert.deepEqual(await send(1037), { status: 302, length: 1024, entry, locale: null });
+        assert.deepEqual(await send(1038), { status: 302, length: 992, entry: null, locale });
+      }
+      assert.deepEqual(await send(1070), { status: 302, length: 1024, entry: null, locale });
+      if (!billingReturn) {
+        assert.deepEqual(await send(1071), { status: 302, length: 1012, entry: null, locale: null });
+        assert.deepEqual(await send(1083), { status: 302, length: 1024, entry: null, locale: null });
+        assert.deepEqual(await send(1084, { targetPath: '/ja/pricing/' }), {
+          status: 302, length: 1024, entry: null, locale: null,
+        });
+      }
+      const rejected = 400;
+      assert.deepEqual(await send(1084), { status: rejected, length: 1038, entry: null, locale });
+      for (const overrides of [{ od_origin: 'different' }, { od_entry_id: product + '-different' },
+        { entry_id: 'custom', od_entry_id: product + '-custom' }] as Record<string, string>[]) {
+        assert.deepEqual(await send(1070, overrides), {
+          status: rejected, length: 1070, entry: overrides.entry_id ?? entry, locale,
+        });
+      }
     });
   }
 

@@ -297,6 +297,12 @@ spec:
                 configMapKeyRef:
                   name: openmotion-config
                   key: OPENDESIGN_API_URL
+            - name: AMR_IDENTITY_INTERNAL_URL
+              valueFrom:
+                configMapKeyRef:
+                  name: openmotion-config
+                  key: AMR_IDENTITY_INTERNAL_URL
+                  optional: true
             - name: AMR_API_INTERNAL_URL
               valueFrom:
                 configMapKeyRef:

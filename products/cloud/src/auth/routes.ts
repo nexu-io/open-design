@@ -2169,7 +2169,7 @@ export function createAuthRoutes(deps: AuthRoutesDeps): Hono<AuthEnv> {
       if (externalWorkspaceId) {
         ticketTarget.searchParams.set('workspaceId', externalWorkspaceId);
       }
-      if (publicPricing && !campaign) normalizePricingTicket(ticketTarget);
+      if (publicPricing) normalizePricingTicket(ticketTarget, deps.config.APP_PRODUCT);
       const billingReturnTo = externalWorkspaceId && ['/dashboard', '/wallet', '/subscription'].includes(ticketTarget.pathname)
         ? publicBillingReturn(deps.config, c.req.raw, returnPage)
         : undefined;

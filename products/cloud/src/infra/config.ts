@@ -196,6 +196,15 @@ const rawConfigSchema = z.object({
   MODEL_GATEWAY_MODE: z.enum(['opendesign', 'mock']).default('opendesign'),
   PILOT_URLS: optionalNonEmptyString,
   AMR_API_INTERNAL_URL: optionalUrl,
+  AMR_IDENTITY_INTERNAL_URL: z.string().trim().optional().transform(value => value || undefined).refine((value) => {
+    if (!value) return true;
+    // Match the raw origin before URL normalization can hide escapes or path segments.
+    const match = /^https?:\/\/([a-z0-9-]{1,63})\.([a-z0-9-]{1,63})\.svc(?:\.cluster\.local)?(?::([0-9]{1,5}))?\/?$/.exec(value);
+    if (!match) return false;
+    const [, service, namespace, port] = match;
+    return /^[a-z]/.test(service) && !service.endsWith('-') && !namespace.startsWith('-') && !namespace.endsWith('-') &&
+      (!port || (Number(port) > 0 && Number(port) <= 65535));
+  }, 'Expected an HTTP(S) Kubernetes Service origin with an optional port.'),
   OPENGAME_INTERNAL_API_TOKEN: optionalNonEmptyString.pipe(z.string().min(32).optional()),
   // Contract 1: Internal session resolution token shared across opengame-api, opendesign-api, and opentv-api.
   OPENGAME_SESSION_RESOLVE_TOKEN: optionalNonEmptyString.pipe(z.string().min(16).optional()),

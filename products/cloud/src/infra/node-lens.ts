@@ -250,12 +250,12 @@ export function lensRequestContextProvider(
   };
 }
 
-/** Normalize POST failures before Lens records the client span. */
+/** Keep account paths, workspace queries and raw transport exceptions out of outbound spans. */
 export function createIdentityFetch(lens: NodeLensClient, base: typeof fetch = fetch): typeof fetch {
-  return lens.createFetch({
-    spanNamePrefix: 'amr-identity',
+  const spanNamePrefix = 'amr-identity';
+  const oneTapFetch = lens.createFetch({
+    spanNamePrefix,
     fetchImpl: async (input, init) => {
-      if (init?.method !== 'POST') return base(input, init);
       try {
         return await base(input, init);
       } catch {
@@ -263,4 +263,22 @@ export function createIdentityFetch(lens: NodeLensClient, base: typeof fetch = f
       }
     },
   });
+  return (input, init) => {
+    if (init?.method === 'POST') return oneTapFetch(input, init);
+    const origin = new URL(input instanceof Request ? input.url : input).origin;
+    // Lens records its input URL. Only the underlying transport receives the actual lookup URL.
+    const traced = lens.createFetch({
+      spanNamePrefix,
+      fetchImpl: async (_origin, propagated) => {
+        try {
+          return await base(input, propagated);
+        } catch {
+          throw new Error('Account service request failed.');
+        }
+      },
+    });
+    return traced(origin, init);
+  };
 }
+
+export { createIdentityFetch as createAmrIdentityFetch };
