@@ -6,7 +6,15 @@ import {
   motion,
   useReducedMotion,
 } from "framer-motion"
-import { File as FileIcon, FileArchive, FileImage, FileText, RotateCw, UploadCloud, X } from "lucide-react"
+import {
+  RiCloseLine as X,
+  RiFileImageLine as FileImage,
+  RiFileLine as FileIcon,
+  RiFileTextLine as FileText,
+  RiFileZipLine as FileArchive,
+  RiRefreshLine as RotateCw,
+  RiUploadCloud2Line as UploadCloud,
+} from "open-design-ui/icons"
 import { cn } from "./cn"
 
 export interface FileDropPhysicsLabels {

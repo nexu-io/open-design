@@ -2,6 +2,8 @@ import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, subscribePrivateS
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
+import { Modal } from 'open-design-ui/modal';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import type { ScenarioDefinition, ScenarioStepDefinition } from '../../../shared/scenarios';
 import type { PoolItem, PoolRef, ScenarioBundleReceipt, ScenarioRun, ScenarioRunSummary, StepIteration } from '../../../shared/scenario-runs';
 import { buildScenarioRunProgress, type ScenarioLifecycleStatus, type ScenarioStepExecutionState } from '../../../shared/scenario-delivery';
@@ -66,7 +68,7 @@ import {
   studioInputFields,
   type ScenarioStudioExportState,
 } from './adsStudioViewHelpers';
-import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowRightSLine, RiArrowRightUpLine, RiCheckLine, RiCheckboxCircleLine, RiCloseLine, RiDownload2Line, RiEditLine, RiExternalLinkLine, RiEyeOffLine, RiFileCopyLine, RiFileTextLine, RiFilmLine, RiFullscreenLine, RiGlobalLine, RiHistoryLine, RiImage2Line, RiImageLine, RiInformationLine, RiLayoutGridLine, RiLink, RiLoader4Line, RiMovieLine, RiMusic2Line, RiPlayFill, RiSparklingLine, RiSubtractLine, RiUpload2Line } from 'open-design-ui/icons';
+import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowRightSLine, RiArrowRightUpLine, RiCheckboxCircleLine, RiCheckLine, RiCloseLine, RiDownload2Line, RiEditLine, RiErrorWarningLine, RiExternalLinkLine, RiEyeOffLine, RiFileCopyLine, RiFileTextLine, RiFilmLine, RiFullscreenLine, RiGlobalLine, RiHistoryLine, RiImage2Line, RiImageLine, RiInformationLine, RiLayoutGridLine, RiLink, RiLoader4Line, RiMovieLine, RiMusic2Line, RiPlayFill, RiSparklingLine, RiSubtractLine, RiUpload2Line } from 'open-design-ui/icons';
 export { readAgentTask } from './useScenarioAgentTask';
 export { deliverableState, restoredStatus, studioInputFields, type ScenarioStudioExportState } from './adsStudioViewHelpers';
 
@@ -371,7 +373,6 @@ export function ScenarioStudioView({
           : 'Brief pre-filled'),
       poster: seed.sourceTemplatePoster,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scenario.id]);
 
   const runIdRef = useRef(run?.id ?? null);
@@ -402,7 +403,6 @@ export function ScenarioStudioView({
     setValues(reset);
     setHandedOffAt(null);
     if (usesProduct) setProduct(productFor(run.brief));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fieldIds, run]);
 
   useEffect(() => {
@@ -1153,36 +1153,29 @@ export function ScenarioStudioView({
         {!isFocusSetup && <section className="om-ads-canvas" aria-label={isZh ? 'Campaign 物料墙' : 'Campaign Board'}>
           {showReferenceBoard && (
             <div className="om-ads-canvas-toolbar">
-              <div className="om-ads-filter-row" role="tablist" aria-label={isZh ? '按物料类型筛选' : 'Filter by deliverable'}>
-                <Button
-                  variant="plain"
-                  type="button"
-                  role="tab"
-                  aria-selected={activeKindFilter === 'all'}
-                  className="om-ads-filter-pill"
-                  onClick={() => setActiveKindFilter('all')}
-                >
-                  <span>{isZh ? '全部' : 'All'}</span>
-                  <small>{boardCards.length}</small>
-                </Button>
-                {availableKinds.map(kind => {
-                  const count = boardCards.filter(c => c.kind === kind).length;
-                  return (
-                    <Button
-                      key={kind}
-                      variant="plain"
-                      type="button"
-                      role="tab"
-                      aria-selected={activeKindFilter === kind}
-                      className="om-ads-filter-pill"
-                      onClick={() => setActiveKindFilter(kind)}
-                    >
-                      <span>{isZh ? KIND_LABELS[kind].zh : KIND_LABELS[kind].en}</span>
-                      <small>{count}</small>
-                    </Button>
-                  );
-                })}
-              </div>
+              <Tabs
+                variant="text"
+                size="mini"
+                value={activeKindFilter}
+                onValueChange={value => setActiveKindFilter(value as 'all' | CampaignCreativeKind)}
+                className="contents"
+              >
+                <TabsList className="om-ads-filter-row" aria-label={isZh ? '按物料类型筛选' : 'Filter by deliverable'}>
+                  <TabsTrigger value="all" className="om-ads-filter-pill">
+                    <span>{isZh ? '全部' : 'All'}</span>
+                    <small>{boardCards.length}</small>
+                  </TabsTrigger>
+                  {availableKinds.map(kind => {
+                    const count = boardCards.filter(c => c.kind === kind).length;
+                    return (
+                      <TabsTrigger key={kind} value={kind} className="om-ads-filter-pill">
+                        <span>{isZh ? KIND_LABELS[kind].zh : KIND_LABELS[kind].en}</span>
+                        <small>{count}</small>
+                      </TabsTrigger>
+                    );
+                  })}
+                </TabsList>
+              </Tabs>
 
               <div className="om-ads-toolbar-right">
                 <Button
@@ -1492,17 +1485,11 @@ export function ScenarioStudioView({
                 <div className="om-ads-zip-card" data-zip-export-card={exportState.status} role="status" aria-live="polite">
                   <div className="om-ads-zip-head">
                     <div className="om-ads-zip-status">
-                      <RemixIcon
-                        name={
-                          exportState.status === 'packing' || exportState.status === 'downloading'
-                            ? 'loader-4-line'
-                            : exportState.status === 'error' || exportState.status === 'expired'
-                              ? 'error-warning-line'
-                              : 'checkbox-circle-line'
-                        }
-                        size={15}
-                        className={exportState.status === 'packing' || exportState.status === 'downloading' ? 'om-scenario-spin' : undefined}
-                      />
+                      {exportState.status === 'packing' || exportState.status === 'downloading'
+                        ? <RiLoader4Line size={15} className="om-scenario-spin" />
+                        : exportState.status === 'error' || exportState.status === 'expired'
+                          ? <RiErrorWarningLine size={15} />
+                          : <RiCheckboxCircleLine size={15} />}
                       <strong>
                         {exportState.status === 'packing'
                           ? t('Packaging real artifact files and manifest…')
@@ -1576,71 +1563,44 @@ export function ScenarioStudioView({
 
               {/* Carrier Filter Tabs */}
               {hasRealOutputs && (
-                <div className="om-ads-delivery-tabs" role="tablist" aria-label={isZh ? '按载体筛选产物' : 'Filter deliverables by format'}>
-                  <Button
-                    variant="plain"
-                    type="button"
-                    role="tab"
-                    aria-selected={outputFilterTab === 'all'}
-                    className="om-ads-delivery-tab"
-                    onClick={() => setOutputFilterTab('all')}
-                  >
-                    <span>{t('All')}</span>
-                    <small>{groupedOutputs.totalVisible}</small>
-                  </Button>
-                  {groupedOutputs.videos.length > 0 && (
-                    <Button
-                      variant="plain"
-                      type="button"
-                      role="tab"
-                      aria-selected={outputFilterTab === 'video'}
-                      className="om-ads-delivery-tab"
-                      onClick={() => setOutputFilterTab('video')}
-                    >
-                      <span>{t('Shorts')}</span>
-                      <small>{groupedOutputs.videos.length}</small>
-                    </Button>
-                  )}
-                  {groupedOutputs.socialPosts.length > 0 && (
-                    <Button
-                      variant="plain"
-                      type="button"
-                      role="tab"
-                      aria-selected={outputFilterTab === 'social'}
-                      className="om-ads-delivery-tab"
-                      onClick={() => setOutputFilterTab('social')}
-                    >
-                      <span>{t('Social')}</span>
-                      <small>{groupedOutputs.socialPosts.length}</small>
-                    </Button>
-                  )}
-                  {groupedOutputs.images.length > 0 && (
-                    <Button
-                      variant="plain"
-                      type="button"
-                      role="tab"
-                      aria-selected={outputFilterTab === 'image'}
-                      className="om-ads-delivery-tab"
-                      onClick={() => setOutputFilterTab('image')}
-                    >
-                      <span>{t('Photos')}</span>
-                      <small>{groupedOutputs.images.length}</small>
-                    </Button>
-                  )}
-                  {groupedOutputs.pages.length > 0 && (
-                    <Button
-                      variant="plain"
-                      type="button"
-                      role="tab"
-                      aria-selected={outputFilterTab === 'page'}
-                      className="om-ads-delivery-tab"
-                      onClick={() => setOutputFilterTab('page')}
-                    >
-                      <span>{t('Landing page')}</span>
-                      <small>{groupedOutputs.pages.length}</small>
-                    </Button>
-                  )}
-                </div>
+                <Tabs
+                  variant="text"
+                  size="mini"
+                  value={outputFilterTab}
+                  onValueChange={value => setOutputFilterTab(value as typeof outputFilterTab)}
+                  className="contents"
+                >
+                  <TabsList className="om-ads-delivery-tabs" aria-label={isZh ? '按载体筛选产物' : 'Filter deliverables by format'}>
+                    <TabsTrigger value="all" className="om-ads-delivery-tab">
+                      <span>{t('All')}</span>
+                      <small>{groupedOutputs.totalVisible}</small>
+                    </TabsTrigger>
+                    {groupedOutputs.videos.length > 0 && (
+                      <TabsTrigger value="video" className="om-ads-delivery-tab">
+                        <span>{t('Shorts')}</span>
+                        <small>{groupedOutputs.videos.length}</small>
+                      </TabsTrigger>
+                    )}
+                    {groupedOutputs.socialPosts.length > 0 && (
+                      <TabsTrigger value="social" className="om-ads-delivery-tab">
+                        <span>{t('Social')}</span>
+                        <small>{groupedOutputs.socialPosts.length}</small>
+                      </TabsTrigger>
+                    )}
+                    {groupedOutputs.images.length > 0 && (
+                      <TabsTrigger value="image" className="om-ads-delivery-tab">
+                        <span>{t('Photos')}</span>
+                        <small>{groupedOutputs.images.length}</small>
+                      </TabsTrigger>
+                    )}
+                    {groupedOutputs.pages.length > 0 && (
+                      <TabsTrigger value="page" className="om-ads-delivery-tab">
+                        <span>{t('Landing page')}</span>
+                        <small>{groupedOutputs.pages.length}</small>
+                      </TabsTrigger>
+                    )}
+                  </TabsList>
+                </Tabs>
               )}
             </section>
           )}
@@ -2510,30 +2470,30 @@ export function ScenarioStudioView({
                   {/* Zone 1: Left-Aligned Compact Import Row */}
                   <div className="om-ads-rail-block">
                     <div className="om-ads-import-head">
-                      <div className="om-ads-source-switch" role="tablist" aria-label={t('Import mode')}>
-                        <Button
-                          variant="plain"
-                          type="button"
-                          role="tab"
-                          data-source-tab="url"
-                          aria-selected={importTab === 'url'}
-                          onClick={() => { setSourceMode('url'); setImportTab('url'); setShowPasteHelper(false); }}
-                        >
-                          <RiLink size={12} />
-                          <span>{t('Product link')}</span>
-                        </Button>
-                        <Button
-                          variant="plain"
-                          type="button"
-                          role="tab"
-                          data-source-tab="upload"
-                          aria-selected={importTab === 'upload'}
-                          onClick={() => { setSourceMode('upload'); setImportTab('upload'); setShowPasteHelper(false); }}
-                        >
-                          <RiUpload2Line size={12} />
-                          <span>{t('Upload photos')}</span>
-                        </Button>
-                      </div>
+                      <Tabs
+                        variant="text"
+                        size="mini"
+                        value={importTab}
+                        onValueChange={value => {
+                          if (value === 'url' || value === 'upload') {
+                            setSourceMode(value);
+                            setImportTab(value);
+                            setShowPasteHelper(false);
+                          }
+                        }}
+                        className="contents"
+                      >
+                        <TabsList className="om-ads-source-switch" aria-label={t('Import mode')}>
+                          <TabsTrigger value="url" data-source-tab="url">
+                            <RiLink size={12} />
+                            <span>{t('Product link')}</span>
+                          </TabsTrigger>
+                          <TabsTrigger value="upload" data-source-tab="upload">
+                            <RiUpload2Line size={12} />
+                            <span>{t('Upload photos')}</span>
+                          </TabsTrigger>
+                        </TabsList>
+                      </Tabs>
                       <Button
                         variant="plain"
                         type="button"
@@ -3147,8 +3107,16 @@ export function ScenarioStudioView({
 
       {/* Lightbox for zooming any reference card */}
       {lightboxCard && (
-        <div className="om-showcase-lightbox" role="dialog" aria-modal="true" onClick={() => setLightboxCard(null)}>
-          <div className="om-showcase-lightbox-inner" onClick={event => event.stopPropagation()}>
+        <Modal
+          open
+          title={`${isZh ? '静态示例 · ' : 'Static sample · '}${lightboxCard.headline} · ${lightboxCard.channelLabel}`}
+          footer={null}
+          className="om-od-modal-shell"
+          onOpenChange={open => {
+            if (!open) setLightboxCard(null);
+          }}
+        >
+          <div className="om-showcase-lightbox-inner w-[min(820px,calc(100vw-48px))]!">
             <header>
               <strong>{isZh ? '静态示例 · ' : 'Static sample · '}{lightboxCard.headline} · {lightboxCard.channelLabel}</strong>
               <Button variant="ghost" size="xs" icon={<RiCloseLine size={16} />} onClick={() => setLightboxCard(null)}>
@@ -3171,7 +3139,7 @@ export function ScenarioStudioView({
               </Button>
             </div>
           </div>
-        </div>
+        </Modal>
       )}
 
       {/* Real Generated Deliverable Preview Dialog */}

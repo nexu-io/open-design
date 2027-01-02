@@ -1,5 +1,6 @@
 import { Button } from 'open-design-ui/button';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Modal } from 'open-design-ui/modal';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { isEditableTemplate, type GalleryTemplate } from '../../../shared/catalog';
 import { useI18n } from '../i18n/I18n';
 import { Skeleton } from '../components/ui/Skeleton';
@@ -88,7 +89,9 @@ export function BrandStoriesDialog({ series, covered, onClose, onTemplate, onCom
   onTemplate: (item: GalleryTemplate, guide?: boolean) => void; onCompare: (purpose: string) => void;
 }) {
   const { t } = useI18n();
-  const dialog = useRef<HTMLDialogElement>(null), video = useRef<HTMLVideoElement>(null);
+  const dialog = useRef<HTMLDivElement>(null), video = useRef<HTMLVideoElement>(null);
+  const [dialogEl, setDialogEl] = useState<HTMLDivElement | null>(null);
+  const setDialogRef = useCallback((el: HTMLDivElement | null) => { dialog.current = el; setDialogEl(el); }, []);
   const [purpose, setPurpose] = useState('');
   const [notes, setNotes] = useState<{ id: string; value: BrandStoryNotes }>();
   const [progress, setProgress] = useState(0), [playing, setPlaying] = useState(false);
@@ -118,11 +121,10 @@ export function BrandStoriesDialog({ series, covered, onClose, onTemplate, onCom
   const chapters = storyChapterHighlights(selectedNotes?.chapters ?? []);
   const dated = chronology.map(brandWorkTime).filter((time): time is number => time !== undefined);
   const years = dated.length ? [...new Set(dated.map(time => new Date(time).getUTCFullYear()))].join(' — ') : undefined;
-  useEffect(() => { const node = dialog.current; node?.showModal(); return () => node?.close(); }, []);
   const shownView = useRef<string | undefined>(undefined), shownWork = useRef<string | undefined>(undefined);
   useEffect(() => {
     const report = () => {
-      if (!trackingView || capturing || covered || document.hidden || !dialog.current?.open || !selected) return;
+      if (!trackingView || capturing || covered || document.hidden || !selected) return;
       if (shownView.current !== trackingView.series_view_id) {
         shownView.current = trackingView.series_view_id; shownWork.current = undefined; reportSeriesShown(trackingView);
       }
@@ -159,7 +161,7 @@ export function BrandStoriesDialog({ series, covered, onClose, onTemplate, onCom
     document.addEventListener('visibilitychange', pause); return () => document.removeEventListener('visibilitychange', pause);
   }, []);
   useEffect(() => {
-    const node = dialog.current;
+    const node = dialogEl ?? dialog.current;
     if (!node) return;
     const duration = parseFloat(getComputedStyle(node).getPropertyValue('--motion-duration-slow')) / 1000 || .3;
     const start = performance.now();
@@ -173,7 +175,7 @@ export function BrandStoriesDialog({ series, covered, onClose, onTemplate, onCom
     };
     draw(start);
     return () => cancelAnimationFrame(request);
-  }, [selected?.id, reduced, motionTime]);
+  }, [selected?.id, reduced, motionTime, dialogEl]);
   const stop = () => { video.current?.pause(); };
   useEffect(() => {
     if (!selected?.motionDocumentUrl || capturing) return;
@@ -197,7 +199,20 @@ export function BrandStoriesDialog({ series, covered, onClose, onTemplate, onCom
   const choose = (item: GalleryTemplate) => { if (item.id === selected?.id) return; stop(); setSelectedId(item.id); reportSeriesClick(trackingView, 'select_work', item, { series_work_position: workPosition(item.id) }); recordBrandReview('brand_node', { brand: series.name, templateId: item.id }); };
   const openTemplate = (item: GalleryTemplate, guide = false) => { stop(); reportSeriesClick(trackingView, 'open_detail', item); recordBrandReview('brand_template', { brand: series.name, templateId: item.id, view: 'timeline' }); onTemplate(item, guide); };
   const purposeChange = (next: string) => { stop(); setPurpose(next); reportSeriesClick(trackingView, 'filter_option', undefined, { purpose: next || 'all', selected: Boolean(next) }); recordBrandReview('brand_purpose', { brand: series.name, purpose: next }); };
-  return <dialog ref={dialog} className={styles.storyDialog} aria-label={t('{brand} brand story', { brand: series.name })} onCancel={event => { event.preventDefault(); event.stopPropagation(); close(); }} onKeyDown={event => event.stopPropagation()}>
+  return (
+    <Modal
+      open
+      title={t('{brand} brand story', { brand: series.name })}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={open => { if (!open && !covered) close(); }}
+    >
+      <div
+        ref={setDialogRef}
+        data-open=""
+        className={`${styles.storyDialog} static!`}
+        onKeyDown={event => { if (event.key !== 'Escape') event.stopPropagation(); }}
+      >
     <header className={styles.storyHeader}><Button size="sm" variant="ghost" className="om-button h-auto" onClick={close}><RiArrowLeftLine size={17} className="motion-icon" />{t('Back to template library')}</Button><span className={styles.storyHeaderLabel}>{t('Brand release history')}</span><Button size="xs" variant="ghost" className="om-button om-icon-button" onClick={close} aria-label={t('Close brand story')} autoFocus icon={<RiCloseLine size={19} className="motion-icon" />} /></header>
     <div className={styles.storyIntro}>
       <div className={styles.brandHeading}><TemplateIdentity template={series.items[0]} brand /><h1>{series.name}</h1><span className={styles.brandMeta}>{t('{count} works', { count: series.items.length })}{years && <> · {years}</>}</span>{series.videoInsight && <p className={styles.brandDescription}>{series.videoInsight}</p>}</div>
@@ -214,5 +229,7 @@ export function BrandStoriesDialog({ series, covered, onClose, onTemplate, onCom
         {discoveryPurposes(selected)[0] && <Button variant="plain" className={styles.compareLink} onClick={() => { stop(); reportSeriesClick(trackingView, 'compare_brands', selected, { purpose: discoveryPurposes(selected)[0] }); recordBrandReview('brand_compare', { brand: series.name, templateId: selected.id }); onCompare(discoveryPurposes(selected)[0]); }}>{t('Compare {purpose} from other brands', { purpose: t(discoveryPurposes(selected)[0]) })}<RiArrowRightLine size={15} className="motion-icon" /></Button>}</div><BrandWorkActions key={selected.id} template={selected} trackingView={trackingView} onCopy={onCopy} onDownload={onDownload} onDetails={() => openTemplate(selected)} /></div>
       </section>}
     </div>
-  </dialog>;
+      </div>
+    </Modal>
+  );
 }

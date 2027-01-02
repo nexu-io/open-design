@@ -1,5 +1,6 @@
 import { Button } from 'open-design-ui/button';
-import { RiArrowDropDownLine } from 'open-design-ui/icons';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
+import { RiArrowDropDownLine, RiCheckLine, RiFileCodeLine, RiSparklingLine } from 'open-design-ui/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   HTML_COMMUNITY_BRAND_NAME,
@@ -143,23 +144,26 @@ export function CoverPreviewShowcase({
   return (
     <div className="om-html-cover-showcase" data-reveal={revealIndex}>
       {showSheen && <span className="om-html-cover-sheen" aria-hidden="true" />}
-      <div className="om-html-cover-tabs" role="tablist" aria-label={t('Live cover preview')}>
-        {COVER_TABS.map(tab => (
-          <Button
-            key={tab.id}
-            type="button"
-            size="sm"
-            variant="plain"
-            className="om-html-cover-tab"
-            data-active={coverTab === tab.id || undefined}
-            aria-selected={coverTab === tab.id}
-            role="tab"
-            onClick={() => handleSelectTab(tab.id)}
-          >
-            {t(tab.label)}
-          </Button>
-        ))}
-      </div>
+      <Tabs
+        variant="text"
+        size="mini"
+        value={coverTab}
+        onValueChange={next => handleSelectTab(next as CoverPreviewTab)}
+        className="contents"
+      >
+        <TabsList className="om-html-cover-tabs" aria-label={t('Live cover preview')} activateOnFocus>
+          {COVER_TABS.map(tab => (
+            <TabsTrigger
+              key={tab.id}
+              value={tab.id}
+              className="om-html-cover-tab"
+              data-active={coverTab === tab.id ? 'true' : undefined}
+            >
+              {t(tab.label)}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
 
       {coverTab === 'desktop' && (
         <div className="om-html-cover-browser">
@@ -314,7 +318,7 @@ export function HtmlUploadMetadataForm({
               <LiveCoverFrame src={draftPreview.src} srcDoc={draftPreview.srcDoc} title={draft.title || sourceSummaryLabel} category={draft.category} variant="mini" />
             </div>
             <div className="flex min-w-0 items-center gap-2">
-              <span className="om-html-ready-dot" aria-hidden="true"><RemixIcon name="check-line" size={13} /></span>
+              <span className="om-html-ready-dot" aria-hidden="true"><RiCheckLine size={13} /></span>
               <span className="min-w-0 truncate text-xs font-semibold text-text-0">{sourceSummaryLabel}</span>
             </div>
           </div>
@@ -327,7 +331,7 @@ export function HtmlUploadMetadataForm({
               <div className="om-html-preflight-head">
                 {hasNonIndexEntry && (
                   <span className="om-html-preflight-entry">
-                    <RemixIcon name="file-code-line" size={13} />
+                    <RiFileCodeLine size={13} />
                     <span>{t('Entry page')}: {preparedBundle.entryFile}</span>
                   </span>
                 )}
@@ -340,7 +344,7 @@ export function HtmlUploadMetadataForm({
             {preparedBundle.removedFileCount > 0 && (
               <>
                 <div className="om-html-preflight-opt">
-                  <RemixIcon name="sparkling-line" size={14} className="om-html-preflight-opt-icon" />
+                  <RiSparklingLine size={14} className="om-html-preflight-opt-icon" />
                   <span>
                     {t('Smart package: kept {kept} of {total} files · skipped {removed} unused ({saved} saved)', {
                       kept: preparedBundle.keptFileCount,
@@ -588,7 +592,7 @@ export function HtmlUploadMetadataForm({
               return (
                 <div key={`${displayName}-${file.size}-${idx}`} className="om-html-ready-banner">
                   <div className="flex min-w-0 flex-1 items-center gap-2">
-                    <span className="om-html-ready-dot" aria-hidden="true"><RemixIcon name="check-line" size={13} /></span>
+                    <span className="om-html-ready-dot" aria-hidden="true"><RiCheckLine size={13} /></span>
                     <span className="min-w-0 flex-1 truncate text-xs font-semibold text-text-0" title={label}>
                       {label}
                     </span>
@@ -603,7 +607,7 @@ export function HtmlUploadMetadataForm({
         ) : (
           <div className="om-html-ready-banner">
             <div className="flex min-w-0 flex-1 items-center gap-2">
-              <span className="om-html-ready-dot" aria-hidden="true"><RemixIcon name="check-line" size={13} /></span>
+              <span className="om-html-ready-dot" aria-hidden="true"><RiCheckLine size={13} /></span>
               <span className="min-w-0 flex-1 truncate text-xs font-semibold text-text-0" title={sourceSummaryLabel}>
                 {sourceSummaryLabel}
               </span>
@@ -620,7 +624,7 @@ export function HtmlUploadMetadataForm({
               <div className="om-html-preflight-head">
                 {hasNonIndexEntry && (
                   <span className="om-html-preflight-entry">
-                    <RemixIcon name="file-code-line" size={13} />
+                    <RiFileCodeLine size={13} />
                     <span>{t('Entry page')}: {preparedBundle.entryFile}</span>
                   </span>
                 )}
@@ -633,7 +637,7 @@ export function HtmlUploadMetadataForm({
             {preparedBundle.removedFileCount > 0 && (
               <>
                 <div className="om-html-preflight-opt">
-                  <RemixIcon name="sparkling-line" size={14} className="om-html-preflight-opt-icon" />
+                  <RiSparklingLine size={14} className="om-html-preflight-opt-icon" />
                   <span>
                     {t('Smart package: kept {kept} of {total} files · skipped {removed} unused ({saved} saved)', {
                       kept: preparedBundle.keptFileCount,
@@ -724,7 +728,7 @@ export function HtmlUploadMetadataForm({
                   onClick={() => setVisibility(opt.mode)}
                 >
                   <span className="om-html-visibility-check" aria-hidden="true">
-                    {active && <RemixIcon name="check-line" size={12} />}
+                    {active && <RiCheckLine size={12} />}
                   </span>
                   <span className="om-html-visibility-body">
                     <strong className="om-html-visibility-title">{t(opt.title)}</strong>

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Modal } from 'open-design-ui/modal';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import type { ChannelPlatform, FeishuRegistrationDomain } from '../../../../shared/channels';
 import type {
   ChannelSetupGuideResponse,
@@ -9,6 +10,7 @@ import type {
 } from '../../../../shared/prism-channel-guides';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiAlertLine, RiArrowDownSLine, RiArrowRightSLine, RiCheckLine, RiCloseLine, RiFileCopyLine, RiZoomInLine } from 'open-design-ui/icons';
 import { gatewayRequest } from '../gatewayClient';
 import { subscribePrivateAccountChanged } from '../swrCache';
 import { resolveConsoleLink } from './channelSettingsConfig';
@@ -195,18 +197,6 @@ export function ChannelSetupGuide({
   const modes = guide?.modes ?? [];
   const activeMode = modes.find((item) => item.id === activeModeId) ?? modes[0] ?? null;
 
-  useEffect(() => {
-    if (!lightbox) return;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setLightbox(null);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown, true);
-    return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [lightbox]);
-
   const permissionsBlock = feishuPermissionsJson ? (
     <div className="om-channel-guide-permissions">
       <div className="om-channel-guide-permissions-copy">
@@ -219,7 +209,7 @@ export function ChannelSetupGuide({
         className="om-button"
         onClick={() => void onCopyText(feishuPermissionsJson, t('Permissions JSON copied'))}
       >
-        <RemixIcon name="file-copy-line" size={13} />
+        <RiFileCopyLine size={13} />
         <span>{t('Copy permissions JSON')}</span>
       </Button>
     </div>
@@ -236,7 +226,7 @@ export function ChannelSetupGuide({
             aria-expanded={expanded}
             onClick={() => setExpanded((prev) => !prev)}
           >
-            <RemixIcon name={expanded ? 'arrow-down-s-line' : 'arrow-right-s-line'} size={15} />
+            {expanded ? <RiArrowDownSLine size={15} /> : <RiArrowRightSLine size={15} />}
             <span className="om-channel-guide-title">{t('Setup guide')}</span>
           </Button>
         </div>
@@ -264,7 +254,7 @@ export function ChannelSetupGuide({
           aria-expanded={expanded}
           onClick={() => setExpanded((prev) => !prev)}
         >
-          <RemixIcon name={expanded ? 'arrow-down-s-line' : 'arrow-right-s-line'} size={15} />
+          {expanded ? <RiArrowDownSLine size={15} /> : <RiArrowRightSLine size={15} />}
           <span className="om-channel-guide-title">{guide.title}</span>
         </Button>
       </div>
@@ -277,33 +267,37 @@ export function ChannelSetupGuide({
 
           {guide.pitfallCallout && (
             <div className="om-channel-guide-callout" role="note">
-              <RemixIcon name="alert-line" size={15} className="om-channel-guide-callout-icon" />
+              <RiAlertLine size={15} className="om-channel-guide-callout-icon" />
               <p>{renderGuideTextWithLinks(guide.pitfallCallout, platform, feishuDomain)}</p>
             </div>
           )}
 
           {modes.length > 1 && (
-            <div className="om-channel-guide-tabs" role="tablist" aria-label={t('Guide modes')}>
-              {modes.map((mode) => {
-                const selected = mode.id === activeMode.id;
-                return (
-                  <Button
-                    key={mode.id}
-                    variant="plain"
-                    type="button"
-                    role="tab"
-                    aria-selected={selected}
-                    data-active={selected ? 'true' : 'false'}
-                    className="om-channel-guide-tab"
-                    onClick={() => setActiveModeId(mode.id)}
-                  >
-                    <RemixIcon name={modeIconName(mode)} size={14} />
-                    <span>{mode.label}</span>
-                    {mode.badge && <span className="om-channel-guide-tab-badge">{mode.badge}</span>}
-                  </Button>
-                );
-              })}
-            </div>
+            <Tabs
+              variant="text"
+              size="mini"
+              value={activeMode.id}
+              onValueChange={(value) => setActiveModeId(String(value))}
+              className="contents"
+            >
+              <TabsList className="om-channel-guide-tabs" aria-label={t('Guide modes')}>
+                {modes.map((mode) => {
+                  const selected = mode.id === activeMode.id;
+                  return (
+                    <TabsTrigger
+                      key={mode.id}
+                      value={mode.id}
+                      data-active={selected ? 'true' : 'false'}
+                      className="om-channel-guide-tab"
+                    >
+                      <RemixIcon name={modeIconName(mode)} size={14} />
+                      <span>{mode.label}</span>
+                      {mode.badge && <span className="om-channel-guide-tab-badge">{mode.badge}</span>}
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
+            </Tabs>
           )}
 
           <div className="om-channel-guide-panel" role="tabpanel">
@@ -336,7 +330,7 @@ export function ChannelSetupGuide({
                     <ul className="om-channel-guide-checklist">
                       {step.checklist.map((item) => (
                         <li key={item}>
-                          <RemixIcon name="check-line" size={13} className="om-channel-guide-check-icon" />
+                          <RiCheckLine size={13} className="om-channel-guide-check-icon" />
                           <span>{renderGuideTextWithLinks(item, platform, feishuDomain)}</span>
                         </li>
                       ))}
@@ -361,7 +355,7 @@ export function ChannelSetupGuide({
                                 className="om-channels-tonal-btn om-channel-guide-copy-btn"
                                 onClick={() => void onCopyText(resolvedCommand, t('Command copied'))}
                               >
-                                <RemixIcon name="file-copy-line" size={13} />
+                                <RiFileCopyLine size={13} />
                                 <span>{t('Copy')}</span>
                               </Button>
                             </div>
@@ -398,7 +392,7 @@ export function ChannelSetupGuide({
                         }}
                       />
                       <span className="om-channel-guide-thumb-zoom" aria-hidden="true">
-                        <RemixIcon name="zoom-in-line" size={14} />
+                        <RiZoomInLine size={14} />
                       </span>
                     </Button>
                   )}
@@ -411,34 +405,29 @@ export function ChannelSetupGuide({
       )}
 
       {lightbox && (
-        <div
-          className="om-channel-lightbox"
-          role="dialog"
-          aria-modal="true"
-          aria-label={lightbox.alt}
-          tabIndex={-1}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') {
-              event.stopPropagation();
-              setLightbox(null);
-            }
+        <Modal
+          open
+          title={lightbox.alt}
+          footer={null}
+          className="om-od-modal-shell"
+          onOpenChange={(open) => {
+            if (!open) setLightbox(null);
           }}
-          onClick={() => setLightbox(null)}
         >
-          <div className="om-channel-lightbox-surface" onClick={(event) => event.stopPropagation()}>
+          <div className="om-channel-lightbox-surface">
             <div className="om-channel-lightbox-head">
               <span className="om-channel-lightbox-caption">{lightbox.alt}</span>
-              <IconButton
+              <Button variant="ghost"
                 type="button"
                 size="sm"
                 aria-label={t('Close preview')}
-                icon={<RemixIcon name="close-line" size={16} />}
+                icon={<RiCloseLine size={16} />}
                 onClick={() => setLightbox(null)}
               />
             </div>
             <img src={lightbox.url} alt={lightbox.alt} className="om-channel-lightbox-img" />
           </div>
-        </div>
+        </Modal>
       )}
     </div>
   );

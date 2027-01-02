@@ -1,9 +1,9 @@
 import { useRef, useState, type MouseEvent } from 'react';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Button } from 'open-design-ui/button';
 import type { EntitlementHookId as SharedEntitlementHookId } from '../../../../shared/entitlement-hooks';
 import type { V2Area, V2Element, V2HookId, V2OptionValue, V2Page, V2Studio } from '../../../../tracking/v2/enums.ts';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiCloseLine, RiFlashlightFill, RiFlashlightLine } from 'open-design-ui/icons';
 import { useV2RouteContext } from '../../router/V2RouteContext';
 import type { HostedSubscriptionAccount } from '../accountOffer';
 import {
@@ -218,7 +218,7 @@ export function HighArpuInlineBar({
     >
       <div className={styles.lead}>
         <span className={styles.icon} aria-hidden="true">
-          <RemixIcon name={campaign ? 'flashlight-fill' : 'flashlight-line'} size={13} />
+          {campaign ? <RiFlashlightFill size={13} /> : <RiFlashlightLine size={13} />}
         </span>
         <div className={styles.copyGroup}>
           <p className={styles.copy}>{copy}</p>
@@ -239,14 +239,14 @@ export function HighArpuInlineBar({
         >
           {ctaLabel}
         </a>
-        <IconButton
+        <Button
           size="sm"
           variant="plain"
           type="button"
           className={styles.dismiss}
           aria-label={t('Dismiss')}
           onClick={handleDismiss}
-          icon={<RemixIcon name="close-line" size={14} />}
+          icon={<RiCloseLine size={14} />}
         />
       </div>
     </div>

@@ -1,4 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
+import { Button } from 'open-design-ui/button';
+import { Checkbox } from 'open-design-ui/checkbox';
+import { Input } from 'open-design-ui/input';
+import { InputNumber } from 'open-design-ui/input-number';
+import { Modal } from 'open-design-ui/modal';
 import {
   BUILTIN_WORKFLOW_APPS,
   DRAMA_AD_MODEL_PRESETS,
@@ -273,14 +278,15 @@ export function App() {
         </div>
         <div className="wf-topbar-right">
           {activeApp.uiMode === 'drama_ad_workbench' && (
-            <button type="button" className="wf-btn" onClick={() => setQueueOpen((o) => !o)}>
+            <Button variant="plain" type="button" className="wf-btn" onClick={() => setQueueOpen((o) => !o)}>
               {t('24h Queue')} {pendingReviewRuns.length > 0 ? `(${t('Pending')} ${pendingReviewRuns.length})` : ''}
-            </button>
+            </Button>
           )}
-          <button type="button" className="wf-btn" onClick={() => setPricingOpen(true)}>
+          <Button variant="plain" type="button" className="wf-btn" onClick={() => setPricingOpen(true)}>
             {t('Slots')} <strong className="wf-mono">{`${bootstrap?.activeRuns ?? 0}/${bootstrap?.concurrencyLimit ?? 3}`}</strong>
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="plain"
             type="button"
             className="wf-btn"
             onClick={() => {
@@ -289,14 +295,15 @@ export function App() {
             }}
           >
             {t('Copy share link')}
-          </button>
+          </Button>
         </div>
       </header>
 
       {authRequired && (
         <div className="wf-banner" role="status">
           <span>{t('Sign in to OpenDesign to submit 24h cloud jobs and view your team queue.')}</span>
-          <button
+          <Button
+            variant="plain"
             type="button"
             className="wf-btn wf-btn-primary"
             onClick={() => {
@@ -308,7 +315,7 @@ export function App() {
             }}
           >
             {t('Sign in now')}
-          </button>
+          </Button>
         </div>
       )}
 
@@ -323,7 +330,8 @@ export function App() {
           <section className="wf-pane" aria-label={t('Script Intake')}>
             <div className="wf-pane-head">
               <strong>1 · {t('Script Intake')}</strong>
-              <button
+              <Button
+                variant="plain"
                 type="button"
                 className="wf-btn"
                 onClick={() => {
@@ -333,7 +341,7 @@ export function App() {
                 }}
               >
                 + {t('New script')}
-              </button>
+              </Button>
             </div>
 
             <div className="wf-pane-body">
@@ -345,7 +353,8 @@ export function App() {
                 className="wf-file-input"
                 onChange={onFileInputChange}
               />
-              <button
+              <Button
+                variant="plain"
                 type="button"
                 className="wf-drop"
                 onClick={() => fileInputRef.current?.click()}
@@ -353,26 +362,35 @@ export function App() {
                 onDrop={onDropFiles}
               >
                 {t('Drop DOCX / TXT · Auto-split batch')}
-              </button>
+              </Button>
 
               {drafts.length > 1 && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                   {drafts.map((d, i) => (
                     <div key={d.id} className="wf-card" data-active={String(d.id === activeDraft?.id)} style={{ padding: '6px 10px' }}>
                       <div className="wf-between">
-                        <label className="wf-row" style={{ flex: 1, cursor: 'pointer' }}>
-                          <input
-                            type="checkbox"
+                        <div className="wf-row" style={{ flex: 1, minWidth: 0 }}>
+                          <Checkbox
+                            aria-label={d.title.trim() || `Script ${i + 1}`}
                             checked={d.selected}
                             onChange={(e) =>
                               setDrafts((prev) => prev.map((x) => (x.id === d.id ? { ...x, selected: e.target.checked } : x)))
                             }
                           />
-                          <span onClick={() => setActiveDraftId(d.id)}>{d.title.trim() || `Script ${i + 1}`}</span>
-                        </label>
-                        <button
+                          <Button
+                            variant="plain"
+                            type="button"
+                            className="wf-script-title"
+                            onClick={() => setActiveDraftId(d.id)}
+                          >
+                            {d.title.trim() || `Script ${i + 1}`}
+                          </Button>
+                        </div>
+                        <Button
+                          variant="plain"
                           type="button"
                           className="wf-btn"
+                          aria-label={t('Remove')}
                           onClick={() => {
                             const next = drafts.filter((x) => x.id !== d.id);
                             setDrafts(next.length ? next : [{ id: 'initial', title: '', script: '', selected: true }]);
@@ -380,7 +398,7 @@ export function App() {
                           }}
                         >
                           ×
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   ))}
@@ -389,8 +407,8 @@ export function App() {
 
               {activeDraft && (
                 <div className="wf-card">
-                  <input
-                    className="wf-input"
+                  <Input
+                    className="wf-od-field"
                     value={activeDraft.title}
                     placeholder={t('Script title')}
                     onChange={(e) =>
@@ -424,7 +442,8 @@ export function App() {
                   <span className="wf-muted">{t('Zero dialogue alteration')}</span>
                 </div>
                 <div className="wf-tabs" style={{ width: '100%' }}>
-                  <button
+                  <Button
+                    variant="plain"
                     type="button"
                     className="wf-tab"
                     style={{ flex: 1 }}
@@ -432,8 +451,9 @@ export function App() {
                     onClick={() => setRunMode('confirm_turnaround')}
                   >
                     {t('Review cast first')}
-                  </button>
-                  <button
+                  </Button>
+                  <Button
+                    variant="plain"
                     type="button"
                     className="wf-tab"
                     style={{ flex: 1 }}
@@ -441,7 +461,7 @@ export function App() {
                     onClick={() => setRunMode('auto')}
                   >
                     {t('Full auto 24h')}
-                  </button>
+                  </Button>
                 </div>
 
                 <label>
@@ -460,7 +480,7 @@ export function App() {
                 <div>
                   <div className="wf-between" style={{ marginBottom: 4 }}>
                     <label htmlFor="wf-video-model" className="wf-muted">{t('Video model engine')}</label>
-                    <button type="button" className="wf-tab" onClick={() => setPricingOpen(true)}>{t('Compare pricing')}</button>
+                    <Button variant="plain" type="button" className="wf-tab" onClick={() => setPricingOpen(true)}>{t('Compare pricing')}</Button>
                   </div>
                   <select
                     id="wf-video-model"
@@ -479,8 +499,8 @@ export function App() {
                   </select>
                 </div>
 
-                <input
-                  className="wf-input"
+                <Input
+                  className="wf-od-field"
                   value={adaptationNote}
                   placeholder={t('Adaptation note (optional)')}
                   onChange={(e) => setAdaptationNote(e.target.value)}
@@ -497,7 +517,8 @@ export function App() {
                     })
                   : t('Est. total ${total} · Charged on success', { total: estimate.totalUsd.toFixed(2) })}
               </div>
-              <button
+              <Button
+                variant="plain"
                 type="button"
                 className="wf-btn wf-btn-primary"
                 disabled={submitting || selectedDrafts.length === 0}
@@ -508,7 +529,7 @@ export function App() {
                   : runMode === 'confirm_turnaround'
                     ? t('Generate turnarounds & queue ({count})', { count: selectedDrafts.length })
                     : t('Submit 24h auto batch ({count})', { count: selectedDrafts.length })}
-              </button>
+              </Button>
             </div>
           </section>
 
@@ -521,20 +542,21 @@ export function App() {
                     <option value="team">{t('Team')}</option>
                     <option value="mine">{t('Mine')}</option>
                   </select>
-                  <button type="button" className="wf-btn" onClick={() => void loadAll()}>{t('Refresh')}</button>
+                  <Button variant="plain" type="button" className="wf-btn" onClick={() => void loadAll()}>{t('Refresh')}</Button>
                 </div>
               </div>
               <div className="wf-pane-body">
                 <div className="wf-tabs" style={{ flexWrap: 'wrap' }}>
                   {(['all', 'review', 'running', 'done', 'failed'] as const).map((key) => (
-                    <button key={key} type="button" className="wf-tab" data-active={queueFilter === key} onClick={() => setQueueFilter(key)}>
+                    <Button variant="plain" key={key} type="button" className="wf-tab" data-active={queueFilter === key} onClick={() => setQueueFilter(key)}>
                       {key === 'all' ? t('All') : key === 'review' ? t('Pending') : key === 'running' ? t('Running') : key === 'done' ? t('Done') : t('Failed')}
-                    </button>
+                    </Button>
                   ))}
                 </div>
 
                 {pendingReviewRuns.length > 1 && (
-                  <button
+                  <Button
+                    variant="plain"
                     type="button"
                     className="wf-btn wf-btn-primary"
                     onClick={() =>
@@ -548,7 +570,7 @@ export function App() {
                     }
                   >
                     {t('Approve all pending ({count})', { count: pendingReviewRuns.length })}
-                  </button>
+                  </Button>
                 )}
 
                 {filteredRuns.length === 0 ? (
@@ -680,55 +702,51 @@ export function App() {
       )}
 
       {pricingOpen && (
-        <div className="wf-modal-backdrop" onClick={() => setPricingOpen(false)}>
-          <div className="wf-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="wf-between">
-              <strong>{t('Pricing Comparison')}</strong>
-              <button type="button" className="wf-btn" onClick={() => setPricingOpen(false)}>{t('Close')}</button>
-            </div>
-            <table className="wf-table">
-              <thead>
-                <tr>
-                  <th>Model</th>
-                  <th>Resolution</th>
-                  <th>Est. Total</th>
-                  <th>Use Case</th>
+        <Modal
+          open
+          size="lg"
+          title={t('Pricing Comparison')}
+          footer={null}
+          labels={{ close: t('Close') }}
+          onOpenChange={(next) => {
+            if (!next) setPricingOpen(false);
+          }}
+        >
+          <table className="wf-table">
+            <thead>
+              <tr>
+                <th>Model</th>
+                <th>Resolution</th>
+                <th>Est. Total</th>
+                <th>Use Case</th>
+              </tr>
+            </thead>
+            <tbody>
+              {DRAMA_AD_MODEL_PRESETS.map((p) => (
+                <tr key={p.id}>
+                  <td>{p.label}</td>
+                  <td>{p.resolution}</td>
+                  <td className="wf-mono">${(p.castUsd + p.videoUsd).toFixed(2)}</td>
+                  <td>{p.useCase}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {DRAMA_AD_MODEL_PRESETS.map((p) => (
-                  <tr key={p.id}>
-                    <td>{p.label}</td>
-                    <td>{p.resolution}</td>
-                    <td className="wf-mono">${(p.castUsd + p.videoUsd).toFixed(2)}</td>
-                    <td>{p.useCase}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+              ))}
+            </tbody>
+          </table>
+        </Modal>
       )}
 
       {cloneOpen && selectedRun && (
-        <div className="wf-modal-backdrop" onClick={() => setCloneOpen(false)}>
-          <div className="wf-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="wf-between">
-              <strong>{t('Clone Variants')}</strong>
-              <button type="button" className="wf-btn" onClick={() => setCloneOpen(false)}>{t('Close')}</button>
-            </div>
-            <label>
-              <div className="wf-muted" style={{ marginBottom: 4 }}>Count (1–20)</div>
-              <input
-                type="number"
-                min={1}
-                max={20}
-                className="wf-input"
-                value={cloneCount}
-                onChange={(e) => setCloneCount(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}
-              />
-            </label>
-            <button
+        <Modal
+          open
+          size="sm"
+          title={t('Clone Variants')}
+          labels={{ close: t('Close') }}
+          onOpenChange={(next) => {
+            if (!next) setCloneOpen(false);
+          }}
+          footer={
+            <Button
+              variant="plain"
               type="button"
               className="wf-btn wf-btn-primary"
               onClick={() =>
@@ -748,9 +766,20 @@ export function App() {
               }
             >
               {t('Generate Variants')}
-            </button>
-          </div>
-        </div>
+            </Button>
+          }
+        >
+          <label>
+            <div className="wf-muted" style={{ marginBottom: 'var(--od-space-4)' }}>Count (1–20)</div>
+            <InputNumber
+              min={1}
+              max={20}
+              className="wf-od-field"
+              value={cloneCount}
+              onValueChange={(next) => setCloneCount(Math.max(1, Math.min(20, next ?? 1)))}
+            />
+          </label>
+        </Modal>
       )}
     </div>
   );

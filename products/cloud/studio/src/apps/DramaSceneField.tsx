@@ -8,7 +8,7 @@ import { assetMediaUrl } from '../../../shared/asset-library';
 import type { Model } from '../../../shared/gateway';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiCloseLine, RiImageLine, RiUpload2Line } from 'open-design-ui/icons';
 import { fmtUsd, type PlannedDraft } from './dramaAdHelpers';
 import type { useDramaScene } from './useDramaScene';
 
@@ -84,14 +84,14 @@ export function DramaSceneField({
         </>
       ) : !busy && (
         <div className="flex flex-wrap items-center">
-          <Button variant="ghost" size="sm" type="button" icon={<RemixIcon name="upload-2-line" size={14} />}
+          <Button variant="ghost" size="sm" type="button" icon={<RiUpload2Line size={14} />}
             onClick={() => file.current?.click()}>{t('Upload scene image')}</Button>
-          <Button variant="ghost" size="sm" type="button" icon={<RemixIcon name="image-line" size={14} />}
+          <Button variant="ghost" size="sm" type="button" icon={<RiImageLine size={14} />}
             onClick={() => setReview(scope)}>{t('Generate scene image')}</Button>
           {photo && (
             <Tooltip label={t('Remove scene image')}>
               <Button variant="ghost" type="button" size="sm" aria-label={t('Remove scene image')}
-                onClick={() => onSceneUpload(null)} icon={<RemixIcon name="close-line" size={14} />} />
+                onClick={() => onSceneUpload(null)} icon={<RiCloseLine size={14} />} />
             </Tooltip>
           )}
         </div>

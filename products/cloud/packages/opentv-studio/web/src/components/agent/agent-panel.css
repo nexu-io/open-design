@@ -2336,7 +2336,7 @@
   color: var(--otv-text-1);
 }
 
-.otv-choice-step-pill[data-active='true'] {
+.otv-choice-step-pill[data-active] {
   background: var(--otv-nav-selected);
   color: var(--otv-text-1);
   font-weight: 600;

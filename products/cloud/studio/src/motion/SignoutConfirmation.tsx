@@ -1,5 +1,5 @@
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../i18n/I18n';
 import { subscribePrivateStorageInvalidation } from './swrCache';
@@ -25,12 +25,19 @@ export function SignoutConfirmation({ children }: { children: ReactNode }) {
       },
     };
   });
-  function dismiss() {
+  function dismiss(restoreFocus = true) {
     pending.current = null;
     setOpen(false);
+    const target = returnFocus.current;
+    returnFocus.current = null;
+    if (restoreFocus && target) {
+      window.requestAnimationFrame(() => {
+        if (target.isConnected) target.focus();
+      });
+    }
   }
   useEffect(() => subscribePrivateStorageInvalidation(leaving => {
-    if (leaving && pending.current) dismiss();
+    if (leaving && pending.current) dismiss(false);
   }), []);
   useEffect(() => registerDraftSource({
     workspace: true,
@@ -41,25 +48,29 @@ export function SignoutConfirmation({ children }: { children: ReactNode }) {
   }), [registry]);
   function confirm() {
     const signOut = pending.current;
-    dismiss();
+    dismiss(false);
     signOut?.();
   }
   return <UnsentContent.Provider value={registry}>
     {children}
-    {open && <Dialog.Root open onOpenChange={next => { if (!next) dismiss(); }}>
-      <Dialog.Portal>
-        <Dialog.Backdrop forceRender className="hf-overlay-backdrop om-settings-backdrop [--motion-glass-backdrop:var(--motion-dialog-backdrop)]" />
-        <Dialog.Popup data-feedback-modal className="om-dialog om-settings-dialog"
-          finalFocus={returnFocus} onKeyDown={event => event.stopPropagation()}>
-          <header><Dialog.Title className="om-subtitle">{t('Sign out with unsent content?')}</Dialog.Title></header>
-          <Dialog.Description className="om-muted">{t('You may lose your unsent text and attachments.')}</Dialog.Description>
-          <footer className="mt-4 flex justify-end gap-2">
-            <Button type="button" variant="ghost" onClick={dismiss}>{t('Cancel')}</Button>
-            <Button type="button" variant="primary" onClick={confirm}>{t('Sign out')}</Button>
-          </footer>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>}
+    {open && <Modal
+      open
+      size="sm"
+      className="translate-none om-dialog om-settings-dialog"
+      title={t('Sign out with unsent content?')}
+      labels={{ close: t('Close') }}
+      onOpenChange={next => { if (!next) dismiss(); }}
+      footer={
+        <>
+          <Button type="button" variant="ghost" onClick={() => dismiss()}>{t('Cancel')}</Button>
+          <Button type="button" variant="primary" onClick={confirm}>{t('Sign out')}</Button>
+        </>
+      }
+    >
+      <div className="contents" onKeyDown={event => { if (event.key !== 'Escape') event.stopPropagation(); }}>
+        <p className="om-muted m-0">{t('You may lose your unsent text and attachments.')}</p>
+      </div>
+    </Modal>}
   </UnsentContent.Provider>;
 }
 

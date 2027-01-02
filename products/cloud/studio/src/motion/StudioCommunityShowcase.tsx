@@ -3,6 +3,7 @@ import type { useMediaCatalog } from './useMediaCatalog';
 import './sceneDiscovery.css';
 import './studioCommunityShowcase.css';
 import { Button, buttonBase, buttonSizes } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { useI18n } from '../i18n/I18n';
 import { ensureLocaleNamespaces } from '../i18n/messages';
@@ -338,45 +339,53 @@ export function StudioCommunityShowcase({
 
   const campaignActive = isSeedance26(selectedTarget?.id);
   const communityHeader = useSeedanceImpression('community', visible && campaignActive);
+  const activeHubValue = selectedTarget?.id ?? '__all__';
   const modelSwitcher = (
     <div className="om-studio-community-bar" ref={communityHeader} data-hub={campaignActive ? selectedTarget?.id : undefined}>
-      <div className="om-studio-community-models" role="tablist" aria-label={t('Community models')}>
-        <Button
-          type="button"
-          variant="plain"
-          role="tab"
-          aria-selected={!selectedTarget}
-          className="om-studio-community-model-tab"
-          data-active={!selectedTarget ? 'true' : undefined}
-          onClick={() => onSelectHub(null)}
-        >
-          <RiApps2Line size={14} />
-          <span>{t('All models')}</span>
-        </Button>
-        {modelHubsForModality.map(({ target, hub }) => {
-          const active = selectedTarget?.id === target.id;
-          return (
-            <Button
-              key={target.id}
-              type="button"
-              variant="plain"
-              role="tab"
-              aria-selected={active}
-              className="om-studio-community-model-tab"
-              data-active={active ? 'true' : undefined}
-              onClick={() => {
-                if (!active && isSeedance26(target.id)) {
-                  reportHubClick(target.id, 'hub_header', 'community_tab', { signedIn });
-                }
-                onSelectHub(target.id);
-              }}
-            >
-              <ModelAvatar name={hub.latestModel} modelId={target.id} preferMark />
-              <span>{hub.latestModel}</span>
-            </Button>
-          );
-        })}
-      </div>
+      <Tabs
+        variant="text"
+        size="mini"
+        value={activeHubValue}
+        onValueChange={next => {
+          const nextId = String(next);
+          if (nextId === '__all__') {
+            onSelectHub(null);
+            return;
+          }
+          if (isMediaShowcaseHubId(nextId)) {
+            if (isSeedance26(nextId)) {
+              reportHubClick(nextId, 'hub_header', 'community_tab', { signedIn });
+            }
+            onSelectHub(nextId);
+          }
+        }}
+        className="contents"
+      >
+        <TabsList className="om-studio-community-models" aria-label={t('Community models')} activateOnFocus={false}>
+          <TabsTrigger
+            value="__all__"
+            className="om-studio-community-model-tab"
+            data-active={!selectedTarget ? 'true' : undefined}
+          >
+            <RiApps2Line size={14} />
+            <span>{t('All models')}</span>
+          </TabsTrigger>
+          {modelHubsForModality.map(({ target, hub }) => {
+            const active = selectedTarget?.id === target.id;
+            return (
+              <TabsTrigger
+                key={target.id}
+                value={target.id}
+                className="om-studio-community-model-tab"
+                data-active={active ? 'true' : undefined}
+              >
+                <ModelAvatar name={hub.latestModel} modelId={target.id} preferMark />
+                <span>{hub.latestModel}</span>
+              </TabsTrigger>
+            );
+          })}
+        </TabsList>
+      </Tabs>
     </div>
   );
 

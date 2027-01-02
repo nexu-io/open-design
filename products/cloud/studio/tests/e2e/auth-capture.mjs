@@ -28,6 +28,7 @@ const { output } = await build({
   },
 });
 const entry = output.find(file => file.isEntry).fileName;
+const styles = output.filter(file => file.fileName.endsWith('.css')).map(file => `<link rel="stylesheet" href="/${file.fileName}">`).join('');
 const email = 'fixtureMailbox@example.invalid';
 const password = 'fixtureVisiblePassword';
 const otp = '847193';
@@ -64,7 +65,7 @@ const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'text/html');
     const receiver = '127.0.0.1:' + sink.address().port;
     response.setHeader('Content-Security-Policy', `default-src 'self'; connect-src 'self' http://${receiver}; style-src 'self' 'unsafe-inline'; object-src 'none'`);
-    return response.end(`<meta name="openmotion-auth" ${register ? 'data-hosted-popup-origin="https://id.example.test"' : 'data-embedded-auth="1"'}>
+    return response.end(`<meta name="openmotion-auth" ${register ? 'data-hosted-popup-origin="https://id.example.test"' : 'data-embedded-auth="1"'}>${styles}
       <body data-sink="${receiver}">
       <div id="root"></div><button id="outside">Public control</button><script type="module" src="/${entry}"></script>`);
   }
@@ -139,16 +140,18 @@ try {
         await page.evaluate(async urls => {
           window.finishModalTest = await (await window.finishCaptureTest)(urls);
         }, checks.map(item => item.url));
-        const dialog = page.locator('dialog[open]');
+        const dialog = page.locator('[data-slot="modal-panel"]:has(.om-embedded-auth)');
+        const backdrop = page.locator('[data-slot="modal-backdrop"]');
         await dialog.locator('form').waitFor();
-        await dialog.evaluate(node => {
+        await backdrop.evaluate(node => {
+          window.__privateBackdropHit = '';
           node.setAttribute('data-tracert-click', 'privateDialog');
-          node.addEventListener('click', event => { if (event.target === node) node.dataset.hit = 'yes'; });
+          node.addEventListener('click', event => { if (event.target === node) window.__privateBackdropHit = 'yes'; });
         });
         const bounds = await dialog.boundingBox();
         assert.ok(bounds && (bounds.x > 2 || bounds.y > 2));
         await page.mouse.click(2, 2);
-        assert.equal(await dialog.getAttribute('data-hit'), 'yes');
+        assert.equal(await page.evaluate(() => window.__privateBackdropHit), 'yes');
         await page.evaluate(() => window.finishModalTest());
         // The auth root in a query must keep ordinary correlation, even with no trailing slash.
         const catalogReturn = catalogPath + '?next=/auth';

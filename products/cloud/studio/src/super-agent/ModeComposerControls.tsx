@@ -54,7 +54,7 @@ import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 import { DESIGN_DECK_ITEMS, DesignDeckArtwork } from './DesignModuleDeck';
 import type { ResourceCategoryTab } from './ResourcePickerDialog';
 
-import { RiArrowDownSLine, RiArrowRightUpLine, RiBarChartBoxLine, RiBookOpenLine, RiBrushLine, RiCheckLine, RiClapperboardLine, RiCodeSSlashLine, RiFileTextLine, RiFocus3Line, RiFolderLine, RiGlobalLine, RiImageLine, RiLandscapeLine, RiLayout2Line, RiLayoutLine, RiMovieLine, RiPaletteLine, RiSettings3Line, RiSlideshowLine, RiStackLine } from 'open-design-ui/icons';
+import { RiArrowDownSLine, RiArrowRightUpLine, RiBarChartBoxLine, RiBookOpenLine, RiBrushLine, RiCheckLine, RiClapperboardLine, RiCodeSSlashLine, RiEqualizerLine, RiFileTextLine, RiFocus3Line, RiFolderLine, RiGlobalLine, RiImageLine, RiLandscapeLine, RiLayout2Line, RiLayoutLine, RiMovieLine, RiPaletteLine, RiSettings3Line, RiSlideshowLine, RiStackLine } from 'open-design-ui/icons';
 export * from './modeComposerHelpers';
 import {
   AUDIO_TYPE_LABELS,
@@ -2568,7 +2568,7 @@ export function ModeComposerControls({
             disabled={disabled}
           >
             {modeId === 'motion'
-              ? <RemixIcon name="equalizer-line" size={16} />
+              ? <RiEqualizerLine size={16} />
               : <RiMovieLine size={13} />}
             <span className="om-sa-mode-param-label">{parameterLabel}</span>
             {modeId !== 'motion' && <RiArrowDownSLine size={14} />}

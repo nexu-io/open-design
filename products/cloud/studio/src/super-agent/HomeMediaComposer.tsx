@@ -6,6 +6,7 @@ import { type RefObject, useMemo, useRef, useState } from 'react';
 import { Menu, MenuGroup, MenuItem } from '../components/ui/Menu';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
+import { RiArrowDownSLine, RiCheckLine } from 'open-design-ui/icons';
 import type { AssetDraft } from '../motion/AssetComposer';
 import { AssetsPage } from '../motion/AssetsPage';
 import { clearGuestStudioAutoSubmit, clearPersistedStudioDraft, readPersistedStudioDrafts, savePersistedStudioDraft } from '../motion/authRecoveryStore';
@@ -174,13 +175,13 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       trigger={<Button variant="plain" type="button" className="om-creation-mode-trigger">
         <RemixIcon name={audioTool?.icon ?? featureIcon(destination.scene)} size={16} />
         {audioTool ? t(audioTool.label) : label(destination.scene)}
-        <RemixIcon name="arrow-down-s-line" size={14} />
+        <RiArrowDownSLine size={14} />
       </Button>}>
       <MenuGroup>
         {tools.map(item => (
           <MenuItem key={item.id} data-creation-option={item.id} data-selected={item.id === toolId || undefined}
             icon={<RemixIcon name={item.icon} size={16} />} onClick={item.select}>
-            <span className="om-creation-mode-choice">{item.label}{item.id === toolId && <RemixIcon name="check-line" size={17} />}</span>
+            <span className="om-creation-mode-choice">{item.label}{item.id === toolId && <RiCheckLine size={17} />}</span>
           </MenuItem>
         ))}
       </MenuGroup>

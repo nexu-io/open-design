@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Button } from 'open-design-ui/button';
 import { OdiAvatar, odiClipDuration, type OdiState } from '../../../packages/design-system/react/OdiAvatar';
 import { Popover } from '../components/ui/Popover';
 import { useI18n } from '../i18n/I18n';
@@ -64,7 +64,7 @@ export function PersonalAgentAvatar(props: Props) {
       renderPanel={<div data-centered={props.greeting || undefined} />}
       className="om-pa-material-popup"
       trigger={
-        <IconButton
+        <Button
           ref={button}
           type="button"
           variant="plain"

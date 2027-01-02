@@ -229,8 +229,10 @@ async function run(browser, scenario, mobile, t) {
       if (path === '/agent') return html(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="od-public-base" content="/studio" data-origin="${studio}" data-api="/studio" data-auth="/studio" data-assets="/studio">
         <meta name="auth-fixture" data-hosted-popup-issuer="${api}" ${origin ? 'data-hosted-popup-origin="' + origin + '"' : ''}>
+        <link rel="stylesheet" href="/modal.css">
         ${scenario === 'beacon' ? inject : ''}<textarea>my draft</textarea><main></main><script type="module" src="/app.js"></script>`,
         scenario === 'beacon' ? policy(true) : undefined);
+      if (path === '/modal.css') return route.fulfill({ contentType: 'text/css', body: '[data-slot="modal-panel"]{position:fixed;inset:0;z-index:50;overflow:auto;}' });
       if (path === '/app.js') return route.fulfill({ contentType: 'text/javascript', body: outputFiles[0].text });
       if (path === '/auth/login') {
         if (url.searchParams.get('prompt') === 'none') {
@@ -404,7 +406,7 @@ async function run(browser, scenario, mobile, t) {
       if (scenario === 'providers-offline') assert.equal(providerLoads, 2);
       if (!scenario.startsWith('script-')) await address.fill(email);
       if (scenario === 'email-only') assert.equal(await page.locator('[data-auth-provider]').count(), 0);
-      const protectedDialog = page.locator('dialog[data-studio-auth-private][data-tracert-ignore][data-tracert-mask]' +
+      const protectedDialog = page.locator('[role="dialog"] [data-studio-auth-private][data-tracert-ignore][data-tracert-mask]' +
         '[data-ph-no-capture][data-clarity-mask="true"][data-sentry-block][data-sentry-mask]');
       assert.equal(await protectedDialog.locator('input[type=email]').count(), 1);
       const retry = page.getByRole('button', { name: 'Retry', exact: true });

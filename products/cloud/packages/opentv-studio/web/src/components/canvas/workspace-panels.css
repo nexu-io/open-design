@@ -1621,6 +1621,11 @@
   --lightbox-height: min(92vh, calc(100vh - var(--od-space-40) - var(--od-space-24)));
 }
 
+.otv-lightbox-shell[data-window-controls] {
+  margin-top: var(--od-space-24);
+  --lightbox-height: calc(100dvh - var(--od-space-48) - var(--od-space-24));
+}
+
 .otv-lightbox-shell {
   width: min(1040px, 94vw);
   max-height: var(--lightbox-height, 92vh);

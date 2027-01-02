@@ -1,6 +1,6 @@
-import { useStudioPortalContainer } from '../components/ui/PortalContainer';
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
+import { StudioModal } from '../components/ui/StudioModal';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import {
   useCallback, useEffect, useLayoutEffect,
   useMemo,
@@ -35,7 +35,7 @@ import {
 import { isUncommittedMidTurnPilotMedia } from './imagePreviewReadiness';
 import { useLiveImageThumbRetry, useSupportingAssetDownload } from './supportingMediaHooks';
 import './liveMedia.css';
-import { RiArrowDownSLine, RiArrowLeftSLine, RiArrowRightSLine, RiBox3Line, RiCloseLine, RiDownload2Line, RiExternalLinkLine, RiFilmLine, RiFolderOpenLine, RiImageLine, RiLoader4Line, RiPauseFill, RiPlayFill } from 'open-design-ui/icons';
+import { RiArrowDownSLine, RiArrowLeftSLine, RiArrowRightSLine, RiBox3Line, RiCheckboxCircleLine, RiCloseLine, RiDownload2Line, RiErrorWarningLine, RiExternalLinkLine, RiFilmLine, RiFolderOpenLine, RiImageLine, RiLoader4Line, RiPauseFill, RiPlayFill } from 'open-design-ui/icons';
 export { formatLiveMediaStageLabel, resolveLiveMediaFailureReason };
 
 export type SupportingModalityFilter = 'all' | 'image' | '3d' | 'video' | 'audio';
@@ -885,17 +885,7 @@ function LiveAudioJobRow({ job, studioId: _studioId }: { job: SuperAgentLiveMedi
         data-live-stage={job.stage || undefined}
         aria-hidden="true"
       >
-        <RemixIcon
-          name={
-            isActiveLoading
-              ? 'loader-4-line'
-              : isRemoteReady
-                ? 'checkbox-circle-line'
-                : 'error-warning-line'
-          }
-          size={13}
-          className={isActiveLoading ? 'om-sa-spin' : undefined}
-        />
+        {isActiveLoading ? <RiLoader4Line size={13} className={isActiveLoading ? 'om-sa-spin' : undefined} /> : isRemoteReady ? <RiCheckboxCircleLine size={13} className={isActiveLoading ? 'om-sa-spin' : undefined} /> : <RiErrorWarningLine size={13} className={isActiveLoading ? 'om-sa-spin' : undefined} />}
       </span>
 
       <div className={failureReason ? 'om-sa-live-audio-main om-sa-live-audio-main--with-error' : 'om-sa-live-audio-main'}>
@@ -970,7 +960,6 @@ export function SupportingAssetLightbox({
   onOpenInAssets,
 }: SupportingAssetLightboxProps) {
   const { t } = useI18n();
-  const portalContainer = useStudioPortalContainer();
   const resolvedUrl = normalizeMediaUrl(artifact?.url) ?? undefined;
   const rawMediaDownloadUrl = artifact?.downloadUrl || (artifact?.url ? appendDownloadParam(artifact.url) : undefined);
   const mediaDownloadUrl = rawMediaDownloadUrl ? (normalizeMediaUrl(rawMediaDownloadUrl) ?? undefined) : undefined;
@@ -1041,20 +1030,25 @@ export function SupportingAssetLightbox({
   const metaLine = metaParts.join(' · ');
 
   return (
-    <Dialog.Root open onOpenChange={open => { if (!open) onClose(); }}>
-      <Dialog.Portal container={portalContainer}>
-        <Dialog.Backdrop forceRender className="om-sa-lightbox-backdrop" />
-        <Dialog.Popup
-          data-feedback-modal
-          initialFocus={false}
-          className={`om-sa-lightbox-popup${artifact.kind === 'asset-3d' ? ' om-sa-lightbox-popup--3d' : artifact.kind === 'asset-audio' ? ' om-sa-lightbox-popup--audio' : ''}`}
-          aria-label={artifact.title}
-        >
-          <div className="om-sa-lightbox-head">
-            <div className="om-sa-lightbox-title">
-              <div className="om-sa-lightbox-title-row">
-                <Dialog.Title className="om-sa-lightbox-heading">{artifact.title}</Dialog.Title>
-              </div>
+    <StudioModal
+      open
+      title={artifact.title}
+      labels={{ close: t('Dismiss') }}
+      footer={null}
+      className="om-od-modal-shell inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none! p-0! bg-transparent! shadow-none! rounded-none! overflow-visible! [&>h2]:sr-only *:data-[odui-component=button]:hidden [&>div]:mt-0"
+      onOpenChange={open => { if (!open) onClose(); }}
+    >
+      <div className="om-sa-lightbox-backdrop bg-transparent!" aria-hidden="true" onClick={onClose} />
+      <div
+        data-feedback-modal
+        className={`om-sa-lightbox-popup${artifact.kind === 'asset-3d' ? ' om-sa-lightbox-popup--3d' : artifact.kind === 'asset-audio' ? ' om-sa-lightbox-popup--audio' : ''}`}
+        aria-label={artifact.title}
+      >
+        <div className="om-sa-lightbox-head">
+          <div className="om-sa-lightbox-title">
+            <div className="om-sa-lightbox-title-row">
+              <h2 className="om-sa-lightbox-heading">{artifact.title}</h2>
+            </div>
               {metaLine && <span className="om-sa-lightbox-sub">{metaLine}</span>}
             </div>
             <div className="om-sa-lightbox-actions">
@@ -1171,9 +1165,8 @@ export function SupportingAssetLightbox({
               />
             )}
           </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </div>
+    </StudioModal>
   );
 }
 
@@ -1277,34 +1270,34 @@ function ModalityFilterBar({
 }) {
   const { t } = useI18n();
   return (
-    <div className="om-sa-supporting-filters" role="tablist" aria-label={t('Filter supporting assets')}>
-      <Button
-        variant="plain"
-        type="button"
-        role="tab"
-        aria-selected={activeFilter === 'all'}
-        className="om-sa-supporting-filter-pill"
-        data-active={activeFilter === 'all' || undefined}
-        onClick={() => onSelect('all')}
-      >
-        <span>{t('All')}</span>
-      </Button>
-      {tabs.map(tab => (
-        <Button
-          key={tab.id}
-          variant="plain"
-          type="button"
-          role="tab"
-          aria-selected={activeFilter === tab.id}
+    <Tabs
+      variant="text"
+      size="sm"
+      value={activeFilter}
+      onValueChange={value => onSelect(value as SupportingModalityFilter)}
+      className="gap-0"
+    >
+      <TabsList className="om-sa-supporting-filters" aria-label={t('Filter supporting assets')}>
+        <TabsTrigger
+          value="all"
           className="om-sa-supporting-filter-pill"
-          data-active={activeFilter === tab.id || undefined}
-          onClick={() => onSelect(tab.id)}
+          data-active={activeFilter === 'all' ? 'true' : undefined}
         >
-          <span>{tab.label}</span>
-          <span className="om-sa-supporting-filter-count">{tab.count}</span>
-        </Button>
-      ))}
-    </div>
+          <span>{t('All')}</span>
+        </TabsTrigger>
+        {tabs.map(tab => (
+          <TabsTrigger
+            key={tab.id}
+            value={tab.id}
+            className="om-sa-supporting-filter-pill"
+            data-active={activeFilter === tab.id ? 'true' : undefined}
+          >
+            <span>{tab.label}</span>
+            <span className="om-sa-supporting-filter-count">{tab.count}</span>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   );
 }
 

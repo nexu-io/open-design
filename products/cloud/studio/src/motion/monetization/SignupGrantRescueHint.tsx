@@ -4,7 +4,7 @@ import { planMediaEntitlement } from '../../../../shared/account-plan';
 import { activeSignupGrant, defaultSignupGrantImageModel } from '../../../../shared/signup-grant';
 import { normalizeHookId } from '../../../../tracking/v2/contract';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiArrowRightSLine, RiSparklingLine } from 'open-design-ui/icons';
 import { useV2RouteContext } from '../../router/V2RouteContext';
 import { publicUrl } from '../../utils/publicBase';
 import { useAccountSummary } from '../AccountSettings';
@@ -123,10 +123,10 @@ export function SignupGrantRescueHint({
       onClick={handleClick}
     >
       <span className={styles.lead}>
-        <RemixIcon name="sparkling-line" size={13} className={styles.icon} />
+        <RiSparklingLine size={13} className={styles.icon} />
         <span>{t('You still have {amount} free AI image credit → Try free image', { amount })}</span>
       </span>
-      <RemixIcon name="arrow-right-s-line" size={14} className={styles.icon} />
+      <RiArrowRightSLine size={14} className={styles.icon} />
     </Button>
   );
 }

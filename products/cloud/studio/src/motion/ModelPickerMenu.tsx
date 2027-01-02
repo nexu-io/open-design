@@ -1,5 +1,4 @@
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import { RiCheckLine, RiCloseLine, RiFlashlightFill, RiLockLine, RiSearchLine } from 'open-design-ui/icons';
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from 'react';
 import { planMediaEntitlement } from '../../../shared/account-plan';
@@ -69,7 +68,7 @@ export function ModelPickerSearch({
         onChange={event => onChange(event.target.value)}
       />
       {value && (
-        <IconButton
+        <Button
           variant="plain"
           type="button"
           className="om-sa-model-search-clear"

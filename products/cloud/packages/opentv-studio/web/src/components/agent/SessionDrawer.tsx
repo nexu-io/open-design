@@ -21,6 +21,7 @@ import { api } from '@/api/client';
 import { useAppStore } from '@/store/useAppStore';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 
 export interface SessionDrawerProps {
   open: boolean;
@@ -156,38 +157,39 @@ export const SessionDrawer: React.FC<SessionDrawerProps> = ({
   return (
     <div className="otv-session-drawer" data-testid="agent-session-drawer">
       <div className="otv-session-drawer-head">
-        <div className="otv-session-scope-tabs" role="tablist">
-          <Button variant="plain"
-            type="button"
-            role="tab"
-            aria-selected={scope === 'canvas'}
-            data-testid="session-scope-canvas"
-            className={`otv-scope-tab ${scope === 'canvas' ? 'is-active' : ''}`}
-            onClick={() => setScope('canvas')}
+        <Tabs
+          variant="text"
+          size="mini"
+          value={scope}
+          onValueChange={(value) => setScope(value as 'canvas' | 'project' | 'all')}
+        >
+          <TabsList
+            className="otv-session-scope-tabs"
+            aria-label={isZh ? '会话范围' : 'Session scope'}
           >
-            {isZh ? '本画布' : 'Canvas'}
-          </Button>
-          <Button variant="plain"
-            type="button"
-            role="tab"
-            aria-selected={scope === 'project'}
-            data-testid="session-scope-project"
-            className={`otv-scope-tab ${scope === 'project' ? 'is-active' : ''}`}
-            onClick={() => setScope('project')}
-          >
-            {isZh ? '本项目' : 'Project'}
-          </Button>
-          <Button variant="plain"
-            type="button"
-            role="tab"
-            aria-selected={scope === 'all'}
-            data-testid="session-scope-all"
-            className={`otv-scope-tab ${scope === 'all' ? 'is-active' : ''}`}
-            onClick={() => setScope('all')}
-          >
-            {isZh ? `全部 (${agentTasks.length})` : `All (${agentTasks.length})`}
-          </Button>
-        </div>
+            <TabsTrigger
+              value="canvas"
+              data-testid="session-scope-canvas"
+              className={`otv-scope-tab ${scope === 'canvas' ? 'is-active' : ''}`}
+            >
+              {isZh ? '本画布' : 'Canvas'}
+            </TabsTrigger>
+            <TabsTrigger
+              value="project"
+              data-testid="session-scope-project"
+              className={`otv-scope-tab ${scope === 'project' ? 'is-active' : ''}`}
+            >
+              {isZh ? '本项目' : 'Project'}
+            </TabsTrigger>
+            <TabsTrigger
+              value="all"
+              data-testid="session-scope-all"
+              className={`otv-scope-tab ${scope === 'all' ? 'is-active' : ''}`}
+            >
+              {isZh ? `全部 (${agentTasks.length})` : `All (${agentTasks.length})`}
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
         <div className="otv-session-head-btns">
           <Button variant="plain"
             type="button"

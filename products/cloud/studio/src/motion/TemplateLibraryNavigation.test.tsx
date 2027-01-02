@@ -44,10 +44,17 @@ function workspace(existing: boolean, options: { status?: 'failed' | 'pending'; 
   return { projectId, sessionId, fetcher };
 }
 
-async function closeLibrary(container: HTMLElement, method: string) {
+function templateLibraryDialog() {
+  return document.querySelector<HTMLElement>('[data-motion-template-library]:not([hidden])');
+}
+
+async function closeLibrary(method: string) {
   await act(async () => {
-    if (method === 'escape') container.querySelector('dialog')!.dispatchEvent(new Event('cancel', { cancelable: true }));
-    else container.querySelector<HTMLButtonElement>('button[aria-label="Close template library"]')!.click();
+    if (method === 'escape') {
+      templateLibraryDialog()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    } else {
+      document.querySelector<HTMLButtonElement>('button[aria-label="Close template library"]')!.click();
+    }
   });
 }
 
@@ -63,7 +70,7 @@ it.each([false, true])('dismisses the installation library in place without remo
       editor.mounts = 0; editor.unmounts = 0; fetcher.mockClear();
       history.replaceState(null, '', '/?templates=1&embed=1');
       await act(async () => root.render(<I18nProvider initialLocale="en"><MotionApp key={method} /></I18nProvider>));
-      expect(container.querySelector('dialog[aria-label="Template library"]')).not.toBeNull();
+      expect(templateLibraryDialog()).not.toBeNull();
       const preparedEditor = container.querySelector('[data-testid="editor"]');
       if (existing) expect(preparedEditor).not.toBeNull();
       else {
@@ -72,14 +79,14 @@ it.each([false, true])('dismisses the installation library in place without remo
       }
       const previewRequests = () => fetcher.mock.calls.filter(([url]) => url.includes('/preview/open')).length;
       const preparedRequests = previewRequests();
-      await closeLibrary(container, method);
+      await closeLibrary(method);
       if (preparedEditor) expect(previewRequests()).toBe(preparedRequests);
       expect(replace).not.toHaveBeenCalled(); expect(assign).not.toHaveBeenCalled();
       expect(new URLSearchParams(location.search).has('templates')).toBe(false);
       expect(new URLSearchParams(location.search).get('embed')).toBe('1');
       expect(container.querySelector('[data-testid="editor"]')).not.toBeNull();
       if (preparedEditor) expect(container.querySelector('[data-testid="editor"]')).toBe(preparedEditor);
-      expect(container.querySelector('dialog[aria-label="Template library"]')).toBeNull();
+      expect(templateLibraryDialog()).toBeNull();
       expect(container.querySelector('[role="alert"]')).toBeNull();
     }
   } finally { act(() => root.unmount()); container.remove(); }
@@ -94,18 +101,18 @@ it.each(['failed', 'pending'] as const)('allows installation-library dismissal w
     for (const method of ['close', 'escape']) {
       replace.mockClear(); history.replaceState(null, '', '/?templates=1&embed=1');
       await act(async () => root.render(<I18nProvider initialLocale="en"><MotionApp key={method} /></I18nProvider>));
-      expect(container.querySelector<HTMLButtonElement>('button[aria-label="Close template library"]')!.disabled).toBe(false);
+      expect(document.querySelector<HTMLButtonElement>('button[aria-label="Close template library"]')!.disabled).toBe(false);
       expect(document.querySelector('[data-feedback-layer]')?.textContent ?? '').not.toContain('Preparing editable project…');
       if (status === 'failed') {
         expect(document.querySelector('[data-feedback-layer] [role=alert]')).not.toBeNull();
-        expect(container.querySelector('dialog[aria-label="Template library"]')?.textContent).not.toContain('Status unavailable');
+        expect(templateLibraryDialog()?.textContent).not.toContain('Status unavailable');
       }
-      await act(async () => container.querySelector<HTMLButtonElement>('[data-template-id="product-promo"] button')!.click());
-      const open = [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit'))!;
+      await act(async () => document.querySelector<HTMLButtonElement>('[data-template-id="product-promo"] button')!.click());
+      const open = [...document.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit'))!;
       expect(open.disabled).toBe(true);
-      await act(async () => { open.click(); container.querySelector<HTMLButtonElement>('button[aria-label="Close template preview"]')!.click(); });
-      await closeLibrary(container, method);
-      expect(container.querySelector('dialog[aria-label="Template library"]')).toBeNull();
+      await act(async () => { open.click(); document.querySelector<HTMLButtonElement>('button[aria-label="Close template preview"]')!.click(); });
+      await closeLibrary(method);
+      expect(templateLibraryDialog()).toBeNull();
       expect(replace).not.toHaveBeenCalled();
       expect(new URLSearchParams(location.search).has('templates')).toBe(false);
     }
@@ -124,17 +131,17 @@ it('still blocks dismissal while project creation is in flight and allows it aft
   const root = createRoot(container);
   try {
     await act(async () => root.render(<I18nProvider initialLocale="en"><MotionApp /></I18nProvider>));
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-template-id="product-promo"] button')!.click());
-    await act(async () => [...container.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit'))!.click());
+    await act(async () => document.querySelector<HTMLButtonElement>('[data-template-id="product-promo"] button')!.click());
+    await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent?.includes('Open and edit'))!.click());
     expect(document.querySelector('[data-feedback-layer]')?.textContent).toContain('Preparing editable project…');
     expect(container.querySelector('main')?.textContent).not.toContain('Preparing editable project…');
-    expect(container.querySelector<HTMLButtonElement>('button[aria-label="Close template library"]')!.disabled).toBe(true);
-    await closeLibrary(container, 'escape');
-    expect(container.querySelector('dialog[aria-label="Template library"]')).not.toBeNull();
+    expect(document.querySelector<HTMLButtonElement>('button[aria-label="Close template library"]')!.disabled).toBe(true);
+    await closeLibrary('escape');
+    expect(templateLibraryDialog()).not.toBeNull();
     expect(replace).not.toHaveBeenCalled();
     await act(async () => finish(Response.json({ error: 'Creation failed' }, { status: 503 })));
-    expect(container.querySelector<HTMLButtonElement>('button[aria-label="Close template library"]')!.disabled).toBe(false);
-    await closeLibrary(container, 'close');
+    expect(document.querySelector<HTMLButtonElement>('button[aria-label="Close template library"]')!.disabled).toBe(false);
+    await closeLibrary('close');
     expect(replace).not.toHaveBeenCalled();
     expect(new URLSearchParams(location.search).has('templates')).toBe(false);
   } finally { act(() => root.unmount()); container.remove(); }
@@ -146,9 +153,9 @@ it('keeps the editor write guard active while the template library is open', asy
   const root = createRoot(container);
   try {
     await act(async () => root.render(<I18nProvider initialLocale="en"><WorkspaceFrame blocked waitForSaves={async () => {}} onLibraryClose={onClose}>Editor</WorkspaceFrame></I18nProvider>));
-    expect(container.querySelector<HTMLButtonElement>('button[aria-label="Close template library"]')!.disabled).toBe(true);
-    await closeLibrary(container, 'close'); await closeLibrary(container, 'escape');
-    expect(container.querySelector('dialog[aria-label="Template library"]')).not.toBeNull();
+    expect(document.querySelector<HTMLButtonElement>('button[aria-label="Close template library"]')!.disabled).toBe(true);
+    await closeLibrary('close'); await closeLibrary('escape');
+    expect(templateLibraryDialog()).not.toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   } finally { act(() => root.unmount()); container.remove(); }
 });
@@ -170,9 +177,9 @@ it.each([false, true])('keeps the original editor mounted when its library close
     const requests = fetcher.mock.calls.length;
     for (const method of ['close', 'escape']) {
       await act(async () => trigger.click());
-      expect(container.querySelector('dialog[aria-label="Template library"]')).not.toBeNull();
-      await closeLibrary(container, method);
-      expect(container.querySelector('dialog[aria-label="Template library"]')).toBeNull();
+      expect(templateLibraryDialog()).not.toBeNull();
+      await closeLibrary(method);
+      expect(templateLibraryDialog()).toBeNull();
       expect(container.querySelector('input[aria-label="Editor draft"]')).toBe(draft);
       expect(draft.value).toBe('Keep my unsaved edit');
       expect(document.activeElement).toBe(trigger);

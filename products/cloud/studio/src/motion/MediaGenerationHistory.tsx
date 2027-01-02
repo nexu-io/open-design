@@ -1,5 +1,6 @@
 import './assets.css';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import {
   assetImagePreviewUrl,
@@ -175,13 +176,6 @@ function formatDimensions(width?: number, height?: number) {
   return width && height ? `${width} × ${height}` : undefined;
 }
 
-// The gallery lives inside a layout containment boundary below the stage toolbar.
-function showGenerationPreview(dialog: HTMLDialogElement | null) {
-  if (!dialog) return;
-  dialog.showModal();
-  return () => dialog.close();
-}
-
 function GenerationLightbox({
   assets,
   activeId,
@@ -247,16 +241,14 @@ function GenerationLightbox({
   const orderedVersions = [...asset.versions].reverse();
 
   return (
-    <dialog
-      ref={showGenerationPreview}
-      className="om-gen-lightbox"
-      onCancel={event => { event.preventDefault(); onClose(); }}
-      role="dialog"
-      aria-modal="true"
-      aria-label={asset.name}
-      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+    <Modal
+      open
+      title={asset.name}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={open => { if (!open) onClose(); }}
     >
-      <div className="om-gen-lightbox-shell">
+      <div className="om-gen-lightbox-shell w-[min(1180px,calc(100vw-40px))]!">
         <header className="om-gen-lightbox-header">
           <div className="om-gen-lightbox-title">
             <strong>{asset.name}</strong>
@@ -371,7 +363,7 @@ function GenerationLightbox({
           </div>
         </footer>
       </div>
-    </dialog>
+    </Modal>
   );
 }
 

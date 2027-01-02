@@ -1,6 +1,5 @@
-import { useStudioPortalContainer } from '../components/ui/PortalContainer';
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
+import { StudioModal } from '../components/ui/StudioModal';
 import {
   useCallback,
   useEffect,
@@ -279,7 +278,6 @@ export function MediaPreviewLightbox({
   onOpenArtifactId,
 }: MediaPreviewLightboxProps) {
   const { t } = useI18n();
-  const portalContainer = useStudioPortalContainer();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const items = useMemo(() => {
     const valid = (gallery ?? []).filter(isLightboxMediaArtifact);
@@ -395,18 +393,23 @@ export function MediaPreviewLightbox({
     : undefined;
 
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Portal container={portalContainer}>
-        <Dialog.Backdrop forceRender className="om-sa-lightbox-backdrop" />
-        <Dialog.Popup
-          data-feedback-modal
-          initialFocus={false}
-          className="om-sa-lightbox-popup"
-          aria-label={activeItem.title}
-        >
-          <div className="om-sa-lightbox-head">
-            <div className="om-sa-lightbox-title">
-              <Dialog.Title className="om-sa-lightbox-heading">{activeItem.title}</Dialog.Title>
+    <StudioModal
+      open={open}
+      onOpenChange={onOpenChange}
+      title={activeItem.title}
+      labels={{ close: t('Dismiss') }}
+      footer={null}
+      className="om-od-modal-shell inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none! p-0! bg-transparent! shadow-none! rounded-none! overflow-visible! [&>h2]:sr-only *:data-[odui-component=button]:hidden [&>div]:mt-0"
+    >
+      <div className="om-sa-lightbox-backdrop bg-transparent!" aria-hidden="true" onClick={() => onOpenChange(false)} />
+      <div
+        data-feedback-modal
+        className="om-sa-lightbox-popup"
+        aria-label={activeItem.title}
+      >
+        <div className="om-sa-lightbox-head">
+          <div className="om-sa-lightbox-title">
+            <h2 className="om-sa-lightbox-heading">{activeItem.title}</h2>
               {subtitle && (
                 <span className="om-sa-lightbox-sub">
                   {subtitle}
@@ -573,8 +576,7 @@ export function MediaPreviewLightbox({
               />
             ) : null}
           </div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </div>
+    </StudioModal>
   );
 }

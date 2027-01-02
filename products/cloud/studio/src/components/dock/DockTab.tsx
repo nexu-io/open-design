@@ -2,11 +2,29 @@ import { OverflowText } from "../ui/OverflowText";
 import { useMvpEditor } from "../../motion/StudioHost";
 import { useCallback, useSyncExternalStore } from "react";
 import { useI18n } from '../../i18n/I18n';
-import { Aperture, BracketsCurly, ChartBarHorizontal, ClockCounterClockwise, Code, ClosedCaptioning, FileTxt, Comment, FilmSlate, FilmStrip, Image, Monitor, Presentation, SlidersHorizontal, Sparkle, Stack, type Icon } from "../../icons/RemixIcons";
+import {
+  type IconComponent,
+  RiBracesLine,
+  RiCameraLensLine,
+  RiChat1Line,
+  RiClapperboardLine,
+  RiCloseLine,
+  RiClosedCaptioningLine,
+  RiCodeSSlashLine,
+  RiComputerLine,
+  RiEqualizerLine,
+  RiFileTextLine,
+  RiFilmLine,
+  RiHistoryLine,
+  RiImageLine,
+  RiSlideshowLine,
+  RiSparklingLine,
+  RiStackLine,
+  RiTimelineView,
+} from "open-design-ui/icons";
 import type { IDockviewPanelHeaderProps } from "dockview-react";
 import { isPanelId, PANEL_DEFINITIONS, type PanelId } from "./panelRegistry";
 import { trackStudioClick } from "../../motion/editorTracking";
-import { RiCloseLine } from "open-design-ui/icons";
 
 export const TAB_CLICKS = {
   compositions: ["left_panel", "tab_clips"],
@@ -17,23 +35,23 @@ export const TAB_CLICKS = {
   renders: ["right_panel", "tab_export"],
 } as const;
 
-export const TAB_ICONS: Record<PanelId, Icon> = {
-  preview: Monitor,
-  timeline: ChartBarHorizontal,
-  compositions: FilmStrip,
-  assets: Image,
-  transcript: FileTxt,
-  captions: ClosedCaptioning,
-  code: Code,
-  catalog: Sparkle,
-  design: SlidersHorizontal,
-  layers: Stack,
-  comments: Comment,
-  renders: FilmSlate,
-  variables: BracketsCurly,
-  slideshow: Presentation,
-  motionBlur: Aperture,
-  history: ClockCounterClockwise,
+export const TAB_ICONS: Record<PanelId, IconComponent> = {
+  preview: RiComputerLine,
+  timeline: RiTimelineView,
+  compositions: RiFilmLine,
+  assets: RiImageLine,
+  transcript: RiFileTextLine,
+  captions: RiClosedCaptioningLine,
+  code: RiCodeSSlashLine,
+  catalog: RiSparklingLine,
+  design: RiEqualizerLine,
+  layers: RiStackLine,
+  comments: RiChat1Line,
+  renders: RiClapperboardLine,
+  variables: RiBracesLine,
+  slideshow: RiSlideshowLine,
+  motionBlur: RiCameraLensLine,
+  history: RiHistoryLine,
 };
 
 /**

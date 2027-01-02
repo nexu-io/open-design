@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import { planMediaEntitlement } from '../../../../shared/account-plan';
 import type { AccountSummary } from '../../../../shared/provider-directory';
 import { activeSignupGrant } from '../../../../shared/signup-grant';
 import { normalizeHookId } from '../../../../tracking/v2/contract';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiCloseLine, RiSparklingLine } from 'open-design-ui/icons';
 import { mapCreativePageToV2Page } from '../../router/routeRegistry';
 import { useV2RouteContext } from '../../router/V2RouteContext';
 import { safeLocalStorage } from '../../utils/safeStorage';
@@ -230,21 +229,21 @@ export function CreatorValueUpsellStrip({
       data-testid="creator-upsell-my-works"
     >
       <div className={styles.creatorCopy}>
-        <RemixIcon name="sparkling-line" size={15} className={styles.icon} />
+        <RiSparklingLine size={15} className={styles.icon} />
         <span>{t('Upgrade to Plus for hosted AI image, video & audio')}</span>
       </div>
       <div className={styles.creatorActions}>
         <Button size="sm" variant="primary" type="button" onClick={handleUpgrade}>
           {t('Upgrade to Plus')}
         </Button>
-        <IconButton
+        <Button
           size="sm"
           variant="plain"
           type="button"
           className={styles.dismissBtn}
           aria-label={t('Dismiss')}
           onClick={handleDismiss}
-          icon={<RemixIcon name="close-line" size={14} />}
+          icon={<RiCloseLine size={14} />}
         />
       </div>
     </div>

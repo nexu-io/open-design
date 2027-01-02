@@ -8,13 +8,12 @@ import { generationOptions, resolveSpeechVoice, sanitizeSpeechVoiceParameters, t
 import { Select } from '../components/ui/Select';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { durationUnitsPerSecond, isDurationField, requestParameters, type ParameterDraft } from './GenerationParameters';
 import { DURATION_PRESETS, SFX_DURATION_PRESETS, SPEED_PRESETS, parseVoiceChoice, voiceCharacterDetail } from './soundPresets';
 import type { SoundLiveTabId } from './soundTabs';
 import { voicePreviewTrackId, type VoicePreviewController } from './voicePreviews';
-import { RiAddLine, RiArrowDownSLine, RiCloseLine, RiEqualizerLine } from 'open-design-ui/icons';
+import { RiAddLine, RiArrowDownSLine, RiCloseLine, RiEqualizerLine, RiLoader4Line, RiPauseFill, RiPlayFill } from 'open-design-ui/icons';
 
 const PRIMARY_AUDIO_KEYS = new Set(['voice', 'speed', 'duration', 'duration_seconds', 'music_length_ms', 'instrumental', 'vocal_gender', 'loop']);
 
@@ -235,11 +234,7 @@ export function SoundParameters({
                       disabled={disabled}
                       onClick={() => voicePreview?.toggle(model, voice)}
                     >
-                      <RemixIcon
-                          name={isLoading ? 'loader-4-line' : isPlaying ? 'pause-fill' : 'play-fill'}
-                          size={13}
-                          className={isLoading ? 'animate-spin motion-reduce:animate-none' : !isPlaying ? 'om-sound-play-glyph' : undefined}
-                        />
+                      {isLoading ? <RiLoader4Line size={13} className={isLoading ? 'animate-spin motion-reduce:animate-none' : !isPlaying ? 'om-sound-play-glyph' : undefined} /> : isPlaying ? <RiPauseFill size={13} className={isLoading ? 'animate-spin motion-reduce:animate-none' : !isPlaying ? 'om-sound-play-glyph' : undefined} /> : <RiPlayFill size={13} className={isLoading ? 'animate-spin motion-reduce:animate-none' : !isPlaying ? 'om-sound-play-glyph' : undefined} />}
                     </Button>
                   </Tooltip>
                 )}

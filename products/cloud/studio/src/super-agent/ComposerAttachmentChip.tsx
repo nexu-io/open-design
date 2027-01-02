@@ -1,5 +1,6 @@
 import { Button } from 'open-design-ui/button';
 import { RemixIcon } from '../icons/RemixIcons';
+import { RiCloseLine } from 'open-design-ui/icons';
 
 export function ComposerAttachmentChip({
   className = '',
@@ -37,7 +38,7 @@ export function ComposerAttachmentChip({
         aria-label={removeLabel}
         onClick={onRemove}
       >
-        <RemixIcon name="close-line" size={12} />
+        <RiCloseLine size={12} />
       </Button>
     </span>
   );

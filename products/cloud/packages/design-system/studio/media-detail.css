@@ -20,7 +20,7 @@
 .om-media-detail-surface { position: fixed; inset: var(--om-desktop-safe-top, 0px) 0 0 0; width: 100%; max-width: none; height: calc(100dvh - var(--om-desktop-safe-top, 0px)); max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: var(--color-template-surface); color: var(--color-template-text); overflow: hidden; }
 /* Leave the shared settings dialog (150) and floating menu (200) layers above detail. */
 .om-media-detail-popup { z-index: 140; outline: none; }
-.om-media-detail-surface::backdrop { background: var(--motion-overlay); backdrop-filter: blur(12px); }
+.om-media-detail-surface::backdrop, [data-slot="modal-backdrop"]:has(~ [data-slot="modal-panel"] .om-media-detail-surface) { background: var(--motion-overlay); backdrop-filter: blur(12px); }
 .om-media-detail-media > video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; transition: opacity var(--motion-duration-normal) var(--motion-ease-out); }
 .om-media-detail-loading, .om-media-detail-failure { position: absolute; inset: auto var(--motion-space-16) var(--motion-space-16); display: flex; align-items: center; justify-content: space-between; gap: var(--motion-space-12); padding: var(--motion-space-10) var(--motion-space-12); background: var(--motion-video-overlay); color: var(--motion-overlay-ink); backdrop-filter: blur(12px); border-radius: var(--motion-radius-md); font-size: var(--motion-text-xs); }
 .om-media-detail-loading { pointer-events: none; animation: om-media-loading-reveal .8s both; }

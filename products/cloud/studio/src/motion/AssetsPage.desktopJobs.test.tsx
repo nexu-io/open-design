@@ -302,9 +302,10 @@ it.each([
   vi.mocked(gatewayRequest).mockImplementation(async route => route === 'phase1/call' ? { job: saved } : { conversations: [] });
   const lease = acquireMediaJobReporter()!;
   const click = async (label: string) => {
-    const button = [...container.querySelectorAll('button')].find(node => node.textContent === label || node.getAttribute('aria-label') === label);
+    const button = [...document.querySelectorAll('button')].find(node => node.textContent === label || node.getAttribute('aria-label') === label);
     await act(async () => button!.click());
   };
+  const findLightbox = () => document.querySelector('.om-gen-lightbox-shell')?.closest('[role="dialog"]') ?? null;
   try {
     lease.reporter.created(job);
     await act(async () => root.render(<AssetsPage active studio={{
@@ -314,7 +315,7 @@ it.each([
     }} />));
     await act(async () => { await vi.advanceTimersByTimeAsync(500); });
     await act(async () => container.querySelector<HTMLButtonElement>('.om-gen-open')!.click());
-    const lightbox = container.querySelector('dialog.om-gen-lightbox[open]');
+    const lightbox = findLightbox();
     expect(lightbox).not.toBeNull();
     const notify = async () => {
       const target = container.querySelector('[data-od-job-id="opengame/image/tree"]')!;
@@ -324,7 +325,7 @@ it.each([
     if (surface !== 'lightbox') await click('Asset details');
     if (surface === 'lightbox') {
       await notify();
-      expect(container.querySelector('dialog.om-gen-lightbox[open]')).toBe(lightbox);
+      expect(findLightbox()).toBe(lightbox);
       await click(action);
     } else if (surface === 'version editor') {
       await click('Edit as new version');

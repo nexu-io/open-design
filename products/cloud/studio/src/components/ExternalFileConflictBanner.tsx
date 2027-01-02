@@ -1,15 +1,15 @@
 import { Button } from "open-design-ui/button";
+import { Modal } from "open-design-ui/modal";
 import { useMvpEditor } from "../motion/StudioHost";
 import { ConflictNotice } from "./ConflictNotice";
 import { useI18n } from "../i18n/I18n";
 import { reportNoticeShown } from "../motion/editorTracking";
 import { useNoticeShown } from "../motion/useNoticeShown";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type {
   ExternalFileChangeBlockedState,
   ExternalFileChangeCoordinatorHandle,
 } from "../hooks/useExternalFileChangeCoordinator";
-import { useDialogBehavior } from "./ui/useDialogBehavior";
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
@@ -32,29 +32,25 @@ function ConflictReview({
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const containerRef = useRef<HTMLDivElement>(null);
-  useDialogBehavior({ open: true, onClose, containerRef });
   const external = conflict.error.currentContent ?? "(The server did not return file contents.)";
   const studio = conflict.error.attemptedContent;
+  const heading = `${t("Review both versions of")} ${conflict.error.filePath}`;
 
   return (
-    <div
-      className="fixed inset-0 z-110 flex items-center justify-center bg-black/70 px-5 backdrop-blur-xs"
-      onClick={onClose}
+    <Modal
+      open
+      title={heading}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div
-        ref={containerRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="external-conflict-title"
-        tabIndex={-1}
-        className="max-h-[88vh] w-full max-w-5xl overflow-auto rounded-xl border border-amber-400/30 bg-neutral-950 p-5 text-neutral-100 shadow-2xl outline-hidden"
-        onClick={(event) => event.stopPropagation()}
-      >
+      <div className="max-h-[88vh] w-[min(64rem,calc(100vw-32px))] overflow-auto rounded-xl border border-amber-400/30 bg-neutral-950 p-5 text-neutral-100 shadow-2xl outline-hidden">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="external-conflict-title" className="text-base font-semibold">
-              {t("Review both versions of")}{" "}{conflict.error.filePath}
+              {heading}
             </h2>
             <p className="mt-1 text-xs text-neutral-400">
               {t("Reviewing or exporting does not change either version.")}</p>
@@ -73,13 +69,13 @@ function ConflictReview({
                 <div className="flex gap-2">
                   <Button variant="plain"
                     type="button"
-                    className="rounded-sm border border-neutral-700 px-2 py-1 text-[11px]"
+                    className="rounded-sm border border-neutral-700 px-2 py-1 text-xs"
                     onClick={() => void navigator.clipboard.writeText(side.content)}
                   >
                     {t("Copy")}</Button>
                   <Button variant="plain"
                     type="button"
-                    className="rounded-sm border border-neutral-700 px-2 py-1 text-[11px]"
+                    className="rounded-sm border border-neutral-700 px-2 py-1 text-xs"
                     onClick={() =>
                       downloadText(`${conflict.error.filePath}.${side.suffix}.html`, side.content)
                     }
@@ -90,13 +86,13 @@ function ConflictReview({
               <textarea
                 readOnly
                 value={side.content}
-                className="h-80 w-full resize-y rounded-sm border border-neutral-800 bg-neutral-900 p-3 font-mono text-[11px] leading-relaxed text-neutral-300"
+                className="h-80 w-full resize-y rounded-sm border border-neutral-800 bg-neutral-900 p-3 font-mono text-step-12/relaxed text-neutral-300"
               />
             </section>
           ))}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -110,26 +106,22 @@ function FailedDraftReview({
   onClose: () => void;
 }) {
   const { t } = useI18n();
-  const containerRef = useRef<HTMLDivElement>(null);
-  useDialogBehavior({ open: true, onClose, containerRef });
+  const heading = `${t("Recover unsaved Studio draft for")} ${path}`;
   return (
-    <div
-      className="fixed inset-0 z-110 flex items-center justify-center bg-black/70 px-5 backdrop-blur-xs"
-      onClick={onClose}
+    <Modal
+      open
+      title={heading}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div
-        ref={containerRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="failed-draft-title"
-        tabIndex={-1}
-        className="max-h-[88vh] w-full max-w-3xl overflow-auto rounded-xl border border-amber-400/30 bg-neutral-950 p-5 text-neutral-100 shadow-2xl outline-hidden"
-        onClick={(event) => event.stopPropagation()}
-      >
+      <div className="max-h-[88vh] w-[min(48rem,calc(100vw-32px))] overflow-auto rounded-xl border border-amber-400/30 bg-neutral-950 p-5 text-neutral-100 shadow-2xl outline-hidden">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 id="failed-draft-title" className="text-base font-semibold">
-              {t("Recover unsaved Studio draft for")}{" "}{path}
+              {heading}
             </h2>
             <p className="mt-1 text-xs text-neutral-400">
               {t("Copy or download this draft before choosing to discard it.")}</p>
@@ -140,13 +132,13 @@ function FailedDraftReview({
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="plain"
             type="button"
-            className="rounded-sm border border-neutral-700 px-2 py-1 text-[11px]"
+            className="rounded-sm border border-neutral-700 px-2 py-1 text-xs"
             onClick={() => void navigator.clipboard.writeText(content)}
           >
             {t("Copy")}</Button>
           <Button variant="plain"
             type="button"
-            className="rounded-sm border border-neutral-700 px-2 py-1 text-[11px]"
+            className="rounded-sm border border-neutral-700 px-2 py-1 text-xs"
             onClick={() => downloadText(`${path}.studio.html`, content)}
           >
             {t("Download")}</Button>
@@ -154,10 +146,10 @@ function FailedDraftReview({
         <textarea
           readOnly
           value={content}
-          className="mt-2 h-80 w-full resize-y rounded-sm border border-neutral-800 bg-neutral-900 p-3 font-mono text-[11px] leading-relaxed text-neutral-300"
+          className="mt-2 h-80 w-full resize-y rounded-sm border border-neutral-800 bg-neutral-900 p-3 font-mono text-step-12/relaxed text-neutral-300"
         />
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -180,7 +172,7 @@ export function ExternalFileConflictBanner({
     <>
       <div
         role="alert"
-        className="absolute left-1/2 top-14 z-94 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-md border border-amber-400/30 bg-amber-950/95 px-4 py-2 text-[12px] font-medium text-amber-50 shadow-lg"
+        className="absolute left-1/2 top-14 z-94 flex max-w-[calc(100vw-32px)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-md border border-amber-400/30 bg-amber-950/95 px-4 py-2 text-xs font-medium text-amber-50 shadow-lg"
       >
         <span>
           {conflict

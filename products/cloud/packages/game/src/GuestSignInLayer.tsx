@@ -1,3 +1,4 @@
+import { Button } from "open-design-ui/button";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { OpenDesignLoadingMark } from "../../../studio/src/components/ui/OpenDesignLoadingMark";
@@ -330,9 +331,9 @@ export function GuestSignInLayer() {
       <div className="motion-loading" data-full-page data-fixed role="status" aria-live="polite">
         <OpenDesignLoadingMark height={32} className="motion-loading-mark" />
         <span className="motion-loading-label">{t("Connecting…")}</span>
-        <button type="button" className="om-button" onClick={() => void cancelRedirect(active.prompt, "close_button")}>
+        <Button variant="plain" type="button" className="om-button" onClick={() => void cancelRedirect(active.prompt, "close_button")}>
           {t("Cancel")}
-        </button>
+        </Button>
       </div>
     );
   }

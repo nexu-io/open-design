@@ -1,7 +1,6 @@
 import { htmlItemForDisplay, isHtmlCommunitySandboxShareUrl } from '../../../../shared/html-community-url';
 import { toPublic } from '../../../../shared/public-base';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   isVisibleInPublicHtmlCommunity,
@@ -13,7 +12,7 @@ import {
 } from '../../../../shared/html-community';
 import { localizedHtmlCommunityPath, getHtmlCommunityLocaleCopy, parseLocalizedHtmlCommunityPath } from '../../../../shared/localized-html-community';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiArrowUpLine, RiCodeSSlashLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
 import {
   HtmlCardSkeleton,
   HtmlCommunityCard,
@@ -639,7 +638,7 @@ export function HtmlCommunityPage({
       {pageDragging && (!workspaceRail || !draggingHero) && (
         <div className="om-html-drop-curtain" aria-hidden="true">
           <div className="om-html-drop-curtain-card">
-            <span className="om-html-drop-medallion"><RemixIcon name="upload-2-line" size={28} /></span>
+            <span className="om-html-drop-medallion"><RiUpload2Line size={28} /></span>
             <strong className="text-base font-bold text-text-0">{t('Drop HTML, folder, or ZIP anywhere to publish')}</strong>
             <span className="text-xs text-text-muted">{t('Instant free cloud link — no setup required')}</span>
           </div>
@@ -731,7 +730,7 @@ export function HtmlCommunityPage({
               </div>
             ) : items.length === 0 ? (
               <div className="grid place-items-center gap-3 rounded-xl bg-surface p-8 text-center">
-                <RemixIcon name="code-s-slash-line" size={28} />
+                <RiCodeSSlashLine size={28} />
                 <div className="grid gap-1">
                   <strong className="text-sm text-text-0">{t('No matching HTML creations')}</strong>
                   <span className="text-xs text-text-muted">
@@ -754,7 +753,7 @@ export function HtmlCommunityPage({
                     {!workspaceRail && (
                       <div className="om-html-section-head">
                         <h2 className="om-html-section-title">
-                          <RemixIcon name="sparkling-line" size={16} />
+                          <RiSparklingLine size={16} />
                           <span>{t('Community Spotlight')}</span>
                         </h2>
                       </div>
@@ -870,14 +869,14 @@ export function HtmlCommunityPage({
           aria-hidden={!backToTopVisible || undefined}
         >
           <div className="om-html-dock-quick">
-            <IconButton
+            <Button
               type="button"
               variant="plain"
               className="om-html-dock-top-btn"
               tabIndex={backToTopVisible ? 0 : -1}
               aria-label={t('Back to top')}
               onClick={scrollToTop}
-              icon={<RemixIcon name="arrow-up-line" size={15} />}
+              icon={<RiArrowUpLine size={15} />}
             />
           </div>
         </div>

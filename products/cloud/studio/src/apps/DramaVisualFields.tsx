@@ -6,7 +6,7 @@ import { MAX_DRAMA_TARGET_SEC, MIN_DRAMA_TARGET_SEC } from '../../../shared/dram
 import { DRAMA_VISUAL_LIMITS } from '../../../shared/workflow-apps';
 import { Select } from '../components/ui/Select';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiAddLine, RiCloseLine } from 'open-design-ui/icons';
 import type { DraftProductPhoto, DraftScriptItem } from './dramaAdHelpers';
 import { readDramaPhoto } from './uploadDramaReference';
 
@@ -89,7 +89,7 @@ export function VisualReferences({ photos, update, disabled, preview, label, val
                   }} />
               )}
               <Button type="button" size="sm" variant="ghost" aria-label={t('Remove {name}', { name })}
-                icon={<RemixIcon name="close-line" size={14} />} disabled={disabled} onClick={() => {
+                icon={<RiCloseLine size={14} />} disabled={disabled} onClick={() => {
                   if (photo.status === 'uploading') photo.controller.abort();
                   update(current => current.filter(p => p !== photo));
                   setOverflow(false);
@@ -108,7 +108,7 @@ export function VisualReferences({ photos, update, disabled, preview, label, val
             ) : <span role="status">{pinnedScene.status === 'uploading'
               ? t('Uploading reference...') : <>{t('Scene image')} · {t('Unavailable')}</>}</span>}
             <Button type="button" size="sm" variant="ghost" aria-label={t('Remove scene image')}
-              icon={<RemixIcon name="close-line" size={14} />} disabled={disabled} onClick={onRemoveScene} />
+              icon={<RiCloseLine size={14} />} disabled={disabled} onClick={onRemoveScene} />
           </div>
         )}
         <input ref={input} className="od-wa-file-input" aria-label={t('Reference images')} type="file"
@@ -117,7 +117,7 @@ export function VisualReferences({ photos, update, disabled, preview, label, val
             event.target.value = '';
           }} />
         <Button type="button" variant="ghost" size="sm" disabled={disabled || photos.length >= DRAMA_VISUAL_LIMITS.maxReferences}
-          icon={<RemixIcon name="add-line" size={14} />} onClick={() => input.current?.click()}>{t('Add reference images')}</Button>
+          icon={<RiAddLine size={14} />} onClick={() => input.current?.click()}>{t('Add reference images')}</Button>
       </div>}
       {chooseTargets && pinnedScene && photos.length > 0 &&
         <span role="status">{t('Remove the fixed scene to generate a new one from scene references.')}</span>}

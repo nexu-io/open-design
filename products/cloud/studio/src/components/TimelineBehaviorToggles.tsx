@@ -1,7 +1,7 @@
 import { Button } from "open-design-ui/button";
 import { useI18n } from "../i18n/I18n";
 import { usePlayerStore } from "../player";
-import { Magnet } from "../icons/RemixIcons";
+import { MagnetIcon } from "../../../packages/design-system/react/MagnetIcon";
 import { Tooltip } from "./ui";
 import { flatActive, flatIdle } from "./timelineToolbarStyles";
 import { keyHint, useStudioKeys } from "../player/components/studioShortcuts";
@@ -32,7 +32,7 @@ export function TimelineBehaviorToggles() {
               aria-pressed={timelineSnapEnabled}
               className={timelineSnapEnabled ? flatActive : flatIdle}
             >
-              <Magnet size={16} weight="bold" aria-hidden="true" />
+              <MagnetIcon size={16} weight="bold" aria-hidden="true" />
             </Button>
           </Tooltip>
 <Tooltip

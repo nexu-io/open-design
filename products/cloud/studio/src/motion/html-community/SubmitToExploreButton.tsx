@@ -2,7 +2,7 @@ import { Button } from 'open-design-ui/button';
 import { useState } from 'react';
 import type { WebPublishTargetKind } from '../../../../shared/web-publish';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiApps2Line, RiCheckLine } from 'open-design-ui/icons';
 import { htmlCommunityClient, htmlPublicationError } from './htmlCommunityClient';
 
 export function SubmitToExploreButton({
@@ -52,7 +52,7 @@ export function SubmitToExploreButton({
         }
       }}
     >
-      <RemixIcon name={submitted ? 'check-line' : 'apps-2-line'} size={15} />
+      {submitted ? <RiCheckLine size={15} /> : <RiApps2Line size={15} />}
       <span>{t(submitted ? 'Submitted · Pending review' : 'Submit to OpenDesign Explore')}</span>
     </Button>
   );

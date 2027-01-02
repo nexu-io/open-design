@@ -5,6 +5,7 @@ import RiPlugLine from 'open-design-ui/icons/plug-line';
 import RiServerLine from 'open-design-ui/icons/server-line';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import type { LocalH3ExternalServerCopy } from '../../i18n/local-h3';
 
 export type ExternalHttpEngine = 'tela' | 'sglang' | 'comfyui';
@@ -91,26 +92,29 @@ export function LocalH3ExternalServerPanel({
             {copy.description}
           </div>
 
-          <div className="otv-h3-reqs-tabs" role="tablist" aria-label={copy.badge}>
-            {PRESETS.map((preset) => {
-              const active = engine === preset.engine;
-              return (
-                <Button
+          <Tabs
+            variant="text"
+            size="mini"
+            value={engine}
+            onValueChange={(value) => {
+              const preset = PRESETS.find((item) => item.engine === value);
+              if (preset) handlePreset(preset.engine, preset.url);
+            }}
+          >
+            <TabsList className="otv-h3-reqs-tabs" aria-label={copy.badge}>
+              {PRESETS.map((preset) => (
+                <TabsTrigger
                   key={preset.engine}
-                  type="button"
-                  variant="plain"
-                  role="tab"
-                  aria-selected={active}
-                  data-active={active ? 'true' : undefined}
+                  value={preset.engine}
                   data-testid={`local-h3-external-preset-${preset.engine}`}
                   className="otv-h3-reqs-tab"
                   onClick={() => handlePreset(preset.engine, preset.url)}
                 >
                   <span>{copy[preset.key]}</span>
-                </Button>
-              );
-            })}
-          </div>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
 
           <div className="otv-form-row" style={{ gap: 'var(--od-space-8)', flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <label style={{ flex: '2 1 220px', display: 'flex', flexDirection: 'column', gap: 'var(--od-space-4)' }}>

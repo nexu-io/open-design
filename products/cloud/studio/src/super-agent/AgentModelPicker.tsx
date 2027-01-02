@@ -1,4 +1,5 @@
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { Fragment, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { activeSignupGrant } from '../../../shared/signup-grant';
 import { PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
@@ -468,70 +469,75 @@ export function AgentModelPicker({
 
         <div className="om-sa-model-grid" data-has-thinking={hasThinkingColumn || undefined} data-single-agent={cloud || undefined}>
           {/* Left rail: Favorites + Installed Agents */}
-          {!cloud && <div className="om-sa-model-rail" role="tablist" aria-label={t('Local Agent')}>
-            <Button
-              variant="plain"
-              type="button"
-              role="tab"
-              aria-selected={isFavoritesTab}
-              aria-label={t('Favorites')}
-              title={t('Favorites')}
-              data-active={isFavoritesTab || undefined}
-              className="om-sa-model-rail-btn"
-              onClick={() => {
-                setActiveTab(FAVORITES_TAB_ID);
+          {!cloud && (
+            <Tabs
+              variant="text"
+              size="mini"
+              orientation="vertical"
+              value={isFavoritesTab ? FAVORITES_TAB_ID : (activeRailChoice?.id ?? activeTab)}
+              onValueChange={next => {
+                const nextId = String(next);
+                setActiveTab(nextId);
                 setSearch('');
+                if (nextId !== FAVORITES_TAB_ID) {
+                  onBrowseEngine(nextId as SuperAgentEngine);
+                }
               }}
+              className="contents"
             >
-              {isFavoritesTab ? <RiBookmarkFill size={16} /> : <RiBookmarkLine size={16} />}
-            </Button>
-
-            <span className="om-sa-model-rail-sep" aria-hidden="true" />
-
-            {engineChoices.map(choice => {
-              const isTabActive = !isFavoritesTab && activeRailChoice?.id === choice.id;
-              const isCurrentEngine = selection.engine === choice.id;
-              const statusHint = choice.ready
-                ? !mediaToolsExpected || agentSupportsOpenMotionTools(choice.agent ?? { id: choice.id })
-                  ? choice.label
-                  : `${choice.label} · ${t('Can’t generate AI media')}`
-                : `${choice.label} · ${
-                    !runtimeOnline
-                      ? t('Runtime offline')
-                      : !choice.agent?.installed
-                        ? t('Not installed')
-                        : t('Sign-in required')
-                  }`;
-              return (
-                <Button
-                  key={choice.id}
-                  variant="plain"
-                  type="button"
-                  role="tab"
-                  aria-selected={isTabActive}
-                  aria-label={choice.label}
-                  title={statusHint}
-                  data-active={isTabActive || undefined}
-                  data-current={isCurrentEngine || undefined}
-                  data-unready={!choice.ready || undefined}
+              <TabsList className="om-sa-model-rail" aria-label={t('Local Agent')} activateOnFocus={false}>
+                <TabsTrigger
+                  value={FAVORITES_TAB_ID}
+                  aria-label={t('Favorites')}
+                  title={t('Favorites')}
+                  data-active={isFavoritesTab || undefined}
                   className="om-sa-model-rail-btn"
-                  onClick={() => {
-                    setActiveTab(choice.id);
-                    setSearch('');
-                    onBrowseEngine(choice.id);
-                  }}
+                  onClick={isFavoritesTab ? () => setSearch('') : undefined}
                 >
-                  <span className="om-sa-model-rail-avatar" data-engine={choice.id} aria-hidden="true">
-                    <ProviderAvatar
-                      name={choice.label}
-                      provider={{ id: choice.agent?.icon ?? choice.id, custom: false }}
-                      preferMark
-                    />
-                  </span>
-                </Button>
-              );
-            })}
-          </div>}
+                  {isFavoritesTab ? <RiBookmarkFill size={16} /> : <RiBookmarkLine size={16} />}
+                </TabsTrigger>
+
+                <span className="om-sa-model-rail-sep" aria-hidden="true" />
+
+                {engineChoices.map(choice => {
+                  const isTabActive = !isFavoritesTab && activeRailChoice?.id === choice.id;
+                  const isCurrentEngine = selection.engine === choice.id;
+                  const statusHint = choice.ready
+                    ? !mediaToolsExpected || agentSupportsOpenMotionTools(choice.agent ?? { id: choice.id })
+                      ? choice.label
+                      : `${choice.label} · ${t('Can’t generate AI media')}`
+                    : `${choice.label} · ${
+                        !runtimeOnline
+                          ? t('Runtime offline')
+                          : !choice.agent?.installed
+                            ? t('Not installed')
+                            : t('Sign-in required')
+                      }`;
+                  return (
+                    <TabsTrigger
+                      key={choice.id}
+                      value={choice.id}
+                      aria-label={choice.label}
+                      title={statusHint}
+                      data-active={isTabActive || undefined}
+                      data-current={isCurrentEngine || undefined}
+                      data-unready={!choice.ready || undefined}
+                      className="om-sa-model-rail-btn"
+                      onClick={isTabActive ? () => { setSearch(''); onBrowseEngine(choice.id); } : undefined}
+                    >
+                      <span className="om-sa-model-rail-avatar" data-engine={choice.id} aria-hidden="true">
+                        <ProviderAvatar
+                          name={choice.label}
+                          provider={{ id: choice.agent?.icon ?? choice.id, custom: false }}
+                          preferMark
+                        />
+                      </span>
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
+            </Tabs>
+          )}
 
           {/* Middle column: Search + Model list */}
           <div className="om-sa-model-col">

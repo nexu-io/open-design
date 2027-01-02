@@ -964,7 +964,7 @@ it('hands the selected still version to the Cinema first-frame draft', async () 
   await act(async () => root.render(<AssetsPage active studio={studio} />));
   await flush();
   await click('Picture A');
-  const versions = container.querySelectorAll<HTMLButtonElement>('.om-asset-version-list button');
+  const versions = document.querySelectorAll<HTMLButtonElement>('.om-asset-version-list button');
   await act(async () => versions[1].click());
   await click('Use as first frame');
   expect(useAsFirstFrame).toHaveBeenCalledWith({ reference: { assetId: 'A', versionId: 'A-v1' }, name: 'Picture A' });
@@ -1255,12 +1255,12 @@ it('renders justified equal-height Generations flows for both Image and Video wi
   expect(history.dataset.density).toBe('compact');
   // Clicking an image card opens the zoomable lightbox right inside the Image tab.
   await act(async () => { container.querySelector<HTMLButtonElement>('.om-gen-open')!.click(); });
-  const lightbox = container.querySelector('[role="dialog"].om-gen-lightbox')!;
+  const lightbox = document.querySelector('.om-gen-lightbox-shell')?.closest('[role="dialog"]') ?? null;
   expect(lightbox).not.toBeNull();
-  expect(lightbox.matches('dialog[open]')).toBe(true);
-  expect(lightbox.textContent).toContain('Zoom 100%');
-  await act(async () => { lightbox.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click(); });
-  expect(container.querySelector('.om-gen-lightbox')).toBeNull();
+  expect(lightbox!.matches('[data-slot="modal-panel"][role="dialog"]')).toBe(true);
+  expect(lightbox!.textContent).toContain('Zoom 100%');
+  await act(async () => { lightbox!.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click(); });
+  expect(document.querySelector('.om-gen-lightbox-shell')).toBeNull();
 
   // Video tab renders justified equal-height cards with human model labels, ratio/duration/resolution tags, and Cinema Lightbox.
   const clipA = fixture('vid-1');
@@ -1306,10 +1306,10 @@ it('renders justified equal-height Generations flows for both Image and Video wi
   expect(videoCards[0].textContent).not.toContain('account:doubao-seedance-2-5-260628');
   // Clicking the vertical video opens the Cinema Lightbox with controls intact.
   await act(async () => { videoCards[0].querySelector<HTMLButtonElement>('.om-gen-open')!.click(); });
-  const videoLightbox = container.querySelector('[role="dialog"].om-gen-lightbox')!;
+  const videoLightbox = document.querySelector('.om-gen-lightbox-shell')?.closest('[role="dialog"]') ?? null;
   expect(videoLightbox).not.toBeNull();
-  expect(videoLightbox.querySelector('video.om-gen-lightbox-video')).not.toBeNull();
-  expect(videoLightbox.textContent).toContain('Slow dolly across studio table');
+  expect(videoLightbox!.querySelector('video.om-gen-lightbox-video')).not.toBeNull();
+  expect(videoLightbox!.textContent).toContain('Slow dolly across studio table');
 });
 
 /** A pointer click: a bare `.click()` reads as keyboard activation to Base UI. */
@@ -1832,9 +1832,9 @@ it('attaches 4.5 MiB 2K generated assets from Generations lightbox and detail ac
 
   await act(async () => container.querySelectorAll<HTMLButtonElement>('.om-assets-heading .om-choice-tabs button')[1].click()); await flush();
   await act(async () => { container.querySelector<HTMLButtonElement>('.om-gen-open')!.click(); }); await flush();
-  const lightbox2k = container.querySelector<HTMLElement>('[role="dialog"].om-gen-lightbox')!;
+  const lightbox2k = document.querySelector('.om-gen-lightbox-shell')?.closest<HTMLElement>('[role="dialog"]') ?? null;
   expect(lightbox2k).not.toBeNull();
-  const useRefBtn2k = [...lightbox2k.querySelectorAll<HTMLButtonElement>('button')].find(node => node.textContent?.includes('Use as reference'));
+  const useRefBtn2k = [...lightbox2k!.querySelectorAll<HTMLButtonElement>('button')].find(node => node.textContent?.includes('Use as reference'));
   expect(useRefBtn2k).toBeDefined();
   await act(async () => { useRefBtn2k!.click(); }); await flush();
   expect(document.body.textContent).not.toContain('The reference image is larger than the 30 MiB OpenDesign limit.');
@@ -1881,9 +1881,9 @@ it('attaches 4.5 MiB 2K generated assets from Generations lightbox and detail ac
 
   await act(async () => container.querySelectorAll<HTMLButtonElement>('.om-assets-heading .om-choice-tabs button')[1].click()); await flush();
   await act(async () => { container.querySelector<HTMLButtonElement>('.om-gen-open')!.click(); }); await flush();
-  const lightbox = container.querySelector<HTMLElement>('[role="dialog"].om-gen-lightbox')!;
+  const lightbox = document.querySelector('.om-gen-lightbox-shell')?.closest<HTMLElement>('[role="dialog"]') ?? null;
   expect(lightbox).not.toBeNull();
-  const useRefBtn = [...lightbox.querySelectorAll<HTMLButtonElement>('button')].find(node => node.textContent?.includes('Use as reference'));
+  const useRefBtn = [...lightbox!.querySelectorAll<HTMLButtonElement>('button')].find(node => node.textContent?.includes('Use as reference'));
   expect(useRefBtn).toBeDefined();
   await act(async () => { useRefBtn!.click(); }); await flush();
   expect(document.body.textContent).toContain('The reference image is larger than the 30 MiB OpenDesign limit.');
@@ -2536,7 +2536,7 @@ it('uses WebP thumbnails, fetch priority tiers, and /file fallback in the Image 
   const firstDownload = container.querySelector<HTMLAnchorElement>('.om-gen-card a[download]')!;
   expect(firstDownload.getAttribute('href')).toBe('/motion-api/assets/img-1/versions/img-v1/file?download=1');
   await act(async () => container.querySelector<HTMLButtonElement>('.om-gen-card .om-gen-open')!.click()); await flush();
-  expect(container.querySelector('.om-gen-lightbox img')?.getAttribute('src')).toBe('/motion-api/assets/img-1/versions/img-v1/file');
+  expect(document.querySelector('.om-gen-lightbox-shell img')?.getAttribute('src')).toBe('/motion-api/assets/img-1/versions/img-v1/file');
   await click('Close');
 
   // Switching to Large preview upgrades thumbnails to w960_webp.

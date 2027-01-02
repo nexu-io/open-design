@@ -1,12 +1,10 @@
 import './signupGrant.css';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import { planMediaEntitlement } from '../../../shared/account-plan';
 import { activeSignupGrant, defaultSignupGrantImageModel, type SignupGrantUsage } from '../../../shared/signup-grant';
 import { normalizeHookId } from '../../../tracking/v2/contract';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
 import { mapCreativePageToV2Page } from '../router/routeRegistry';
 import { useV2RouteContext } from '../router/V2RouteContext';
 import { safeLocalStorage } from '../utils/safeStorage';
@@ -22,7 +20,7 @@ import { subscribePrivateStorageInvalidation } from './swrCache';
 import { trackV2ElementClicked, trackV2ElementViewedWithEntryId } from './trackingV2';
 import { useSignupGrantOffer } from './useSignupGrantOffer';
 import styles from './SidebarLoginBonusCard.module.css';
-import { RiArrowRightLine } from 'open-design-ui/icons';
+import { RiArrowRightLine, RiCloseLine } from 'open-design-ui/icons';
 
 const ACTIVE_CARD_DISMISSED_UNTIL_KEY = 'signup-grant-active-card-dismissed-until';
 const ACTIVE_CARD_DISMISS_TTL_MS = 24 * 60 * 60 * 1000;
@@ -256,7 +254,7 @@ export function SidebarLoginBonusCard({
           data-sidebar-upgrade-control="true"
           onClick={handleGuestSignIn}
         >
-          <span>{t('Go to sign in')}</span><RemixIcon name="arrow-right-line" size={13} className={styles.ctaArrow} />
+          <span>{t('Go to sign in')}</span><RiArrowRightLine size={13} className={styles.ctaArrow} />
         </Button>
       </section>
     );
@@ -320,7 +318,7 @@ export function SidebarLoginBonusCard({
       aria-label={t('Free AI image trial ready')}
       data-testid="sidebar-signup-grant-active-card"
     >
-      <IconButton
+      <Button
         size="sm"
         variant="plain"
         type="button"
@@ -328,7 +326,7 @@ export function SidebarLoginBonusCard({
         data-sidebar-upgrade-control="true"
         aria-label={t('Dismiss')}
         onClick={handleDismissActiveCard}
-        icon={<RemixIcon name="close-line" size={14} />}
+        icon={<RiCloseLine size={14} />}
       />
       <div className={styles.body}>
         <h3 className={styles.title}>{t('Free AI image trial ready')}</h3>

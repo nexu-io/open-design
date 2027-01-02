@@ -1,6 +1,5 @@
 import { Suspense, useEffect, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import type { ChannelPlatform } from '../../../../shared/channels';
 import type {
   ManagedSessionSummary,
@@ -8,7 +7,7 @@ import type {
 } from '../../../../shared/personal-agent';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiArrowRightUpLine, RiArrowUpLine, RiBrainLine, RiChat1Line, RiCloseLine, RiSparklingLine, RiTimeLine } from 'open-design-ui/icons';
 import { loadStudioLauncherModelPicker } from '../../router/pageImports';
 import type { LauncherAgentSelection } from '../../super-agent/StudioLauncherModelPicker';
 import { lazyWithChunkReload } from '../../utils/chunkReload';
@@ -146,8 +145,8 @@ export function PersonalAgentDock({
               </Button>
             </Tooltip>
             <Tooltip label={t('Dismiss card')} side="top">
-              <IconButton
-                icon={<RemixIcon name="close-line" size={14} />}
+              <Button variant="ghost"
+                icon={<RiCloseLine size={14} />}
                 aria-label={t('Dismiss card')}
                 onClick={onDismissBanner}
               />
@@ -182,7 +181,7 @@ export function PersonalAgentDock({
               className="om-pa-status-pill-open"
               onClick={() => navigateInternal(`/agent/${encodeURIComponent(activeWorkerChatId)}`)}
             >
-              <RemixIcon name="arrow-right-up-line" size={11} />
+              <RiArrowRightUpLine size={11} />
               {openTaskLabel}
             </Button>
           </Tooltip>
@@ -191,9 +190,9 @@ export function PersonalAgentDock({
             description={t('Stop targeting this task so new messages start fresh')}
             side="top"
           >
-            <IconButton
+            <Button variant="ghost"
               className="om-pa-status-pill-close"
-              icon={<RemixIcon name="close-line" size={12} />}
+              icon={<RiCloseLine size={12} />}
               aria-label={t('Clear focus')}
               onClick={onClearFocus}
             />
@@ -226,9 +225,9 @@ export function PersonalAgentDock({
                 <span className="om-pa-reply-bar-preview">{replyTarget.preview}</span>
               </div>
               <Tooltip label={t('Cancel reply')} side="top">
-                <IconButton
+                <Button variant="ghost"
                   className="om-pa-reply-bar-close"
-                  icon={<RemixIcon name="close-line" size={13} />}
+                  icon={<RiCloseLine size={13} />}
                   aria-label={t('Cancel reply')}
                   onClick={onClearReply}
                 />
@@ -242,18 +241,7 @@ export function PersonalAgentDock({
                 {attachedTarget.platform ? (
                   <ChannelPlatformIcon platform={attachedTarget.platform} size={13} />
                 ) : (
-                  <RemixIcon
-                    name={
-                      attachedTarget.kind === 'schedule'
-                        ? 'time-line'
-                        : attachedTarget.kind === 'memory'
-                          ? 'brain-line'
-                          : attachedTarget.kind === 'studio'
-                            ? 'sparkling-line'
-                            : 'chat-1-line'
-                    }
-                    size={12}
-                  />
+                  attachedTarget.kind === 'schedule' ? <RiTimeLine size={12} /> : attachedTarget.kind === 'memory' ? <RiBrainLine size={12} /> : attachedTarget.kind === 'studio' ? <RiSparklingLine size={12} /> : <RiChat1Line size={12} />
                 )}
                 <span className="om-pa-attached-label">@{attachedTarget.label}</span>
                 {attachedTarget.kind === 'channel' && attachedTarget.platform && (
@@ -276,9 +264,9 @@ export function PersonalAgentDock({
                     {t('Open')}
                   </Button>
                 )}
-                <IconButton
+                <Button variant="ghost"
                   className="om-pa-attached-close"
-                  icon={<RemixIcon name="close-line" size={11} />}
+                  icon={<RiCloseLine size={11} />}
                   aria-label={t('Close')}
                   onClick={onClearAttached}
                 />
@@ -393,7 +381,7 @@ export function PersonalAgentDock({
                 disabled={authPending || sending || !composerText.trim()}
                 onClick={onSend}
               >
-                <RemixIcon name="arrow-up-line" size={16} />
+                <RiArrowUpLine size={16} />
               </Button>
             </Tooltip>
           </div>

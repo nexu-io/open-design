@@ -1,11 +1,10 @@
-import { useStudioPortalContainer } from '../components/ui/PortalContainer';
 import { useEffect, useRef, useState } from 'react';
 import type { gamePropPalettes } from '../../../shared/game-prop-palettes';
 import { Select } from '../components/ui/Select';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
+import { StudioModal } from '../components/ui/StudioModal';
 import { Skeleton } from '../components/ui/Skeleton';
 import { useI18n } from '../i18n/I18n';
 import { newTrackingId } from '../motion/reporting';
@@ -75,7 +74,7 @@ function ModelThumbnail({ model, preview, audioPlaying, onToggleAudio }: {
   onToggleAudio?: () => void;
 }) {
   const { t } = useI18n();
-  const portalContainer = useStudioPortalContainer();
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [imageState, setImageState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const ready = imageState === 'ready';
   return <div className="om-model-thumbnail motion-asset-stage">
@@ -92,24 +91,32 @@ function ModelThumbnail({ model, preview, audioPlaying, onToggleAudio }: {
       {audioPlaying ? <RiPauseFill size={13} /> : <RiPlayFill size={13} />}
       {audioPlaying ? t('Pause') : t('Listen')}
     </Button>}
-    {preview && !model.audioPreviewUrl && ready && <Dialog.Root>
-      <Dialog.Trigger render={<Button variant="secondary" size="xs" className="om-model-preview-button" />}>
+    {preview && !model.audioPreviewUrl && ready && <>
+      <Button variant="secondary" size="xs" className="om-model-preview-button" onClick={() => setPreviewOpen(true)}>
         {t('Preview image')}
-      </Dialog.Trigger>
-      <Dialog.Portal container={portalContainer}>
-        <Dialog.Backdrop className="om-sa-lightbox-backdrop" />
-        <Dialog.Popup className="om-sa-lightbox-popup">
-          <div className="om-sa-lightbox-head">
-            <div className="om-sa-lightbox-title">
-              <Dialog.Title className="om-sa-lightbox-heading">{model.title}</Dialog.Title>
-              <span className="om-sa-lightbox-sub">{t('Preview image')} · {providerName(model)}</span>
+      </Button>
+      {previewOpen && (
+        <StudioModal
+          open
+          onOpenChange={setPreviewOpen}
+          title={model.title}
+          labels={{ close: t('Dismiss') }}
+          footer={null}
+          className="om-od-modal-shell p-0! w-auto! bg-transparent! shadow-none! rounded-none! overflow-visible! [&>h2]:sr-only *:data-[odui-component=button]:hidden [&>div]:mt-0"
+        >
+          <div className="om-sa-lightbox-popup relative! top-auto! left-auto! transform-none! translate-none!">
+            <div className="om-sa-lightbox-head">
+              <div className="om-sa-lightbox-title">
+                <h2 className="om-sa-lightbox-heading">{model.title}</h2>
+                <span className="om-sa-lightbox-sub">{t('Preview image')} · {providerName(model)}</span>
+              </div>
+              <Button size="xs" variant="ghost" aria-label={t('Close')} icon={<RiCloseLine size={16} />} onClick={() => setPreviewOpen(false)} />
             </div>
-            <Dialog.Close render={<Button size="xs" variant="ghost" aria-label={t('Close')} icon={<RiCloseLine size={16} />} />} />
+            <div className="om-sa-lightbox-stage"><img className="om-sa-lightbox-img" src={model.thumbnailUrl} alt={model.title} /></div>
           </div>
-          <div className="om-sa-lightbox-stage"><img className="om-sa-lightbox-img" src={model.thumbnailUrl} alt={model.title} /></div>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>}
+        </StudioModal>
+      )}
+    </>}
   </div>;
 }
 

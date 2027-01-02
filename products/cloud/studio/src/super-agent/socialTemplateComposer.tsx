@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { Button } from 'open-design-ui/button';
 import type { SuperAgentContextTag, SuperAgentPromptSegment, SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiImageLine } from 'open-design-ui/icons';
 import type { ComposerSnapshot } from './ComposerPromptEditor';
 import { manualDraft, type ComposerExample } from './composerExample';
 import './socialTemplate.css';
@@ -233,7 +233,7 @@ export function SocialTemplateUploadChip({
       className="om-sa-attachment-chip om-sa-social-upload-chip"
       onClick={onUploadClick}
     >
-      <RemixIcon name="image-line" size={13} />
+      <RiImageLine size={13} />
       <span>{label}</span>
     </Button>
   );

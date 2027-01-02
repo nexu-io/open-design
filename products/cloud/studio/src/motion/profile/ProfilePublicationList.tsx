@@ -1,9 +1,8 @@
 import { StudioToastViewport } from '../../components/StudioToastViewport';
 import { useAuthorPreview } from '../html-community/useAuthorPreview';
 import { htmlItemForDisplay } from '../../../../shared/html-community-url';
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Modal } from 'open-design-ui/modal';
 import qrcode from 'qrcode-generator';
 import { useEffect, useState } from 'react';
 import { HTML_COMMUNITY_BRAND_NAME, type HtmlCommunityItem } from '../../../../shared/html-community';
@@ -12,6 +11,7 @@ import { Skeleton } from '../../components/ui/Skeleton';
 import { ScaledPreviewThumb } from '../../design/ScaledPreviewThumb';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiApps2Fill, RiBookmarkFill, RiChat1Fill, RiCheckLine, RiComputerFill, RiDeleteBinLine, RiExternalLinkLine, RiEyeFill, RiEyeLine, RiEyeOffLine, RiFileCopyLine, RiFullscreenLine, RiGlobalFill, RiGridLine, RiLink, RiMoreLine, RiPlayCircleLine, RiRefreshLine, RiShareForwardLine, RiSparklingFill, RiSparklingLine, RiThumbUpFill, RiUpload2Fill } from 'open-design-ui/icons';
 import { HtmlItemThumb, isLocalHtmlPreviewUrl, resolveHtmlCoverSrc } from '../html-community/HtmlItemThumb';
 import { CATEGORY_VISUAL_META, CreatorAvatar, formatCompactMetric, formatRelativeTime } from '../html-community/htmlCommunityVisuals';
 import { buildShareOnXUrl } from '../html-community/htmlDropIngestion';
@@ -145,7 +145,7 @@ function PublicationStage({ item, fullShareUrl, t }: { item: HtmlCommunityItem; 
       <div className="om-profile-card-stage-badges">
         {!takenDown && (
           <span className="om-html-status-pill" data-tone={item.deploymentMode === 'cloud' ? 'success' : 'neutral'}>
-            <RemixIcon name={item.deploymentMode === 'cloud' ? 'global-fill' : 'computer-fill'} size={11} />
+            {item.deploymentMode === 'cloud' ? <RiGlobalFill size={11} /> : <RiComputerFill size={11} />}
             <span>{item.deploymentMode === 'cloud' ? t('Cloud Link') : t('Local Preview')}</span>
           </span>
         )}
@@ -160,7 +160,7 @@ function PublicationStage({ item, fullShareUrl, t }: { item: HtmlCommunityItem; 
 
       {!takenDown && (
         <span className="om-profile-card-open-cue">
-          <RemixIcon name="external-link-line" size={13} />
+          <RiExternalLinkLine size={13} />
           <span>{t('Open')}</span>
         </span>
       )}
@@ -239,7 +239,7 @@ function ProfileItemCard({
         {isOwned && !takenDown && (
           <div className="om-profile-link-url-row">
             {fullShareUrl && <>
-              <span className="om-profile-link-icon"><RemixIcon name="link" size={12} /></span>
+              <span className="om-profile-link-icon"><RiLink size={12} /></span>
               <span className="om-profile-link-url" title={fullShareUrl}>{fullShareUrl}</span>
             </>}
             {relDate && <span className="om-profile-link-date">{relDate}</span>}
@@ -277,11 +277,11 @@ function ProfileItemCard({
             </span>
           )}
           <span className="om-profile-stat-item" data-tone="violet">
-            <RemixIcon name="eye-fill" size={12} />
+            <RiEyeFill size={12} />
             <span>{formatCompactMetric(item.stats.views + item.stats.plays)}</span>
           </span>
           <span className="om-profile-stat-item" data-tone="amber">
-            <RemixIcon name="thumb-up-fill" size={12} />
+            <RiThumbUpFill size={12} />
             <span>{formatCompactMetric(item.stats.likes)}</span>
           </span>
         </div>
@@ -298,12 +298,12 @@ function ProfileItemCard({
                 disabled={isBusy}
                 onClick={() => onToggleShareShell(item)}
               >
-                <RemixIcon name={shareShellEnabled ? 'chat-1-fill' : 'fullscreen-line'} size={13} />
+                {shareShellEnabled ? <RiChat1Fill size={13} /> : <RiFullscreenLine size={13} />}
                 <span>{formatShareShellLabel(shareShellEnabled, t)}</span>
               </Button>
               {fullShareUrl && (
                 <Button type="button" size="md" variant="plain" className="om-profile-action-btn" onClick={() => onCopyShareUrl(item.shareUrl || item.previewUrl, item.id)}>
-                  <RemixIcon name={copiedId === item.id ? 'check-line' : 'file-copy-line'} size={13} />
+                  {copiedId === item.id ? <RiCheckLine size={13} /> : <RiFileCopyLine size={13} />}
                   <span>{t(copiedId === item.id ? 'Copied' : 'Copy')}</span>
                 </Button>
               )}
@@ -311,7 +311,7 @@ function ProfileItemCard({
           ) : (
             item.allowRemix && (
               <Button type="button" size="md" variant="plain" className="om-profile-action-btn" onClick={() => onRemixItem(item)}>
-                <RemixIcon name="sparkling-fill" size={13} />
+                <RiSparklingFill size={13} />
                 <span>{t('Remix')}</span>
               </Button>
             )
@@ -321,45 +321,45 @@ function ProfileItemCard({
             align="end"
             aria-label={t('More actions')}
             trigger={
-              <IconButton
+              <Button
                 type="button"
                 size="md"
                 variant="ghost"
                 aria-label={t('More actions')}
                 disabled={isOwned && isBusy}
-                icon={<RemixIcon name="more-line" size={15} />}
+                icon={<RiMoreLine size={15} />}
               />
             }
           >
             {isOwned ? (
               <>
                 {(preview.open || fullShareUrl) && (
-                  <MenuItem icon={<RemixIcon name="external-link-line" size={14} />} onClick={preview.open ?? (() => window.open(fullShareUrl, '_blank', 'noopener,noreferrer'))}>
+                  <MenuItem icon={<RiExternalLinkLine size={14} />} onClick={preview.open ?? (() => window.open(fullShareUrl, '_blank', 'noopener,noreferrer'))}>
                     {t('Open')}
                   </MenuItem>
                 )}
                 {qrUrl && (
-                  <MenuItem icon={<RemixIcon name="grid-line" size={14} />} onClick={() => onShowQr({ title: item.title, url: fullShareUrl, qrUrl })}>
+                  <MenuItem icon={<RiGridLine size={14} />} onClick={() => onShowQr({ title: item.title, url: fullShareUrl, qrUrl })}>
                     {t('QR Code')}
                   </MenuItem>
                 )}
                 {isSub && (
-                  <MenuItem icon={<RemixIcon name="refresh-line" size={14} />} onClick={() => onUpdateVersion(item)}>
+                  <MenuItem icon={<RiRefreshLine size={14} />} onClick={() => onUpdateVersion(item)}>
                     {t('Update version')}
                   </MenuItem>
                 )}
                 {fullShareUrl && /^https?:\/\//i.test(fullShareUrl) && (
-                  <MenuItem icon={<RemixIcon name="share-forward-line" size={14} />} onClick={() => window.open(buildShareOnXUrl(fullShareUrl, t('Check out "{title}" on OpenDesign Explore', { title: item.title })), '_blank', 'noopener,noreferrer')}>
+                  <MenuItem icon={<RiShareForwardLine size={14} />} onClick={() => window.open(buildShareOnXUrl(fullShareUrl, t('Check out "{title}" on OpenDesign Explore', { title: item.title })), '_blank', 'noopener,noreferrer')}>
                     {t('Share on X')}
                   </MenuItem>
                 )}
                 {(isSub || item.id.startsWith('pub-')) && (
-                  <MenuItem icon={<RemixIcon name="eye-line" size={14} />} onClick={() => onOpenDetail(item.id)}>
+                  <MenuItem icon={<RiEyeLine size={14} />} onClick={() => onOpenDetail(item.id)}>
                     {t('Preview')}
                   </MenuItem>
                 )}
                 {canSubmit && (
-                  <MenuItem icon={<RemixIcon name="sparkling-line" size={14} />} disabled={isBusy} onClick={() => {
+                  <MenuItem icon={<RiSparklingLine size={14} />} disabled={isBusy} onClick={() => {
                     if (item.visibility === 'public') onSubmitCommunity(item);
                     else setConfirmPublic(true);
                   }}>
@@ -367,14 +367,14 @@ function ProfileItemCard({
                   </MenuItem>
                 )}
                 {canWithdraw && isSub && (
-                  <MenuItem icon={<RemixIcon name="eye-off-line" size={14} />} disabled={isBusy} onClick={() => onWithdraw(item)}>
+                  <MenuItem icon={<RiEyeOffLine size={14} />} disabled={isBusy} onClick={() => onWithdraw(item)}>
                     {t('Withdraw')}
                   </MenuItem>
                 )}
                 {isSub && (
                   <>
                     <MenuSeparator />
-                    <MenuItem tone="danger" icon={<RemixIcon name="delete-bin-line" size={14} />} disabled={isBusy} onClick={() => onDelete(item)}>
+                    <MenuItem tone="danger" icon={<RiDeleteBinLine size={14} />} disabled={isBusy} onClick={() => onDelete(item)}>
                       {t('Delete')}
                     </MenuItem>
                   </>
@@ -382,11 +382,11 @@ function ProfileItemCard({
               </>
             ) : (
               <>
-                <MenuItem icon={<RemixIcon name="play-circle-line" size={14} />} onClick={() => onOpenDetail(item.id)}>
+                <MenuItem icon={<RiPlayCircleLine size={14} />} onClick={() => onOpenDetail(item.id)}>
                   {t('Open')}
                 </MenuItem>
                 {item.shareUrl && (
-                  <MenuItem icon={<RemixIcon name="file-copy-line" size={14} />} onClick={() => onCopyShareUrl(item.shareUrl, item.id)}>
+                  <MenuItem icon={<RiFileCopyLine size={14} />} onClick={() => onCopyShareUrl(item.shareUrl, item.id)}>
                     {t('Copy share link')}
                   </MenuItem>
                 )}
@@ -395,20 +395,24 @@ function ProfileItemCard({
           </Menu>
         </div>}
         {confirmPublic && isOwned && canSubmit && (
-          <Dialog.Root open onOpenChange={setConfirmPublic}>
-            <Dialog.Portal>
-              <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
-              <Dialog.Popup className="om-profile-qr-dialog">
-                <Dialog.Title className="m-0 text-sm font-bold text-text-0">{t('Make public and submit')}</Dialog.Title>
-                <Dialog.Description className="m-0 break-words text-sm text-text-muted">{item.title}</Dialog.Description>
+          <Modal
+            open
+            size="sm"
+            title={t('Make public and submit')}
+            labels={{ close: t('Close') }}
+            onOpenChange={setConfirmPublic}
+            footer={
+              <>
                 <Button type="button" variant="plain" onClick={() => setConfirmPublic(false)}>{t('Cancel')}</Button>
                 <Button type="button" variant="primary" disabled={isBusy} onClick={() => {
                   setConfirmPublic(false);
                   onSubmitCommunity(item);
                 }}>{t('Make public and submit')}</Button>
-              </Dialog.Popup>
-            </Dialog.Portal>
-          </Dialog.Root>
+              </>
+            }
+          >
+            <p className="m-0 wrap-break-word text-sm text-text-muted">{item.title}</p>
+          </Modal>
         )}
       </div>
     </article>
@@ -450,7 +454,7 @@ export function ProfilePublicationList({
     return (
       <div className="om-profile-empty-card">
         <span className="om-profile-stage-emblem" data-category={isLinks ? 'web-apps' : 'motion-3d'}>
-          <RemixIcon name={isLinks ? 'global-fill' : 'bookmark-fill'} size={20} />
+          {isLinks ? <RiGlobalFill size={20} /> : <RiBookmarkFill size={20} />}
         </span>
         {isLinks ? (
           <div className="grid gap-1">
@@ -469,7 +473,7 @@ export function ProfilePublicationList({
           className={isLinks ? undefined : 'om-profile-tonal-btn'}
           onClick={isLinks ? onOpenUpload : onOpenHtmlCommunity}
         >
-          <RemixIcon name={isLinks ? 'upload-2-fill' : 'apps-2-fill'} size={15} />
+          {isLinks ? <RiUpload2Fill size={15} /> : <RiApps2Fill size={15} />}
           <span>{isLinks ? t('Upload & Publish HTML') : t('Community', undefined, 'home nav')}</span>
         </Button>
       </div>

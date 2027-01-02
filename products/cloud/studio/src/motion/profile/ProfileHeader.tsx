@@ -9,6 +9,7 @@ import { Menu, MenuItem, MenuSeparator } from '../../components/ui/Menu';
 import { Skeleton } from '../../components/ui/Skeleton';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiApps2Fill, RiCameraFill, RiCheckLine, RiImageFill, RiImageLine, RiLink, RiPaletteFill, RiRefreshLine, RiShieldCheckFill, RiUpload2Fill } from 'open-design-ui/icons';
 import { startDirectAccountSignIn } from '../directSignIn';
 import { avatarToneFor, CreatorAvatar, formatCompactMetric } from '../html-community/htmlCommunityVisuals';
 
@@ -167,12 +168,12 @@ export function ProfileHeader({
             aria-label={t('Customize cover')}
             trigger={
               <Button type="button" size="sm" variant="plain" className="om-profile-cover-btn" disabled={mediaBusy === 'cover'}>
-                <RemixIcon name="palette-fill" size={13} />
+                <RiPaletteFill size={13} />
                 <span>{t('Customize cover')}</span>
               </Button>
             }
           >
-            <MenuItem icon={<RemixIcon name="image-line" size={14} />} onClick={onPickCoverFile}>
+            <MenuItem icon={<RiImageLine size={14} />} onClick={onPickCoverFile}>
               {t('Upload cover image')}
             </MenuItem>
             <MenuSeparator />
@@ -184,7 +185,7 @@ export function ProfileHeader({
               >
                 <span className="flex items-center justify-between gap-3">
                   <span>{t(COVER_PRESET_LABELS[preset])}</span>
-                  {!effectiveCoverUrl && coverPreset === preset && <RemixIcon name="check-line" size={14} />}
+                  {!effectiveCoverUrl && coverPreset === preset && <RiCheckLine size={14} />}
                 </span>
               </MenuItem>
             ))}
@@ -194,7 +195,7 @@ export function ProfileHeader({
                 {coverPickCandidates.map(candidate => (
                   <MenuItem
                     key={candidate.id}
-                    icon={<RemixIcon name={effectiveCoverUrl === candidate.src ? 'check-line' : 'image-fill'} size={14} />}
+                    icon={effectiveCoverUrl === candidate.src ? <RiCheckLine size={14} /> : <RiImageFill size={14} />}
                     onClick={() => onSaveFields({ coverUrl: candidate.src }, t('Cover updated'))}
                   >
                     {t('Use cover: {title}', { title: candidate.title })}
@@ -206,7 +207,7 @@ export function ProfileHeader({
               <>
                 <MenuSeparator />
                 <MenuItem
-                  icon={<RemixIcon name="refresh-line" size={14} />}
+                  icon={<RiRefreshLine size={14} />}
                   onClick={() => onSaveFields({ coverUrl: null, coverPreset: 'aurora' }, t('Cover updated'))}
                 >
                   {t('Reset cover')}
@@ -244,19 +245,19 @@ export function ProfileHeader({
                       )}
                     </div>
                     <span className="om-profile-avatar-cam" aria-hidden="true">
-                      <RemixIcon name="camera-fill" size={12} />
+                      <RiCameraFill size={12} />
                     </span>
                     {data?.account.signedIn && <span className="om-profile-avatar-dot" aria-hidden="true" />}
                   </div>
                 </Button>
               }
             >
-              <MenuItem icon={<RemixIcon name="image-line" size={14} />} onClick={onPickAvatarFile}>
+              <MenuItem icon={<RiImageLine size={14} />} onClick={onPickAvatarFile}>
                 {t('Upload avatar')}
               </MenuItem>
               {data?.profile.avatarUrl && (
                 <MenuItem
-                  icon={<RemixIcon name="refresh-line" size={14} />}
+                  icon={<RiRefreshLine size={14} />}
                   onClick={() => onSaveFields({ avatarUrl: null }, t('Avatar updated'))}
                 >
                   {t('Remove custom avatar')}
@@ -282,7 +283,7 @@ export function ProfileHeader({
 
                 {data?.account.signedIn ? (
                   <span className="om-html-status-pill" data-tone="success">
-                    <RemixIcon name="shield-check-fill" size={12} />
+                    <RiShieldCheckFill size={12} />
                     <span>{data.account.plan ? `${t('Signed in')} · ${data.account.plan}` : t('Signed in')}</span>
                   </span>
                 ) : (
@@ -308,7 +309,7 @@ export function ProfileHeader({
                 />
                 <span className="om-profile-link-url-row">
                   <span className="om-profile-link-icon" aria-hidden="true">
-                    <RemixIcon name="link" size={12} />
+                    <RiLink size={12} />
                   </span>
                   <input
                     type="url"
@@ -347,12 +348,12 @@ export function ProfileHeader({
 
           <div className="om-profile-hero-actions">
             <Button type="button" size="lg" variant="primary" onClick={onOpenUpload}>
-              <RemixIcon name="upload-2-fill" size={15} />
+              <RiUpload2Fill size={15} />
               <span>{t('Upload & Publish HTML')}</span>
               <span className="om-html-free-badge">{t('FREE')}</span>
             </Button>
             <Button type="button" size="lg" variant="plain" className="om-profile-tonal-btn" onClick={onOpenHtmlCommunity}>
-              <RemixIcon name="apps-2-fill" size={15} />
+              <RiApps2Fill size={15} />
               <span>{t('Community', undefined, 'home nav')}</span>
             </Button>
           </div>

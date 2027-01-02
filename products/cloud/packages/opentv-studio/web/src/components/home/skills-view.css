@@ -473,7 +473,7 @@
   white-space: nowrap;
 }
 
-.otv-skills-detail-tab[data-active='true'] {
+.otv-skills-detail-tab[data-active] {
   color: var(--otv-text-1);
   border-bottom-color: var(--otv-text-1);
 }

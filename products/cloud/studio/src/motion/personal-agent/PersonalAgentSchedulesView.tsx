@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import {
   RECOMMENDED_SCHEDULE_PRESETS,
   type PersonalAgentScheduleCadence,
@@ -13,6 +13,7 @@ import { Select } from '../../components/ui/Select';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiAddLine, RiArrowRightUpLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiPauseFill, RiPlayFill, RiSparklingLine, RiTimeLine } from 'open-design-ui/icons';
 import { useVisibleDrawerTab } from './useVisibleDrawerTab';
 import { localizeScheduleTask } from './personalAgentHelpers';
 
@@ -135,7 +136,7 @@ export function PersonalAgentSchedulesView({
 
   const cloudNotice = (
     <div className="om-pa-cloud-notice" role="status">
-      <RemixIcon name="time-line" size={15} />
+      <RiTimeLine size={15} />
       <span>
         {t('Scheduled automation is read-only in cloud Phase 1. Automated background runs roll out in Phase 2.')}
       </span>
@@ -159,28 +160,32 @@ export function PersonalAgentSchedulesView({
         {cloudNotice}
 
         <div className="om-pa-view-head">
-          <div ref={filtersRef} className="om-pa-filter-pills" role="tablist" aria-label={t('Follow up')}>
-            {([
-              { id: 'suggested', label: t('Suggested'), count: RECOMMENDED_SCHEDULE_PRESETS.length },
-              { id: 'active', label: t('In progress'), count: activeCount },
-              { id: 'paused', label: t('Paused'), count: pausedCount },
-              { id: 'completed', label: t('Past runs'), count: completedCount },
-            ] as const).map((tab) => (
-              <Button
-                key={tab.id}
-                variant="plain"
-                type="button"
-                role="tab"
-                aria-selected={filterTab === tab.id}
-                className="om-pa-filter-pill"
-                data-active={filterTab === tab.id ? 'true' : undefined}
-                onClick={() => setFilterTab(tab.id)}
-              >
-                <span>{tab.label}</span>
-                {tab.count > 0 && <span className="om-pa-filter-count">{tab.count}</span>}
-              </Button>
-            ))}
-          </div>
+          <Tabs
+            variant="text"
+            size="mini"
+            value={filterTab}
+            onValueChange={next => setFilterTab(next as ScheduleFilterTab)}
+            className="contents"
+          >
+            <TabsList ref={filtersRef} className="om-pa-filter-pills" aria-label={t('Follow up')} activateOnFocus>
+              {([
+                { id: 'suggested', label: t('Suggested'), count: RECOMMENDED_SCHEDULE_PRESETS.length },
+                { id: 'active', label: t('In progress'), count: activeCount },
+                { id: 'paused', label: t('Paused'), count: pausedCount },
+                { id: 'completed', label: t('Past runs'), count: completedCount },
+              ] as const).map((tab) => (
+                <TabsTrigger
+                  key={tab.id}
+                  value={tab.id}
+                  className="om-pa-filter-pill"
+                  data-active={filterTab === tab.id ? 'true' : undefined}
+                >
+                  <span>{tab.label}</span>
+                  {tab.count > 0 && <span className="om-pa-filter-count">{tab.count}</span>}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           <Tooltip label={t('New follow-up')} description={t('Create a recurring check-in, digest, or creative task')} side="bottom">
             <Button
               variant="plain"
@@ -189,7 +194,7 @@ export function PersonalAgentSchedulesView({
               aria-expanded={createOpen}
               onClick={() => setCreateOpen(!createOpen)}
             >
-              <RemixIcon name={createOpen ? 'close-line' : 'add-line'} size={14} />
+              {createOpen ? <RiCloseLine size={14} /> : <RiAddLine size={14} />}
               <span className="truncate">{t('New follow-up')}</span>
             </Button>
           </Tooltip>
@@ -199,8 +204,10 @@ export function PersonalAgentSchedulesView({
           <form className="om-pa-sched-sheet" onSubmit={(e) => void handleSubmit(e)}>
             <div className="om-pa-sched-sheet-head">
               <span className="om-subtitle om-pa-sched-sheet-title">{t('Create a scheduled task')}</span>
-              <IconButton
-                icon={<RemixIcon name="close-line" size={14} />}
+              <Button
+                type="button"
+                variant="ghost"
+                icon={<RiCloseLine size={14} />}
                 aria-label={t('Close')}
                 onClick={() => setCreateOpen(false)}
               />
@@ -281,7 +288,7 @@ export function PersonalAgentSchedulesView({
                       disabled={added || busy}
                       onClick={() => void handleAddPreset(preset.id)}
                     >
-                      <RemixIcon name={added ? 'check-line' : 'add-line'} size={13} />
+                      {added ? <RiCheckLine size={13} /> : <RiAddLine size={13} />}
                       <span>{added ? t('Already following') : t('Add to follow-ups')}</span>
                     </Button>
                   </Tooltip>
@@ -304,7 +311,7 @@ export function PersonalAgentSchedulesView({
               return (
                 <div key={item.id} className="om-pa-sched-card" data-status={item.status}>
                   <span className="om-pa-sched-icon">
-                    <RemixIcon name={item.kind === 'creative_task' ? 'sparkling-line' : 'time-line'} size={17} />
+                    {item.kind === 'creative_task' ? <RiSparklingLine size={17} /> : <RiTimeLine size={17} />}
                   </span>
                   <div className="om-pa-sched-copy">
                     <div className="om-pa-sched-title-row">
@@ -331,7 +338,7 @@ export function PersonalAgentSchedulesView({
                           disabled={busy}
                           onClick={() => void runAction(item.id, () => onRunNow(item.id))}
                         >
-                          <RemixIcon name="play-fill" size={11} />
+                          <RiPlayFill size={11} />
                           <span>{t('Run now')}</span>
                         </Button>
                       </Tooltip>
@@ -352,7 +359,7 @@ export function PersonalAgentSchedulesView({
                               )
                             }
                           >
-                            <RemixIcon name={item.status === 'active' ? 'pause-fill' : 'play-fill'} size={11} />
+                            {item.status === 'active' ? <RiPauseFill size={11} /> : <RiPlayFill size={11} />}
                             <span>{item.status === 'active' ? t('Pause follow-up') : t('Resume follow-up')}</span>
                           </Button>
                         </Tooltip>
@@ -365,14 +372,14 @@ export function PersonalAgentSchedulesView({
                             className="om-pa-action-btn"
                             onClick={() => onOpenChat(item.lastWorkerChatId!)}
                           >
-                            <RemixIcon name="arrow-right-up-line" size={12} />
+                            <RiArrowRightUpLine size={12} />
                             <span>{t('Open')}</span>
                           </Button>
                         </Tooltip>
                       )}
                       <Tooltip label={t('Delete')} description={t('Delete this scheduled routine')} side="top">
-                        <IconButton
-                          icon={<RemixIcon name="delete-bin-line" size={13} />}
+                        <Button variant="ghost"
+                          icon={<RiDeleteBinLine size={13} />}
                           aria-label={t('Delete')}
                           disabled={busy}
                           onClick={() => void runAction(item.id, () => onDelete(item.id))}

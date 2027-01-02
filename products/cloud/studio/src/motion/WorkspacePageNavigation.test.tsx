@@ -378,15 +378,17 @@ it('uses browser history across settings, reloads and new navigation branches', 
 });
 
 it('uses browser history between the template gallery, its preview and the originating page', async () => {
-  const detail = 'dialog[aria-label="Template preview"]';
   await mount(); await openMcp(); await click('All 30+ templates');
-  const header = container.querySelector('dialog[aria-label="Template library"] header')!;
+  const library = document.querySelector<HTMLElement>('[data-motion-template-library]:not([hidden])')!;
+  const header = library.querySelector('header')!;
   expect(header.querySelector('button[aria-label="Back"], button[aria-label="Forward"]')).toBeNull();
-  await act(async () => container.querySelector<HTMLButtonElement>('[data-template-id="product-promo"] button')!.click());
-  expect(container.querySelector(`${detail} > header`)).toBeNull();
-  expect(container.querySelector(`${detail} button[aria-label="Close template preview"]`)).not.toBeNull();
-  expect(container.querySelector(`${detail} button[aria-label="Previous template"]`)).not.toBeNull();
-  expect(container.querySelector(`${detail} button[aria-label="Next template"]`)).not.toBeNull();
+  await act(async () => library.querySelector<HTMLButtonElement>('[data-template-id="product-promo"] button')!.click());
+  const detail = document.querySelector<HTMLElement>('[role="dialog"] [data-template-preview]')!;
+  expect(detail).not.toBeNull();
+  expect(document.querySelector('[data-template-preview] > header')).toBeNull();
+  expect(detail.querySelector('button[aria-label="Close template preview"]')).not.toBeNull();
+  expect(detail.querySelector('button[aria-label="Previous template"]')).not.toBeNull();
+  expect(detail.querySelector('button[aria-label="Next template"]')).not.toBeNull();
   await traverse(-1); expect(page().template).toBeNull();
   await traverse(1); expect(page().template).toBe('product-promo');
   await traverse(-1); await traverse(-1);
@@ -396,13 +398,13 @@ it('uses browser history between the template gallery, its preview and the origi
 it('restores template details from a copied link and closes back to the originating MCP page', async () => {
   await mount(); await openMcp(); await click('Claude Code'); await click('All 30+ templates');
   expect(page()).toMatchObject({ templates: true, settings: 'mcp' });
-  await act(async () => container.querySelector<HTMLButtonElement>('[data-template-id="product-promo"] button')!.click());
+  await act(async () => document.querySelector<HTMLButtonElement>('[data-motion-template-library] [data-template-id="product-promo"] button')!.click());
   expect(page().template).toBe('product-promo');
   await mount(1);
-  expect(container.querySelector('dialog[aria-label="Template preview"] h2')?.textContent).toBe('Product Promo');
+  expect(document.querySelector('[role="dialog"] [data-template-preview] h2')?.textContent).toBe('Product Promo');
   await traverse(-1); expect(page().template).toBeNull();
-  expect(container.querySelector<HTMLDialogElement>('dialog[aria-label="Template preview"]')?.open).toBe(false);
-  await traverse(1); expect(container.querySelector<HTMLDialogElement>('dialog[aria-label="Template preview"]')?.open).toBe(true);
+  expect(document.querySelector('[role="dialog"] [data-template-preview]')).toBeNull();
+  await traverse(1); expect(document.querySelector('[role="dialog"] [data-template-preview]')).not.toBeNull();
   await click('Close template preview'); await click('Close template library');
   expect(page()).toMatchObject({ templates: false, template: null, settings: 'mcp', client: 'claude' });
   expect(container.querySelector('#mcp-title')?.textContent).toContain('Claude Code');
@@ -414,19 +416,19 @@ it('restores an MCP template deep link through history and reloads', async () =>
   const link = workspacePageHref(location.href, { template: 'product-promo' });
   await act(async () => writeWorkspaceHistory(link));
   expect(page()).toMatchObject({ templates: false, template: 'product-promo', settings: 'mcp', client: 'claude' });
-  expect(container.querySelector('dialog[aria-label="Template preview"] h2')?.textContent).toBe('Product Promo');
+  expect(document.querySelector('[role="dialog"] [data-template-preview] h2')?.textContent).toBe('Product Promo');
   await traverse(-1);
   expect(page()).toMatchObject({ templates: false, template: null, settings: 'mcp', client: 'claude' });
-  expect(container.querySelector('dialog[aria-label="Template library"]')).toBeNull();
+  expect(document.querySelector('[data-motion-template-library]:not([hidden])')).toBeNull();
   expect(container.querySelector('[aria-label="Editor draft"]')).toBe(draft);
   expect(editor.mounts).toBe(1);
   await traverse(1);
-  expect(container.querySelector('dialog[aria-label="Template preview"] h2')?.textContent).toBe('Product Promo');
+  expect(document.querySelector('[role="dialog"] [data-template-preview] h2')?.textContent).toBe('Product Promo');
   await mount(1);
-  expect(container.querySelector('dialog[aria-label="Template preview"] h2')?.textContent).toBe('Product Promo');
+  expect(document.querySelector('[role="dialog"] [data-template-preview] h2')?.textContent).toBe('Product Promo');
   await click('Close template preview');
   await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
-  expect(container.querySelector('[data-motion-template-library]')).toBeNull();
+  expect(document.querySelector('[data-motion-template-library]')).toBeNull();
   expect(page()).toMatchObject({ templates: false, template: null, settings: 'mcp', client: 'claude' });
 });
 
@@ -441,13 +443,13 @@ it('opens a card over Explore video templates while the full catalogue is pendin
   const shelf = container.querySelector('.om-explore-shelf[aria-label="Templates"]')!;
   const card = shelf.querySelector<HTMLButtonElement>('[data-template-id="product-promo"] button')!;
   await act(async () => card.click());
-  const detail = container.querySelector<HTMLDialogElement>('dialog[aria-label="Template preview"]')!;
-  expect(detail.open).toBe(true);
+  const detail = document.querySelector<HTMLElement>('[role="dialog"] [data-template-preview]')!;
+  expect(detail).not.toBeNull();
   expect(detail.querySelector('h2')?.textContent).toBe('Product Promo');
-  expect(container.querySelector('[data-motion-template-library]')).toBeNull();
+  expect(document.querySelector('[data-motion-template-library]')).toBeNull();
   expect(shelf.isConnected).toBe(true);
   await act(async () => {
-    detail.dispatchEvent(new Event('cancel', { cancelable: true }));
+    detail.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await new Promise(resolve => setTimeout(resolve, 0));
   });
   expect(page().template).toBeNull();
@@ -467,10 +469,10 @@ it('keeps loading, retry and missing-link recovery inside a standalone preview',
     input.includes('limit=60') ? new Promise<Response>(resolve => { pending.push(resolve); }) : fallback(input, options));
   await mount();
   expect(location.pathname).toBe('/studios/motion');
-  const detail = container.querySelector<HTMLDialogElement>('dialog[aria-label="Template preview"]')!;
-  expect(detail.open).toBe(true);
+  const detail = document.querySelector<HTMLElement>('[role="dialog"] [data-template-preview]')!;
+  expect(detail).not.toBeNull();
   expect(detail.querySelector('[role=status]')?.textContent).toBe('Loading preview…');
-  expect(container.querySelector('[data-motion-template-library]')).toBeNull();
+  expect(document.querySelector('[data-motion-template-library]')).toBeNull();
   await act(async () => resolvePending({ error: 'Offline' }, { status: 503 }));
   expect(detail.querySelector('[role=alert]')?.textContent).toContain('Offline');
   await act(async () => [...detail.querySelectorAll('button')].find(button => button.textContent === 'Retry')!.click());
@@ -479,7 +481,7 @@ it('keeps loading, retry and missing-link recovery inside a standalone preview',
   await click('Close template preview');
   expect(location.pathname).toBe('/studios/motion');
   expect(location.search).toBe('');
-  expect(container.querySelector('[data-motion-template-library]')).toBeNull();
+  expect(document.querySelector('[data-motion-template-library]')).toBeNull();
 });
 
 it('keeps project rows in place while switching, updating selection and reloading', async () => {
@@ -575,10 +577,11 @@ it('ignores an older pending history navigation after the user returns to the cu
 it('reports a missing bookmarked template and recovers without changing the retained page', async () => {
   history.replaceState(null, '', firstUrl.replace('#', '&page=mcp&templates=1&template=missing#'));
   await mount();
-  expect(container.textContent).toContain('This template is no longer available.');
-  await act(async () => container.querySelector<HTMLButtonElement>('dialog[aria-label="Template library"] [role=alert] button')!.click());
+  const library = document.querySelector<HTMLElement>('[data-motion-template-library]:not([hidden])')!;
+  expect(library.textContent).toContain('This template is no longer available.');
+  await act(async () => library.querySelector<HTMLButtonElement>('[role=alert] button')!.click());
   expect(page()).toMatchObject({ settings: 'mcp', templates: true, template: null });
-  expect(container.textContent).not.toContain('This template is no longer available.');
+  expect(library.textContent).not.toContain('This template is no longer available.');
 });
 
 
@@ -955,7 +958,7 @@ it('opens a collection with its filters and opens individual Explore cards direc
   expect(page()).toMatchObject({ explore: true, templates: false, template: 'AI release' });
   await mount(1);
   expect(library()).toBeNull();
-  expect(container.querySelector('dialog[open] h2')?.textContent).toContain('AI release');
+  expect(document.querySelector('[role="dialog"] [data-template-preview] h2')?.textContent).toContain('AI release');
   await traverse(-1);
   expect(page()).toMatchObject({ explore: true, templates: false, template: null });
   expect(container.querySelector('.om-explore-shelf [aria-label="Black Friday collection"]')).toBeNull();
@@ -1174,7 +1177,7 @@ it('opens Gemini 4 Community from its home model card and preserves the legacy /
   const wall = () => [...container.querySelectorAll<HTMLButtonElement>('.om-hub-video .om-gallery-cover')];
   expect(wall()).toHaveLength(gemini4Videos.length);
   await act(async () => wall()[0].click());
-  const detail = () => document.querySelector<HTMLDialogElement>('dialog.om-hub-video-detail')!;
+  const detail = () => document.querySelector<HTMLElement>('[role="dialog"] .om-hub-video-detail')!;
   const count = () => detail().textContent?.match(/(\d+) \/ \d+/)?.[1];
   expect(count()).toBe('1');
   expect(detail().querySelector<HTMLAnchorElement>('a[aria-label="Source"]')?.href).toMatch(/^https:\/\/x\.com\//);
@@ -1184,7 +1187,7 @@ it('opens Gemini 4 Community from its home model card and preserves the legacy /
   expect(detail().querySelector('.om-media-detail-title')?.textContent).not.toBe(firstTitle);
   expect(detail().querySelector('button[aria-label="Copy contribution brief"]')).toBeTruthy();
   await act(async () => detail().querySelector<HTMLButtonElement>('button[aria-label="Close template preview"]')!.click());
-  expect(document.querySelector('dialog.om-hub-video-detail')).toBeNull();
+  expect(document.querySelector('.om-hub-video-detail')).toBeNull();
   expect(page().modelHub).toBe('gemini-4');
   const tab = (label: string) => [...container.querySelectorAll<HTMLButtonElement>('.om-hub-videos nav button')].find(node => node.textContent === label)!;
   expect(tab('Made in code')).toBeUndefined();

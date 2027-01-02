@@ -26,7 +26,7 @@ import { resolveArtifactMediaUrl } from './MediaPreviewLightbox';
 import { SupportingAssetsSection } from './SupportingAssetsSection';
 import { trackSuperAgentDownloadClick } from './superAgentDownloadTracking';
 import './deliverableKitBundle.css';
-import { RiArrowRightUpLine, RiDownload2Line, RiPlayFill } from 'open-design-ui/icons';
+import { RiArrowRightLine, RiArrowRightUpLine, RiDownload2Line, RiPlayFill, RiSparklingLine } from 'open-design-ui/icons';
 
 function isZipBundleArtifact(artifact: SuperAgentArtifact): boolean {
   if (artifact.kind !== 'workspace-file' || !artifact.downloadUrl) return false;
@@ -458,7 +458,7 @@ function DeliverableKitBundleCard({
                     disabled={Boolean(downloadingItemId)}
                     onClick={() => void handleDownloadSingleItem(artifact)}
                   >
-                    <RemixIcon name="download-2-line" size={13} aria-hidden="true" />
+                    <RiDownload2Line size={13} aria-hidden="true" />
                   </Button>
                 ) : null}
                 {renderHistory(artifact.id)}
@@ -627,7 +627,7 @@ function MarketingKitExpandCard({
     >
       <div className="om-sa-kit-expand-copy">
         <div className="om-sa-kit-expand-title">
-          <RemixIcon name="sparkling-line" size={14} aria-hidden="true" />
+          <RiSparklingLine size={14} aria-hidden="true" />
           <span>{t('Like this look? Expand into a full 6-piece channel kit')}</span>
         </div>
         <div className="om-sa-kit-expand-pills">
@@ -660,7 +660,7 @@ function MarketingKitExpandCard({
         }}
       >
         <span>{t('Expand to 6-piece kit')}</span>
-        <RemixIcon name="arrow-right-line" size={13} aria-hidden="true" />
+        <RiArrowRightLine size={13} aria-hidden="true" />
       </Button>
     </section>
   );

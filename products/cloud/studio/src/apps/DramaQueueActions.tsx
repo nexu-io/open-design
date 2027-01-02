@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { WorkflowAppRunRecord } from '../../../shared/workflow-apps';
 import { Tooltip } from '../components/ui/Tooltip';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiEditLine } from 'open-design-ui/icons';
 import { fmtUsd } from './dramaAdHelpers';
 import { useDramaQuoteContext } from './dramaQuoteContext';
 import { approvalOrder } from './dramaRunQuotes';
@@ -41,7 +41,7 @@ export function RenameQueueTask({ run, onRename }: { run: WorkflowAppRunRecord; 
     <>
       <div className="od-wa-queue-rename">
         <Tooltip label={t('Rename task')} side="top">
-          <Button type="button" variant="ghost" size="xs" icon={<RemixIcon name="edit-line" size={14} />}
+          <Button type="button" variant="ghost" size="xs" icon={<RiEditLine size={14} />}
             aria-label={t('Rename "{name}"', { name: run.title })} onClick={() => setName(run.title)} />
         </Tooltip>
       </div>

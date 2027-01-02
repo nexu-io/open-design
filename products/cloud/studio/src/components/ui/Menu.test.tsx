@@ -6,7 +6,6 @@ import React, { act, useState } from "react";
 import { compile } from "tailwindcss";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { Button } from "open-design-ui/button";
-import { IconButton } from "open-design-ui/icon-button";
 import { loadStylesheet, STYLES_DIR } from "../../styles/styleSources";
 import {
   ContextMenu,
@@ -677,7 +676,7 @@ describe("open-design-ui adapter contracts", () => {
             open
             tooltip="Icon menu"
             aria-label="Provider menu"
-            trigger={<IconButton data-testid="icon-trigger" aria-label="Icon menu" icon={<span />} />}
+            trigger={<Button variant="ghost" data-testid="icon-trigger" aria-label="Icon menu" icon={<span />} />}
           >
             <MenuItem>Inside provider</MenuItem>
           </Menu>
@@ -686,8 +685,8 @@ describe("open-design-ui adapter contracts", () => {
       await settle();
 
       const iconTrigger = one<HTMLElement>('[data-testid="icon-trigger"]', "icon trigger");
-      expect(iconTrigger.getAttribute("data-slot")).toBe("icon-button");
-      expect(iconTrigger.getAttribute("data-odui-component")).toBe("icon-button");
+      expect(iconTrigger.getAttribute("data-slot")).toBe("button");
+      expect(iconTrigger.getAttribute("data-odui-component")).toBe("button");
       expect(providerHost.contains(popup())).toBe(true);
       cleanupMounted();
 

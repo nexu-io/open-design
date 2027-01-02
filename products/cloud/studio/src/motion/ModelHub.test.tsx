@@ -144,7 +144,9 @@ it('renders curated Seedance 2.5 and GPT Image 2.0 showcase galleries with light
     preview.focus();
     await act(async () => preview.click());
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
-    expect(dialog?.parentElement).toBe(document.body);
+    expect(dialog).not.toBeNull();
+    expect(container.contains(dialog)).toBe(false);
+    expect(document.body.contains(dialog)).toBe(true);
     expect(dialog?.contains(document.activeElement)).toBe(true);
     if (hubId === 'seedance-2-5') {
       const video = dialog!.querySelector<HTMLVideoElement>('video.om-hub-lightbox-video');

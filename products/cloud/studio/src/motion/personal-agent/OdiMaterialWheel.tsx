@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type KeyboardEvent, type RefObject } from 'react';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Button } from 'open-design-ui/button';
 import type { OdiMaterial } from '../../../../packages/design-system/brand/odi-knit/materials';
 import { OdiAvatar, type OdiState } from '../../../../packages/design-system/react/OdiAvatar';
 import { useI18n } from '../../i18n/I18n';
@@ -41,7 +41,7 @@ export function OdiMaterialWheel({ expression, target, onClose }: Props) {
   return (
     <div className="om-pa-material-wheel">
       {options.map(([value, label], i) => (
-        <IconButton
+        <Button
           key={value}
           type="button"
           variant="plain"
@@ -58,7 +58,7 @@ export function OdiMaterialWheel({ expression, target, onClose }: Props) {
           icon={<OdiAvatar material={value} state="typing" paused />}
         />
       ))}
-      <IconButton
+      <Button
         type="button"
         variant="plain"
         className="om-pa-material-current"

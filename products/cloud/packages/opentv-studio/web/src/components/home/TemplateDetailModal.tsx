@@ -17,6 +17,7 @@ import { Button, buttonClasses, buttonIconSizes, buttonSizes } from 'open-design
 import { Dropdown, DropdownContent, DropdownItem, DropdownSeparator, DropdownTrigger } from 'open-design-ui/dropdown';
 import { Modal } from 'open-design-ui/modal';
 import { Slider } from 'open-design-ui/slider';
+import { Tabs, TabsList, TabsPanel, TabsTrigger } from 'open-design-ui/tabs';
 import { useHref } from 'react-router';
 import type { CanvasNode, TemplateBeat } from '@shared/types';
 import { streamPreviews } from '@/data/examplePreviews';
@@ -1004,35 +1005,32 @@ export function TemplateDetailModal({
               </div>
             </div>
 
-            <div className="otv-tpl-tabs-block">
-              <div className="otv-tpl-tabs" role="tablist" aria-label={zh ? '模板详情切换' : 'Template details'}>
-                <Button
-                  type="button"
-                  variant="plain"
-                  role="tab"
-                  aria-selected={activeTab === 'primary'}
+            <Tabs
+              variant="text"
+              size="sm"
+              value={activeTab}
+              onValueChange={(value) => setActiveTab(value as 'primary' | 'prompt')}
+              className="otv-tpl-tabs-block"
+            >
+              <TabsList className="otv-tpl-tabs" aria-label={zh ? '模板详情切换' : 'Template details'}>
+                <TabsTrigger
+                  value="primary"
                   className={`otv-tpl-tab ${activeTab === 'primary' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('primary')}
                 >
                   {showWorkflowNodes
                     ? t.featuredWall.workflowNodes(item.nodeCount)
                     : t.featuredWall.shotBeats}
-                </Button>
-                <Button
-                  type="button"
-                  variant="plain"
-                  role="tab"
-                  aria-selected={activeTab === 'prompt'}
+                </TabsTrigger>
+                <TabsTrigger
+                  value="prompt"
                   className={`otv-tpl-tab ${activeTab === 'prompt' ? 'active' : ''}`}
-                  onClick={() => setActiveTab('prompt')}
                 >
                   {t.featuredWall.referencePrompt}
-                </Button>
-              </div>
+                </TabsTrigger>
+              </TabsList>
 
-              <div className="otv-tpl-tab-panel" role="tabpanel">
-                {activeTab === 'primary' ? (
-                  showWorkflowNodes ? (
+              <TabsPanel value="primary" className="otv-tpl-tab-panel">
+                {showWorkflowNodes ? (
                     <div className="otv-tpl-workflow-wrap">
                       <div className="otv-tpl-node-grid">
                         {previewNodes.map((node, idx) => {
@@ -1121,20 +1119,21 @@ export function TemplateDetailModal({
                         </p>
                       )}
                     </div>
-                  )
-                ) : (
-                  <div className="otv-tpl-prompt-box">
-                    <pre className="otv-tpl-prompt-text">{resolvedPrompt}</pre>
-                    <div className="otv-tpl-prompt-actions">
-                      <Button type="button" variant="secondary" size="sm" onClick={() => void handleCopyPrompt()}>
-                        {copiedPrompt ? <RiCheckLine size={13} aria-hidden="true" /> : <RiFileCopyLine size={13} aria-hidden="true" />}
-                        {copiedPrompt ? t.featuredWall.copied : t.featuredWall.copyPrompt}
-                      </Button>
-                    </div>
+                  )}
+              </TabsPanel>
+
+              <TabsPanel value="prompt" className="otv-tpl-tab-panel">
+                <div className="otv-tpl-prompt-box">
+                  <pre className="otv-tpl-prompt-text">{resolvedPrompt}</pre>
+                  <div className="otv-tpl-prompt-actions">
+                    <Button type="button" variant="secondary" size="sm" onClick={() => void handleCopyPrompt()}>
+                      {copiedPrompt ? <RiCheckLine size={13} aria-hidden="true" /> : <RiFileCopyLine size={13} aria-hidden="true" />}
+                      {copiedPrompt ? t.featuredWall.copied : t.featuredWall.copyPrompt}
+                    </Button>
                   </div>
-                )}
-              </div>
-            </div>
+                </div>
+              </TabsPanel>
+            </Tabs>
 
             {relatedItems.length > 0 && (
               <section className="otv-tpl-related">

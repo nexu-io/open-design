@@ -7,9 +7,7 @@ import { artifactKindFromContentType } from './artifactContentType';
 import { mergeSocialHandoffAttachments } from './socialTemplateComposer';
 import { SessionActionsInViewer } from '../contexts/SessionActions';
 import { SectionErrorBoundary } from '../components/SectionErrorBoundary';
-import { useStudioPortalContainer } from '../components/ui/PortalContainer';
 import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
-import { Dialog } from '@base-ui/react/dialog';
 import { gameFetch } from '../gameHostBoundary/api';
 import { modelCatalogAvailable } from '../gameHostBoundary/availability';
 import { downloadGameFile } from './gameDownload';
@@ -17,7 +15,7 @@ import { currentGameUrl, gameArtifactPath, replaceGameUrl } from '../gameHostBou
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { flushSync } from 'react-dom';
 import { Button } from 'open-design-ui/button';
-import { Modal } from 'open-design-ui/modal';
+import { StudioModal } from '../components/ui/StudioModal';
 import { Suspense, useCallback, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { LOCAL_DIRECT_RUNTIME_ID, PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import { hostAppLabel, pickDefaultAgent } from '../../../shared/host-default-agent';
@@ -773,7 +771,6 @@ export function SuperAgentWorkspace({
   } | null;
 }) {
   const { t, locale } = useI18n();
-  const portalContainer = useStudioPortalContainer();
   const onRequestedGameIdChangeRef = useRef(onRequestedGameIdChange); onRequestedGameIdChangeRef.current = onRequestedGameIdChange;
   const onChatIdChangeRef = useRef(onChatIdChange); onChatIdChangeRef.current = onChatIdChange;
   const syncsRequestedGameUrlRef = useRef(Boolean(isGameStudioRoute || requestedGameId)); syncsRequestedGameUrlRef.current = Boolean(isGameStudioRoute || requestedGameId);
@@ -5110,14 +5107,22 @@ export function SuperAgentWorkspace({
 
       {/* Release the modal focus and pointer handling as soon as the drawer closes. */}
       {!usesGlobalSidebar && sidebarAsDrawer && sidebarOpen && (
-        <Dialog.Root open onOpenChange={setSidebarOpen}>
-          <Dialog.Portal container={portalContainer}>
-            <Dialog.Backdrop className="om-sa-dialog-backdrop" />
-            <Dialog.Popup className="om-sa-sidebar-drawer" aria-label={t('Conversations')} onKeyDown={e => e.stopPropagation()}>
-              {sidebarNode}
-            </Dialog.Popup>
-          </Dialog.Portal>
-        </Dialog.Root>
+        <StudioModal
+          open
+          onOpenChange={setSidebarOpen}
+          title={t('Conversations')}
+          labels={{ close: t('Dismiss') }}
+          footer={null}
+          className="om-od-modal-shell inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none! p-0! bg-transparent! shadow-none! rounded-none! overflow-visible! pointer-events-none [&>h2]:sr-only *:data-[odui-component=button]:hidden [&>div]:mt-0"
+        >
+          <div
+            className="om-sa-sidebar-drawer pointer-events-auto"
+            aria-label={t('Conversations')}
+            onKeyDown={e => { if (e.key !== 'Escape') e.stopPropagation(); }}
+          >
+            {sidebarNode}
+          </div>
+        </StudioModal>
       )}
 
         <div className="om-sa-center-slot" style={effectiveViewerOpen && viewerExpanded ? { display: 'none' } : undefined}>
@@ -5376,7 +5381,7 @@ export function SuperAgentWorkspace({
       )}
 
       {recovery.text && active && (
-        <Modal
+        <StudioModal
           open
           size="md"
           className="translate-none om-sa-feedback-dialog"
@@ -5391,7 +5396,7 @@ export function SuperAgentWorkspace({
           }
         >
           <textarea className="om-sa-feedback-input" rows={8} aria-label={t('Code')} value={recovery.text} readOnly />
-        </Modal>
+        </StudioModal>
       )}
       {effectiveViewerOpen && (
         <div
@@ -5537,7 +5542,7 @@ export function SuperAgentWorkspace({
         </Suspense>
       )}
 
-      <Modal
+      <StudioModal
         open={feedbackOpen}
         onOpenChange={setFeedbackOpen}
         size="md"
@@ -5628,7 +5633,7 @@ export function SuperAgentWorkspace({
             </div>
           </div>
         </div>
-      </Modal>
+      </StudioModal>
     </main>
     </SessionActionsInViewer.Provider>
   );

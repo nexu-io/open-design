@@ -89,7 +89,7 @@ import { TurnResendButton } from './TurnResendButton';
 import { canExpandQuickHeroTurn } from './marketingKitExpand';
 import { formatElapsedDuration, formatWorkingDuration, useLiveElapsedMs } from './timelineDuration';
 import type { SuperAgentTuningCard } from '../../../shared/game-tuning';
-import { RiArrowDownSLine, RiArrowRightUpLine, RiBookOpenLine, RiCheckLine, RiCheckboxCircleLine, RiCloseLine, RiErrorWarningLine, RiFileCopyLine, RiFlashlightFill, RiFlashlightLine, RiInformationLine, RiLockLine, RiPauseLine, RiPlayFill, RiRefreshLine, RiRepeatLine, RiSparklingLine, RiTerminalBoxLine, RiThumbDownFill, RiThumbDownLine, RiThumbUpFill, RiThumbUpLine, RiTimeLine } from 'open-design-ui/icons';
+import { RiArrowDownSLine, RiArrowRightUpLine, RiBookOpenLine, RiCheckboxBlankLine, RiCheckboxCircleLine, RiCheckLine, RiCloseLine, RiErrorWarningLine, RiFileCopyLine, RiFlashlightFill, RiFlashlightLine, RiInformationLine, RiLoader4Line, RiLockLine, RiPauseLine, RiPlayFill, RiRefreshLine, RiRepeatLine, RiSparklingLine, RiTerminalBoxLine, RiThumbDownFill, RiThumbDownLine, RiThumbUpFill, RiThumbUpLine, RiTimeLine } from 'open-design-ui/icons';
 
 export { ApprovalCard, formatElapsedDuration };
 export type { SuperAgentChoiceCardDraft, SuperAgentChoiceCardSubmit };
@@ -2003,16 +2003,7 @@ function LivePlanCard({ plan }: { plan: NonNullable<SuperAgentChat['turnActivity
       <ul className="om-sa-plan-list">
         {plan.map((entry, idx) => (
           <li key={idx} className="om-sa-plan-item" data-status={entry.status}>
-            <RemixIcon
-              name={
-                entry.status === 'completed'
-                  ? 'checkbox-circle-line'
-                  : entry.status === 'in_progress'
-                    ? 'loader-4-line'
-                    : 'checkbox-blank-line'
-              }
-              size={14}
-            />
+            {entry.status === 'completed' ? <RiCheckboxCircleLine size={14} /> : entry.status === 'in_progress' ? <RiLoader4Line size={14} /> : <RiCheckboxBlankLine size={14} />}
             <span>{entry.content}</span>
           </li>
         ))}

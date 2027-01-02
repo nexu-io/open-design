@@ -1,4 +1,3 @@
-import { RemixIcon } from '../icons/RemixIcons';
 import { DockableModeComposer } from '../composer/DockableModeComposer';
 import { HomeMediaPrompt } from '../composer/HomeMediaPrompt';
 import { HomePromptInput, HomeSendButton } from '../composer/HomePromptInput';
@@ -56,7 +55,7 @@ import { type SoundLiveTabId, type SoundTabId } from './soundTabs';
 import { type VoicePreviewController } from './voicePreviews';
 import { useWorkspaceChrome } from './WorkspaceFrame';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
-import { RiLoader4Line, RiSettings3Line, RiSparklingFill } from 'open-design-ui/icons';
+import { RiAddLine, RiBankCardLine, RiCheckLine, RiCloseLine, RiFolderOpenLine, RiInformationLine, RiLoader4Line, RiLockLine, RiMusic2Line, RiPlugLine, RiRefreshLine, RiSettings3Line, RiSparklingFill, RiUpload2Line } from 'open-design-ui/icons';
 
 import { getPrivateCacheEpoch } from './swrCache';
 import { INPUT_LABEL, INPUT_PLACEHOLDER, SUBMIT_LABEL, resolveSoundModels } from './soundComposerOptions';
@@ -469,9 +468,9 @@ export function SoundComposer({
                   references: current.references.filter(ref => ref !== item),
                 }))}
               >
-                <RemixIcon name="music-2-line" size={15} />
+                <RiMusic2Line size={15} />
                 <span>{item.name}</span>
-                <RemixIcon name="close-line" size={14} />
+                <RiCloseLine size={14} />
               </Button>
             ))}
           </div>
@@ -480,13 +479,13 @@ export function SoundComposer({
           <div className="om-source-actions">
             {onPickReference && (
               <Button size="sm" type="button" variant="ghost" className="om-button h-auto" onClick={onPickReference}>
-                <RemixIcon name="folder-open-line" size={16} />
+                <RiFolderOpenLine size={16} />
                 <span>{t('Choose an asset')}</span>
               </Button>
             )}
             {onUploadReference && (
               <Button type="button" variant="plain" className="om-nav-item" onClick={onUploadReference}>
-                <RemixIcon name="upload-2-line" size={15} />
+                <RiUpload2Line size={15} />
                 <span>{t('Upload audio or video')}</span>
               </Button>
             )}
@@ -547,7 +546,7 @@ export function SoundComposer({
                   promptRef.current?.focus();
                 }}
               >
-                <RemixIcon name="add-line" size={12} />
+                <RiAddLine size={12} />
                 <span>{t(item.title)}</span>
               </Button>
             );
@@ -581,7 +580,7 @@ export function SoundComposer({
                   promptRef.current?.focus();
                 }}
               >
-                <RemixIcon name={pressed ? 'check-line' : 'add-line'} size={12} />
+                {pressed ? <RiCheckLine size={12} /> : <RiAddLine size={12} />}
                 <span>{t(tag.label)}</span>
               </Button>
             );
@@ -701,7 +700,7 @@ export function SoundComposer({
         {!home && !hostedPlanUpgrade && fallbackModelHeading}
         {cloudGuestSubmit && (failed || cloudEmptyCatalog || cloudMediaLocked) ? (
           <div className="om-creation-setup" role="status" data-guest-model-guide="true">
-            <RemixIcon name="lock-line" size={18} />
+            <RiLockLine size={18} />
             <p className="om-muted">{t('Sign in with OpenDesign to continue.')}</p>
             <Button
               type="button"
@@ -728,7 +727,7 @@ export function SoundComposer({
           </div>
         ) : failed ? (
           <Button type="button" variant="ghost" className="om-button h-auto" onClick={retry}>
-            <RemixIcon name="refresh-line" size={16} />
+            <RiRefreshLine size={16} />
             {t('Retry loading models')}
           </Button>
         ) : !gateway ? (
@@ -740,7 +739,7 @@ export function SoundComposer({
           />
         ) : unifiedCloudOnly ? (
           <div className="om-creation-setup" role="status">
-            <RemixIcon name="information-line" size={18} />
+            <RiInformationLine size={18} />
             <p className="om-muted">{t('No models available')}</p>
             {modelProvidersEnabled && (
               <Button
@@ -755,7 +754,7 @@ export function SoundComposer({
           </div>
         ) : accountNotIncluded ? null : (
           <div className="om-creation-setup">
-            <RemixIcon name="plug-line" size={18} />
+            <RiPlugLine size={18} />
             <p className="om-muted">
               {t(tabId === 'sfx'
                 ? 'Configure a sound-effects provider such as fal.'
@@ -779,7 +778,7 @@ export function SoundComposer({
   const notices = <>
     {!studio.guestPreview && !cloudGuestSubmit && !hostedPlanUpgrade && unconfiguredPreferred && (
       <div className="om-creation-setup" role="status">
-        <RemixIcon name="plug-line" size={18} />
+        <RiPlugLine size={18} />
         <p className="om-muted">
           {t('{provider} needs setup before generating.', { provider: preferredProvider!.label ?? preferredProvider!.id })}
         </p>
@@ -858,7 +857,7 @@ export function SoundComposer({
 
     {!studio.guestPreview && accountBalanceLow && (
       <div className="om-creation-setup" role="status" data-balance-warning="true">
-        <RemixIcon name="bank-card-line" size={18} />
+        <RiBankCardLine size={18} />
         <p className="om-muted">{t('Your OpenDesign balance is too low for this request. Top up in OpenDesign Console, then try again.')}</p>
         <Button
           type="button"

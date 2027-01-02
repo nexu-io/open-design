@@ -1,5 +1,6 @@
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useState } from 'react';
 import {
   AGENT_RUNTIMES_API,
@@ -27,7 +28,7 @@ import {
   testAgentService,
   updateAgentService,
 } from './useAgentRuntimes';
-import { RiAddLine, RiCheckLine, RiCloseLine, RiCodeSSlashLine, RiComputerLine, RiDeleteBinLine, RiExternalLinkLine, RiRefreshLine, RiTerminalBoxLine } from 'open-design-ui/icons';
+import { RiAddLine, RiCheckLine, RiCloseLine, RiCodeSSlashLine, RiComputerLine, RiDeleteBinLine, RiExternalLinkLine, RiFileCopyLine, RiRefreshLine, RiTerminalBoxLine } from 'open-design-ui/icons';
 
 type ScriptTab = 'curl' | 'powershell' | 'node' | 'local';
 
@@ -454,26 +455,30 @@ export function AgentRuntimeSettings({
         {bundle && (
           <div className="om-runtime-bundle">
             <div className="om-runtime-card-head">
-              <div className="om-runtime-script-tabs" role="tablist" aria-label={t('Command format')}>
-                {([
-                  ['curl', 'Quick command'],
-                  ['powershell', 'Windows PowerShell'],
-                  ['node', 'Node.js'],
-                  ['local', 'Local source'],
-                ] as const).map(([id, label]) => (
-                  <Button
-                    key={id}
-                    variant="plain"
-                    type="button"
-                    role="tab"
-                    aria-selected={scriptTab === id}
-                    className="om-nav-item om-runtime-script-tab"
-                    onClick={() => setScriptTab(id)}
-                  >
-                    {t(label)}
-                  </Button>
-                ))}
-              </div>
+              <Tabs
+                variant="text"
+                size="mini"
+                value={scriptTab}
+                onValueChange={next => setScriptTab(next as ScriptTab)}
+                className="contents"
+              >
+                <TabsList className="om-runtime-script-tabs" aria-label={t('Command format')} activateOnFocus>
+                  {([
+                    ['curl', 'Quick command'],
+                    ['powershell', 'Windows PowerShell'],
+                    ['node', 'Node.js'],
+                    ['local', 'Local source'],
+                  ] as const).map(([id, label]) => (
+                    <TabsTrigger
+                      key={id}
+                      value={id}
+                      className="om-nav-item om-runtime-script-tab"
+                    >
+                      {t(label)}
+                    </TabsTrigger>
+                  ))}
+                </TabsList>
+              </Tabs>
               <div className="om-runtime-row-actions">
                 <Button size="sm"
                   variant="ghost"
@@ -481,7 +486,7 @@ export function AgentRuntimeSettings({
                   data-primary
                   onClick={() => void handleCopy(activeCommand)}
                 >
-                  <RemixIcon name={copiedCommand ? 'check-line' : 'copy-line'} size={14} />
+                  {copiedCommand ? <RiCheckLine size={14} /> : <RiFileCopyLine size={14} />}
                   {t(copiedCommand ? 'Copied' : 'Copy command')}
                 </Button>
                 <a

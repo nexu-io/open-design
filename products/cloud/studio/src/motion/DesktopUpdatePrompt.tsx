@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
 import { DEFAULT_DESKTOP_DOWNLOAD_URL } from '../../../shared/desktop-builtin-rules';
@@ -234,29 +233,36 @@ function DesktopMandatoryUpdateGate({
               : t('Automatic update is currently unavailable. Download the latest installer manually to continue.');
 
   return (
-    <Dialog.Root open disablePointerDismissal onOpenChange={() => {}}>
-      <Dialog.Portal>
-        <Dialog.Backdrop forceRender className="hf-overlay-backdrop om-desktop-mandatory-backdrop" />
-        <Dialog.Popup
-          role="alertdialog"
-          aria-modal="true"
-          data-feedback-modal
-          className="om-dialog om-settings-dialog om-desktop-mandatory-dialog"
-          onKeyDown={event => {
-            if (event.key === 'Escape') {
-              event.preventDefault();
-            }
-            event.stopPropagation();
-          }}
-        >
-          <div className="om-desktop-mandatory-badge">
-            <RiAlertLine size={14} aria-hidden="true" />
-            <span>{t('Update required')}</span>
-          </div>
+    <Modal
+      open
+      title={t('Please update OpenDesign to continue')}
+      labels={{ close: t('Dismiss') }}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={() => {}}
+    >
+      <div
+        ref={node => {
+          const panel = node?.closest<HTMLElement>('[data-slot="modal-panel"]');
+          if (panel) panel.setAttribute('role', 'alertdialog');
+        }}
+        data-feedback-modal
+        className="om-dialog om-settings-dialog om-desktop-mandatory-dialog relative! top-auto! left-auto! transform-none! translate-none!"
+        onKeyDown={event => {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+          }
+          event.stopPropagation();
+        }}
+      >
+        <div className="om-desktop-mandatory-badge">
+          <RiAlertLine size={14} aria-hidden="true" />
+          <span>{t('Update required')}</span>
+        </div>
 
-          <Dialog.Title className="om-subtitle">
-            {t('Please update OpenDesign to continue')}
-          </Dialog.Title>
+        <h2 className="om-subtitle">
+          {t('Please update OpenDesign to continue')}
+        </h2>
 
           <p className="om-muted om-desktop-update-notes-paragraph">
             {t('This version ({current}) is no longer supported. Update to {required} or later to keep using OpenDesign.', {
@@ -354,9 +360,8 @@ function DesktopMandatoryUpdateGate({
               </Button>
             )}
           </footer>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </div>
+    </Modal>
   );
 }
 

@@ -5,7 +5,6 @@ import { type ComponentProps } from 'react';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import { useI18n } from '../i18n/I18n';
 import { RiAddLine, RiCloseLine, RiLoader4Line, RiRepeatLine } from 'open-design-ui/icons';
-import { IconButton } from 'open-design-ui/icon-button';
 
 import type { AssetComposer, AssetDraft } from './AssetComposer';
 type ReferenceProps = Pick<ComponentProps<typeof AssetComposer>,
@@ -79,7 +78,7 @@ export function VideoReferencePanel({
                       <span className="om-video-frame-scrim" aria-hidden="true" />
                       <span className="om-video-frame-tag">{t('First frame')}</span>
                     </Button>
-                    <IconButton
+                    <Button
                       variant="plain"
                       className="om-video-frame-remove"
                       aria-label={t('Remove reference: {name}', { name: videoFirstFrameItem.name })}
@@ -101,7 +100,7 @@ export function VideoReferencePanel({
                 )}
               </div>
               {videoSupportsEndFrame && (videoFirstFrameItem || videoLastFrameItem) && (
-                <Tooltip><TooltipTrigger render={<IconButton
+                <Tooltip><TooltipTrigger render={<Button
                     variant="plain"
                     className="om-video-frame-swap"
                     aria-label={t('Swap first and end frames')}
@@ -118,7 +117,7 @@ export function VideoReferencePanel({
                         <span className="om-video-frame-scrim" aria-hidden="true" />
                         <span className="om-video-frame-tag">{t(videoSupportsEndFrame ? 'End frame' : 'First frame only')}</span>
                       </Button>
-                      <IconButton
+                      <Button
                         variant="plain"
                         className="om-video-frame-remove"
                         aria-label={t('Remove reference: {name}', { name: videoLastFrameItem.name })}
@@ -174,7 +173,7 @@ export function VideoReferencePanel({
                 <div key={`${assetId}/${versionId}/${item.reference.role ?? ''}`} className="om-scene-source-file om-video-ref-thumb" title={item.name}>
                   <img src={assetMediaUrl(assetId, versionId)} alt="" />
                   <span className="sr-only">{item.name}</span>
-                  <IconButton
+                  <Button
                     variant="plain"
                     className="om-video-frame-remove"
                     aria-label={t('Remove reference: {name}', { name: item.name })}

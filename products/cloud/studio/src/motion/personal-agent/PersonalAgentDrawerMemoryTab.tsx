@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Modal } from 'open-design-ui/modal';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import type {
   PersonalAgentHistoryHit,
   PersonalAgentMemoryScope,
@@ -11,7 +10,7 @@ import { FieldInput } from '../../components/ui/FormField';
 import { Select } from '../../components/ui/Select';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiAddLine, RiArrowDownSLine, RiCloseLine, RiDeleteBinLine, RiFileTextLine, RiHistoryLine, RiSearchLine } from 'open-design-ui/icons';
 import { formatDividerTimestamp } from './drawerHelpers';
 
 export type PersonalAgentDrawerMemoryTabProps = {
@@ -134,8 +133,8 @@ export function PersonalAgentDrawerMemoryTab({
         <div className="om-pa-drawer-subhead">
           <span className="om-pa-drawer-hint">{t('Auto-saved from chat')}</span>
           <Tooltip label={manualMemOpen ? t('Close') : t('Add manually')} side="left">
-            <IconButton
-              icon={<RemixIcon name={manualMemOpen ? 'close-line' : 'add-line'} size={14} />}
+            <Button variant="ghost"
+              icon={manualMemOpen ? <RiCloseLine size={14} /> : <RiAddLine size={14} />}
               aria-label={t('Add manually')}
               onClick={() => setManualMemOpen((prev) => !prev)}
             />
@@ -208,8 +207,8 @@ export function PersonalAgentDrawerMemoryTab({
                   <span className="om-pa-memory-content">{item.content}</span>
                 </div>
                 <Tooltip label={t('Remove note')} side="left">
-                  <IconButton
-                    icon={<RemixIcon name="delete-bin-line" size={13} />}
+                  <Button variant="ghost"
+                    icon={<RiDeleteBinLine size={13} />}
                     aria-label={t('Remove note')}
                     onClick={() => setDeleteId(item.id)}
                   />
@@ -236,7 +235,7 @@ export function PersonalAgentDrawerMemoryTab({
         <summary className="om-pa-archive-summary">
           <span className="om-pa-archive-summary-lead">
             <span className="om-pa-drawer-hint">
-              <RemixIcon name="history-line" size={13} />
+              <RiHistoryLine size={13} />
               <span>{t('Conversation archive')}</span>
             </span>
           </span>
@@ -246,7 +245,7 @@ export function PersonalAgentDrawerMemoryTab({
               <span>· {t('{count} summaries', { count: compactionCount })}</span>
             )}
             <span className="om-pa-archive-chevron" aria-hidden="true">
-              <RemixIcon name="arrow-down-s-line" size={15} />
+              <RiArrowDownSLine size={15} />
             </span>
           </span>
         </summary>
@@ -259,8 +258,8 @@ export function PersonalAgentDrawerMemoryTab({
             <div className="om-pa-archive-actions">
               {onExportArchive && (
                 <Tooltip label={t('Export archive')} description={t('Download archived history with secrets redacted')} side="top">
-                  <IconButton
-                    icon={<RemixIcon name="file-text-line" size={13} />}
+                  <Button variant="ghost"
+                    icon={<RiFileTextLine size={13} />}
                     aria-label={t('Export archive')}
                     onClick={() => void onExportArchive()}
                   />
@@ -290,7 +289,7 @@ export function PersonalAgentDrawerMemoryTab({
             <form className="om-pa-archive-search-form" onSubmit={(e) => void handleArchiveSearchSubmit(e)}>
               <div className="om-control-row om-pa-archive-search-controls">
                 <div className="om-field">
-                  <RemixIcon name="search-line" size={13} />
+                  <RiSearchLine size={13} />
                   <FieldInput
                     appearance="embedded"
                     type="text"
@@ -347,9 +346,9 @@ export function PersonalAgentDrawerMemoryTab({
                     </Button>
                     {onDeleteArchivedMessage && (
                       <Tooltip label={t('Delete message')} side="left">
-                        <IconButton
+                        <Button variant="ghost"
                           className="om-pa-archive-hit-delete"
-                          icon={<RemixIcon name="delete-bin-line" size={12} />}
+                          icon={<RiDeleteBinLine size={12} />}
                           aria-label={t('Delete message')}
                           onClick={() => void handleArchiveDeleteHit(hit.messageId)}
                         />

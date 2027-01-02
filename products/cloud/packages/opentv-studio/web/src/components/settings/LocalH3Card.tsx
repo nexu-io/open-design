@@ -18,6 +18,7 @@ import RiSlideshow3Line from 'open-design-ui/icons/slideshow-3-line';
 import RiTerminalBoxLine from 'open-design-ui/icons/terminal-box-line';
 import { Button } from 'open-design-ui/button';
 import { Checkbox } from 'open-design-ui/checkbox';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import type { LocalH3DoctorReport } from '@shared/types';
 import { folder, getHost } from '../../host';
 import { api } from '../../api/client';
@@ -721,28 +722,31 @@ export function LocalH3Card() {
               </span>
               <div className="otv-h3-reqs-controls">
                 {showRequirements && (
-                  <div className="otv-h3-reqs-tabs" role="tablist" aria-label={requirementsCopy.title}>
-                    {requirementsCopy.platforms.map((item) => {
-                      const isActive = item.platform === activeSpec.platform;
-                      const isCurrent = report?.hardware.platform === item.platform;
-                      return (
-                        <Button
-                          key={item.platform}
-                          type="button"
-                          variant="plain"
-                          role="tab"
-                          aria-selected={isActive}
-                          data-testid={`local-h3-reqs-tab-${item.platform}`}
-                          data-active={isActive ? 'true' : undefined}
-                          className="otv-h3-reqs-tab"
-                          onClick={() => setSelectedReqPlatform(item.platform)}
-                        >
-                          {isCurrent && <span className="otv-h3-reqs-dot" aria-hidden="true" />}
-                          <span>{item.tabLabel}</span>
-                        </Button>
-                      );
-                    })}
-                  </div>
+                  <Tabs
+                    variant="text"
+                    size="mini"
+                    value={activeSpec.platform}
+                    onValueChange={(value) =>
+                      setSelectedReqPlatform(value as 'darwin' | 'win32' | 'linux')
+                    }
+                  >
+                    <TabsList className="otv-h3-reqs-tabs" aria-label={requirementsCopy.title}>
+                      {requirementsCopy.platforms.map((item) => {
+                        const isCurrent = report?.hardware.platform === item.platform;
+                        return (
+                          <TabsTrigger
+                            key={item.platform}
+                            value={item.platform}
+                            data-testid={`local-h3-reqs-tab-${item.platform}`}
+                            className="otv-h3-reqs-tab"
+                          >
+                            {isCurrent && <span className="otv-h3-reqs-dot" aria-hidden="true" />}
+                            <span>{item.tabLabel}</span>
+                          </TabsTrigger>
+                        );
+                      })}
+                    </TabsList>
+                  </Tabs>
                 )}
                 <Button
                   type="button"

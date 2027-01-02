@@ -51,31 +51,40 @@ beforeEach(() => {
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); sessionStorage.clear(); setCachedCloudDisklessMode(null); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-const button = (label: string, scope: ParentNode = host) => [...scope.querySelectorAll<HTMLButtonElement>('button')].find(node => node.getAttribute('aria-label') === label || node.textContent === label)!;
-const cards = () => [...host.querySelectorAll('[data-template-id]')].map(el => el.getAttribute('data-template-id'));
-const current = () => host.querySelector('dialog[aria-label="Template preview"] h2')?.textContent;
-const preview = (title: string) => button(`Preview template ${title}`, host.querySelector('main')!).click();
+const dialogByLabel = (label: string) =>
+  [...document.querySelectorAll<HTMLElement>('[role="dialog"]')].find(node => {
+    const labelledBy = node.getAttribute('aria-labelledby');
+    const titleText = labelledBy ? document.getElementById(labelledBy)?.textContent?.trim() : null;
+    return node.getAttribute('aria-label') === label || titleText === label;
+  }) ?? null;
+const previewDetail = (label = 'Template preview') =>
+  dialogByLabel(label)?.querySelector<HTMLElement>('[data-template-preview]') ?? null;
+const openModals = () => document.querySelectorAll('[data-slot="modal-panel"][data-odui-component="modal"]');
+const button = (label: string, scope: ParentNode = document.body) => [...scope.querySelectorAll<HTMLButtonElement>('button')].find(node => node.getAttribute('aria-label') === label || node.textContent === label)!;
+const cards = () => [...document.body.querySelectorAll('[data-template-id]')].map(el => el.getAttribute('data-template-id'));
+const current = () => previewDetail()?.querySelector('h2')?.textContent;
+const preview = (title: string) => button(`Preview template ${title}`, document.body.querySelector('main')!).click();
 const observer = () => Observer.instances.filter(item => !item.disconnected).at(-1)!;
-const loadedVideos = () => host.querySelectorAll('main video[src]');
+const loadedVideos = () => document.body.querySelectorAll('main video[src]');
 async function mount(locale: Locale = 'en', onOpen = vi.fn()) {
   await act(async () => root.render(<I18nProvider initialLocale={locale}><TemplateLibraryDialog open busy={false} error="" onClose={() => {}} onOpen={onOpen} /></I18nProvider>));
   return onOpen;
 }
 async function search(value: string) {
   await act(async () => {
-    const input = host.querySelector<HTMLInputElement>('input[type=search]')!;
+    const input = document.body.querySelector<HTMLInputElement>('input[type=search]')!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
-const recovery = () => host.querySelector<HTMLElement>('section[aria-label="Find another starting point"]')!;
+const recovery = () => document.body.querySelector<HTMLElement>('section[aria-label="Find another starting point"]')!;
 async function fill(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
   await act(async () => {
     Object.getOwnPropertyDescriptor(element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value')!.set!.call(element, value);
     element.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
-const searchInput = () => host.querySelector<HTMLInputElement>('input[type=search]')!;
+const searchInput = () => document.body.querySelector<HTMLInputElement>('input[type=search]')!;
 const confirmSearch = () => act(async () => searchInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })));
 const clearKeyword = () => act(async () => button(`Remove filter ${searchInput().value}`).click());
 
@@ -100,12 +109,12 @@ it('renders a small first page in the hosted gallery, searches later pages and m
   await mountWorkspace();
   expect(limits).toEqual(['16', '60']);
   expect(cards()).toHaveLength(16);
-  expect(host.textContent).toContain('40 templates');
+  expect(document.body.textContent).toContain('40 templates');
   await search('animaton');
   await confirmSearch();
   expect(cards()).toEqual([]);
-  expect(host.textContent).not.toContain('0 templates');
-  expect(host.textContent).not.toContain('No templates match');
+  expect(document.body.textContent).not.toContain('0 templates');
+  expect(document.body.textContent).not.toContain('No templates match');
   expect(tracked.some(row => row.event === 'template_search_result' || row.properties.result_count === 0)).toBe(false);
   await act(async () => finish(Response.json({ items: catalog.slice(16), total: 40, next: null, catalogVersion: 'v1' })));
   expect(cards()).toEqual(['item-39']);
@@ -114,17 +123,17 @@ it('renders a small first page in the hosted gallery, searches later pages and m
   await search('');
   expect(cards()).toHaveLength(16);
   const scroll = Observer.instances.findLast(item => !item.disconnected && item.elements.some(el => el.classList.contains('om-shelf-sentinel')))!;
-  expect(scroll.options?.root).toBe(host.querySelector('[data-motion-template-library]'));
+  expect(scroll.options?.root).toBe(document.body.querySelector('[data-motion-template-library]'));
   await act(async () => scroll.emit());
   expect(cards()).toHaveLength(32);
-  expect(host.textContent).toContain('40 templates');
+  expect(document.body.textContent).toContain('40 templates');
   expect(Observer.instances.some(item => !item.disconnected && item.elements.some(el => el.getAttribute('data-template-id') === 'item-31'))).toBe(true);
   await act(async () => button('Brand & company films').click());
   expect(cards()).toHaveLength(16);
   expect(cards()[0]).toBe('item-16');
-  expect(host.textContent).toContain('24 templates');
+  expect(document.body.textContent).toContain('24 templates');
   await act(async () => { button('Sort').click(); await new Promise(resolve => setTimeout(resolve, 0)); });
-  await act(async () => [...host.querySelectorAll<HTMLElement>('[role=menuitemradio]')].find(item => item.textContent === 'Name A–Z')!.click());
+  await act(async () => [...document.body.querySelectorAll<HTMLElement>('[role=menuitemradio]')].find(item => item.textContent === 'Name A–Z')!.click());
   expect(cards()[0]).toBe('item-39');
 });
 
@@ -146,13 +155,13 @@ it('keeps hosted cold builtins usable, preserves a search through failure, and r
   try {
     await mountWorkspace('three');
     expect(cards()).toEqual(['fallback']);
-    expect(host.textContent).not.toContain('This template is no longer available.');
-    expect(host.textContent).not.toContain('1 templates');
+    expect(document.body.textContent).not.toContain('This template is no longer available.');
+    expect(document.body.textContent).not.toContain('1 templates');
     expect(button('Retry')).toBeTruthy();
     expect(readSwrCache('public', key)).toBeNull();
     await search('First');
     await act(async () => button('Retry').click());
-    expect(host.textContent).toContain('Templates could not be loaded.');
+    expect(document.body.textContent).toContain('Templates could not be loaded.');
     expect(searchInput().value).toBe('First');
     expect(readSwrCache('public', key)).toBeNull();
     await act(async () => vi.advanceTimersByTimeAsync(5000));
@@ -207,7 +216,7 @@ it('recovers the shared Motion shelf after a cold catalog followed by a failed r
     const { catalog, firstPage, failed } = useCoveredTemplates('en', true, { covered: false, showFirstPage: true });
     return <output>{JSON.stringify({ catalog, firstPage, failed })}</output>;
   }
-  const state = () => JSON.parse(host.querySelector('output')!.textContent!);
+  const state = () => JSON.parse(document.body.querySelector('output')!.textContent!);
   try {
     await act(async () => root.render(<Shelf />));
     expect(state()).toMatchObject({ catalog: null, firstPage: { items: [fallback], catalogReady: false }, failed: true });
@@ -233,7 +242,7 @@ it('stops after the first template-catalog page when firstPageOnly is true and u
     const { catalog } = useCoveredTemplates('en', true, { covered: true, firstPageOnly, firstPageSize: 24 });
     return <output>{JSON.stringify(catalog?.map(item => item.id) ?? null)}</output>;
   }
-  const readIds = () => JSON.parse(host.querySelector('output')!.textContent!);
+  const readIds = () => JSON.parse(document.body.querySelector('output')!.textContent!);
   setSwrCacheEnabledForTests(true);
   clearAllSwrCache();
   try {
@@ -275,24 +284,24 @@ it('finds multilingual and misspelled queries in later catalog pages', async () 
 it('shows all Black Friday templates in one masonry gallery and previews them in order', async () => {
   const onClose = vi.fn();
   await act(async () => root.render(<I18nProvider initialLocale="en"><TemplateLibraryDialog collection="black-friday" open busy={false} error="" onClose={onClose} onOpen={vi.fn()} /></I18nProvider>));
-  expect(host.querySelector('[aria-label="Video purpose"]')).toBeNull();
-  const banner = host.querySelector('[data-black-friday] header')!;
+  expect(document.body.querySelector('[aria-label="Video purpose"]')).toBeNull();
+  const banner = document.body.querySelector('[data-black-friday] header')!;
   expect(banner.querySelector('h1')?.textContent).toBe('Black Friday');
   expect(button('Back to Explore', banner)).toBeTruthy();
   expect(banner.querySelectorAll('button')).toHaveLength(1);
   expect(cards()).toHaveLength(59);
-  const galleries = host.querySelectorAll('[data-black-friday] .om-gallery-masonry');
+  const galleries = document.body.querySelectorAll('[data-black-friday] .om-gallery-masonry');
   expect(galleries).toHaveLength(1);
   expect(galleries[0].querySelectorAll(':scope > .om-gallery-card')).toHaveLength(59);
   expect(galleries[0].querySelector('.om-gallery-avatar')).toBeNull();
   expect(galleries[0].querySelector('.om-gallery-card-caption small')?.textContent).toBe('Zzz_Futurist');
-  expect([...host.querySelectorAll('[data-black-friday] h2')].map(heading => heading.textContent)).toEqual(['Black Friday templates']);
-  expect(host.querySelector('[data-black-friday] .ui-text-link')).toBeNull();
-  expect(document.activeElement).toBe(host.querySelector('[data-black-friday] h1'));
-  const filters = host.querySelector('nav[aria-label="Black Friday collection"]')!;
+  expect([...document.body.querySelectorAll('[data-black-friday] h2')].map(heading => heading.textContent)).toEqual(['Black Friday templates']);
+  expect(document.body.querySelector('[data-black-friday] .ui-text-link')).toBeNull();
+  expect(document.activeElement).toBe(document.body.querySelector('[data-black-friday] h1'));
+  const filters = document.body.querySelector('nav[aria-label="Black Friday collection"]')!;
   expect(filters.previousElementSibling?.textContent).toBe('Black Friday templates');
   expect(filters.nextElementSibling?.querySelector('input[type=search]')).toBe(searchInput());
-  expect(host.querySelector('header .om-gallery-page-label, header .om-gallery-header-actions')).toBeNull();
+  expect(document.body.querySelector('header .om-gallery-page-label, header .om-gallery-header-actions')).toBeNull();
   const all = button('All', filters);
   expect(filters.querySelector('button[aria-pressed="true"]')).toBe(all);
   for (const [label, count] of [['Before the sale', 5], ['Sale launch', 48], ['Cyber Monday and last call', 6]] as const) {
@@ -312,7 +321,7 @@ it('shows all Black Friday templates in one masonry gallery and previews them in
   await act(async () => preview('Black Friday | 3D Type and Product Reveal'));
   expect(current()).toBe('Black Friday | 3D Type and Product Reveal');
   expect(events('ui_click', { area: 'template_card', element: 'open_detail' }).at(-1)).toMatchObject({ placement: 'black_friday' });
-  const detail = host.querySelector<HTMLDialogElement>('dialog[aria-label="Template preview"]')!;
+  const detail = previewDetail()!;
   await act(async () => button('Next template', detail).click());
   expect(current()).toBe('Agentcard | Black-and-Gold Type and Card Launch');
   await act(async () => button('Next template', detail).click());
@@ -330,8 +339,8 @@ it('omits the project return in both the template library and Black Friday detai
   for (const blackFriday of [true, false]) {
     await act(async () => root.render(<I18nProvider initialLocale="en"><TemplateLibraryDialog key={String(blackFriday)} collection={blackFriday ? 'black-friday' : null} open inWorkspace busy={false} error="" onClose={vi.fn()} onOpen={vi.fn()} /></I18nProvider>));
     await act(async () => preview(template.title));
-    const detail = host.querySelector<HTMLDialogElement>('dialog[aria-label="Template preview"]')!;
-    expect(detail.open).toBe(true);
+    const detail = previewDetail()!;
+    expect(detail).not.toBeNull();
     expect(current()).toBe(template.title);
     expect(button('Back to current project', detail)).toBeUndefined();
     await act(async () => button('Close template preview', detail).click());
@@ -340,7 +349,7 @@ it('omits the project return in both the template library and Black Friday detai
 
 it('keeps the search in the header and preserves filters when clearing the keyword', async () => {
   await mount();
-  expect(host.querySelectorAll('input[type=search]')).toHaveLength(1);
+  expect(document.body.querySelectorAll('input[type=search]')).toHaveLength(1);
   expect(searchInput().closest('header')?.querySelector('a[href*="github.com"]')).toBeNull();
   await act(async () => button('Brand & company films').click());
   await search('not-here');
@@ -361,7 +370,7 @@ it('opens the reference-link form from each category without changing browsing o
     await act(async () => button(category).click());
     expect(button(actionLabel)).toBeDefined();
   }
-  const intro = host.querySelector('.om-gallery-intro')!;
+  const intro = document.body.querySelector('.om-gallery-intro')!;
   const trigger = button(actionLabel, intro);
   const actions = intro.querySelector('.om-gallery-intro-actions')!;
   expect(actions.querySelector('a')?.textContent).toBe('Submit template');
@@ -375,7 +384,7 @@ it('opens the reference-link form from each category without changing browsing o
   await act(async () => trigger.click());
   const [referenceImpression] = events('surface_view', { element: 'reference' });
   expect(referenceImpression).toMatchObject({ reference_entry: 'library_home', result_set_id: expect.any(String) });
-  const popup = host.querySelector<HTMLDialogElement>('dialog[data-search-recovery][open]')!;
+  const popup = dialogByLabel('Add your reference')?.querySelector<HTMLElement>('[data-search-recovery]')!;
   const input = popup.querySelector<HTMLInputElement>('input[type=url]')!;
   expect(document.activeElement).toBe(input);
   expect(button('Copy request', popup).disabled).toBe(true);
@@ -398,10 +407,10 @@ it('opens the reference-link form from each category without changing browsing o
     reference_entry: 'library_home', source_kind: 'local', result_set_id: referenceImpression.result_set_id,
   })]);
   expect(events('studio_asset_import_result')).toHaveLength(0);
-  expect(popup.open).toBe(true);
+  expect(popup.isConnected).toBe(true);
   expect(button('Copy request', popup).disabled).toBe(true);
-  await act(async () => popup.dispatchEvent(new Event('cancel', { cancelable: true, bubbles: true })));
-  expect(host.querySelector('dialog[data-search-recovery]')).toBeNull();
+  await act(async () => popup.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })));
+  expect(dialogByLabel('Add your reference')).toBeNull();
   expect(document.activeElement).toBe(trigger);
   expect(cards()).toEqual(initialCards);
   expect(button('Brand & company films').getAttribute('aria-pressed')).toBe('true');
@@ -437,7 +446,7 @@ it('commits Enter and debounce once, never commits IME text, and counts A to B t
   vi.useFakeTimers();
   try {
     await mount();
-    const input = host.querySelector<HTMLInputElement>('input[type=search]')!;
+    const input = document.body.querySelector<HTMLInputElement>('input[type=search]')!;
     await act(async () => input.dispatchEvent(new Event('compositionstart', { bubbles: true })));
     await search('产品');
     await act(async () => { vi.advanceTimersByTime(700); });
@@ -597,32 +606,32 @@ it('offers a verified single-filter recovery without clearing the keyword or unr
   expect(cards()).toHaveLength(0);
   await act(async () => button('Remove Brand & company films · Show 1 template', recovery()).click());
   expect(cards()).toEqual(['one']);
-  expect(host.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('Figma');
+  expect(document.body.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('Figma');
   expect(events('template_filter_result').at(-1)).toMatchObject({ result_count: 1 });
 });
 it('uses one ordered gallery without a duplicate featured section and combines category, search and facets', async () => {
   await mount();
-  expect(host.textContent).not.toContain('Popular templates');
+  expect(document.body.textContent).not.toContain('Popular templates');
   expect(cards()).toEqual(['two', 'one', 'three']);
   await act(async () => button('Product launch films').click());
   expect(cards()).toEqual(['two', 'one']);
-  const gallery = host.querySelector<HTMLDialogElement>('dialog[aria-label="Template library"]')!;
+  const gallery = document.querySelector<HTMLElement>('[data-motion-template-library]')!;
   gallery.scrollTop = 900;
   await search('Ada clean');
   expect(gallery.scrollTop).toBe(0);
   expect(cards()).toEqual(['one']);
   await act(async () => button('Clear filters').click());
   expect(cards()).toEqual(['one']);
-  expect(host.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('Ada clean');
+  expect(document.body.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('Ada clean');
   await clearKeyword();
   expect(cards()).toHaveLength(3);
   await act(async () => button('Filters').click());
   await act(async () => button('Reference brands').click());
-  await act(async () => button('Figma', host.querySelector('[role=dialog][aria-label=Filters]')!).click());
+  await act(async () => button('Figma', document.body.querySelector('[role=dialog][aria-label=Filters]')!).click());
   expect(cards()).toHaveLength(3);
   expect(events('ui_click', { element: 'filter_option' })).toHaveLength(0);
-  expect(host.querySelector('[role=dialog][aria-label=Filters]')).not.toBeNull();
-  expect(host.querySelectorAll('dialog[open]')).toHaveLength(1);
+  expect(document.body.querySelector('[role=dialog][aria-label=Filters]')).not.toBeNull();
+  expect(openModals()).toHaveLength(1);
   await act(async () => button('Apply filters').click());
   expect(cards()).toEqual(['one']);
   expect(events('template_filter_result').at(-1)).toMatchObject({ action: 'filter_apply', result_count: 1 });
@@ -637,7 +646,7 @@ it.each(['en', 'zh-CN'] as const)('merges launch aliases in quick and grouped fi
   ]);
   await mount(locale);
   const t = (message: string) => translate(locale, message);
-  const categories = host.querySelector(`[role=group][aria-label="${t('Video purpose')}"]`)!;
+  const categories = document.body.querySelector(`[role=group][aria-label="${t('Video purpose')}"]`)!;
   expect([...categories.querySelectorAll('button')].map(node => node.textContent).filter(label => label === t('Product launch films'))).toHaveLength(1);
   expect(categories.textContent).not.toContain('Product launches');
   await act(async () => button(t('Product launch films'), categories).click());
@@ -646,7 +655,7 @@ it.each(['en', 'zh-CN'] as const)('merges launch aliases in quick and grouped fi
   await act(async () => button(t('Clear filters')).click());
   expect(cards()).toHaveLength(5);
   await act(async () => button(t('Filters')).click());
-  const filters = host.querySelector(`[role=dialog][aria-label="${t('Filters')}"]`)!;
+  const filters = document.body.querySelector(`[role=dialog][aria-label="${t('Filters')}"]`)!;
   expect(filters.querySelectorAll(`[role=checkbox][aria-label="${t('Product launch films')}"]`)).toHaveLength(1);
   expect(filters.textContent).not.toContain('Product launches');
   await act(async () => button(t('Product launch films'), filters).click());
@@ -656,7 +665,7 @@ it.each(['en', 'zh-CN'] as const)('merges launch aliases in quick and grouped fi
 });
 it('shows author avatars and falls back to silk-mesh orbs when all avatar images fail', async () => {
   await mount();
-  const card = host.querySelector('[data-template-id="one"]')!;
+  const card = document.body.querySelector('[data-template-id="one"]')!;
   const avatar = card.querySelector('img[src="/ada.jpg"]')!;
   await act(async () => avatar.dispatchEvent(new Event('error')));
   expect(card.querySelector('img[src="/ada.jpg"]')).toBeNull();
@@ -674,17 +683,17 @@ it('filters brand templates directly and preserves category, search and reset be
     { ...items[0], id: 'blank-brand', brand: '  ', sortOrder: 5 },
   ]);
   await mount();
-  const categories = host.querySelector('[role=group][aria-label="Video purpose"]')!;
+  const categories = document.body.querySelector('[role=group][aria-label="Video purpose"]')!;
   expect(categories.querySelectorAll('button')[1]).toBe(button('TOP 100 brands'));
   expect(cards()).toHaveLength(5);
 
-  const brandCards = () => [...host.querySelectorAll('[data-brand-series]')].map(el => el.getAttribute('data-brand-series'));
+  const brandCards = () => [...document.body.querySelectorAll('[data-brand-series]')].map(el => el.getAttribute('data-brand-series'));
 
   await act(async () => button('TOP 100 brands').click());
   expect(brandCards()).toEqual(['Figma', 'Other']);
   expect(button('TOP 100 brands').getAttribute('aria-pressed')).toBe('true');
   expect(button('All').getAttribute('aria-pressed')).toBe('false');
-  expect(host.querySelector('[role=menu]')).toBeNull();
+  expect(document.body.querySelector('[role=menu]')).toBeNull();
   expect(events('ui_click', { element: 'category_select', filter_value: 'top-100-brands' })).toEqual([
     expect.objectContaining({ filter_group: 'brand', selected: true, applied_filter_count: 0 }),
   ]);
@@ -706,7 +715,7 @@ it('filters brand templates directly and preserves category, search and reset be
   await act(async () => button('TOP 100 brands').click());
   await act(async () => button('Clear filters').click());
   expect(cards()).toHaveLength(3);
-  expect(host.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('Ada');
+  expect(document.body.querySelector<HTMLInputElement>('input[type=search]')!.value).toBe('Ada');
   await clearKeyword();
   expect(cards()).toHaveLength(5);
   expect(button('All').getAttribute('aria-pressed')).toBe('true');
@@ -736,23 +745,23 @@ it('tries the bundled brand logo after a published logo fails, then falls back t
 });
 it('copies the shared brief, retains guides and gates editable-project opening', async () => {
   const onOpen = await mount('zh-CN');
-  await act(async () => button('预览模板 First', host.querySelector('main')!).click());
-  expect(host.querySelector('iframe[title=动效说明]')).toBeNull();
-  expect(host.querySelector('a[href="https://example.com/guide"]')).not.toBeNull();
+  await act(async () => button('预览模板 First', document.body.querySelector('main')!).click());
+  expect(document.body.querySelector('iframe[title=动效说明]')).toBeNull();
+  expect(document.body.querySelector('a[href="https://example.com/guide"]')).not.toBeNull();
   expect(button('下载 motion.md').disabled).toBe(false);
   await act(async () => button('复刻模板').click());
-  expect(host.querySelector('dialog[aria-label=复刻模板]')).toBeNull();
+  expect(dialogByLabel('复刻模板')).toBeNull();
   expect(document.querySelector('[data-feedback-layer]')?.textContent).toContain('已复制，发给 Agent 即可。');
   expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining('使用说明：请使用 OpenMotion 插件。如未安装，请按 `https://github.com/nexu-io/openmotion` 安装并接入后继续。\n指定模板：First（one）\n创作要求：基于模板，结合我的要求和附件创作。保留原模板的场景、界面和动画结构（可编辑模板直接原地替换文字与素材），不另写简陋文字卡页面；需要舍弃内容时先说明取舍，并交付 HTML 和 MP4。\n我的要求：\n'));
   await act(async () => button('打开并编辑').click());
   expect(onOpen).toHaveBeenCalledWith('one');
-  await act(async () => button('预览模板 Second', host.querySelector('main')!).click());
+  await act(async () => button('预览模板 Second', document.body.querySelector('main')!).click());
   expect(button('打开并编辑')).toBeUndefined();
 });
 it.each(['repository', 'cms'] as const)('updates the displayed and copied title and ID when navigating %s templates', async templateSource => {
   fetchItems(items.slice(0, 2), templateSource);
   await mount('zh-CN');
-  await act(async () => button('预览模板 First', host.querySelector('main')!).click());
+  await act(async () => button('预览模板 First', document.body.querySelector('main')!).click());
   for (const [title, id] of [['First', 'one'], ['Second', 'two']]) {
     const expected = [
       '使用说明：请使用 OpenMotion 插件。如未安装，请按 `https://github.com/nexu-io/openmotion` 安装并接入后继续。',
@@ -760,7 +769,7 @@ it.each(['repository', 'cms'] as const)('updates the displayed and copied title 
       '创作要求：基于模板，结合我的要求和附件创作。保留原模板的场景、界面和动画结构（可编辑模板直接原地替换文字与素材），不另写简陋文字卡页面；需要舍弃内容时先说明取舍，并交付 HTML 和 MP4。',
       '我的要求：\n',
     ].join('\n');
-    expect(host.querySelector('section[aria-label="模板复刻指令"] p')?.textContent).toBe(expected);
+    expect(document.body.querySelector('section[aria-label="模板复刻指令"] p')?.textContent).toBe(expected);
     await act(async () => button('复刻模板').click());
     expect(navigator.clipboard.writeText).toHaveBeenLastCalledWith(expect.stringContaining(expected));
     if (id === 'one') await act(async () => button('下一个').click());
@@ -788,11 +797,11 @@ it('navigates the filtered order with wraparound and keyboard, then follows rela
   expect(current()).toBe('Second');
   await act(async () => button('Close template preview').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })));
   expect(current()).toBe('First');
-  const detail = host.querySelector('dialog[aria-label="Template preview"]')!;
+  const detail = previewDetail()!;
   await act(async () => button('Preview template Second', detail).click());
   expect(current()).toBe('Second');
   await act(async () => button('Other', detail).click());
-  expect(detail.hasAttribute('open')).toBe(false);
+  expect(previewDetail()).toBeNull();
   expect(cards()).toEqual(['two', 'three']);
 });
 it('gives recovery priority when nothing matches and restores the gallery after clearing', async () => {
@@ -800,7 +809,7 @@ it('gives recovery priority when nothing matches and restores the gallery after 
   expect(cards()).toHaveLength(0);
   expect(button('Surprise me')).toBeUndefined();
   await confirmSearch();
-  expect(host.textContent).toContain('No templates match the current conditions.');
+  expect(document.body.textContent).toContain('No templates match the current conditions.');
   expect(button('Make a video from a reference')).toBeDefined();
   expect(button('Clear filters')).toBeUndefined();
   await clearKeyword();
@@ -819,7 +828,7 @@ it('reveals metadata labels only while truncated and hides the tooltip when spac
   vi.stubGlobal('ResizeObserver', ResizeObserverStub);
   await mount();
   await act(async () => preview('First'));
-  const detail = host.querySelector('dialog[aria-label="Template preview"]')!;
+  const detail = previewDetail()!;
   const tag = button('Figma', detail);
   let availableWidth = 100;
   Object.defineProperties(tag, {
@@ -855,8 +864,8 @@ it('reloads localized catalog content and clears language-specific filters', asy
   await act(async () => button('Product launch films').click());
   await act(async () => button('Japanese').click());
   expect(fetch).toHaveBeenCalledWith(expect.stringContaining('locale=ja'), expect.anything());
-  expect(host.textContent).toContain('日本語テンプレート');
-  expect(host.textContent).not.toContain('First');
+  expect(document.body.textContent).toContain('日本語テンプレート');
+  expect(document.body.textContent).not.toContain('First');
   expect(cards()).toHaveLength(3);
 });
 it('bounds autoplay decoders, prioritizes hover without rebuilding observers, and releases offscreen sources', async () => {
@@ -866,7 +875,7 @@ it('bounds autoplay decoders, prioritizes hover without rebuilding observers, an
   const pool = observer();
   await act(async () => pool.emit());
   expect(loadedVideos()).toHaveLength(MAX_TEMPLATE_PLAYERS);
-  const last = host.querySelector<HTMLButtonElement>('[data-template-id="13"] button')!;
+  const last = document.body.querySelector<HTMLButtonElement>('[data-template-id="13"] button')!;
   await act(async () => last.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
   expect(observer()).toBe(pool);
   expect(last.querySelector('video')?.hasAttribute('src')).toBe(true);
@@ -897,7 +906,7 @@ it('uses posters on autoplay rejection or failed media without dropping the temp
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockRejectedValue(new Error('Autoplay blocked'));
   await mount();
   await act(async () => observer().emit());
-  const video = host.querySelector<HTMLVideoElement>('main video')!;
+  const video = document.body.querySelector<HTMLVideoElement>('main video')!;
   expect(video.style.opacity).toBe('0');
   await act(async () => video.dispatchEvent(new Event('error')));
   expect(video.hasAttribute('src')).toBe(false);
@@ -911,7 +920,7 @@ it('keeps data-saving connections poster-only until a visible card is focused', 
     await mount();
     await act(async () => observer().emit());
     expect(loadedVideos()).toHaveLength(0);
-    await act(async () => button('Preview template First', host.querySelector('main')!).focus());
+    await act(async () => button('Preview template First', document.body.querySelector('main')!).focus());
     expect(loadedVideos()).toHaveLength(1);
     await act(async () => { connection.saveData = false; connection.dispatchEvent(new Event('change')); });
     expect(loadedVideos()).toHaveLength(2);
@@ -922,7 +931,7 @@ it('does not duplicate a brand when the catalog has no author identity', async (
   fetchItems([{ ...items[0], author: '', authorName: undefined }]);
   await mount();
   await act(async () => preview('First'));
-  const detail = host.querySelector('dialog[aria-label="Template preview"]')!;
+  const detail = previewDetail()!;
   expect(detail.querySelector('strong')?.textContent).toBe('Figma');
   expect(detail.querySelector('strong + small')).toBeNull();
 });
@@ -930,13 +939,13 @@ it('does not duplicate a brand when the catalog has no author identity', async (
 
 it('copies contribution instructions with the selected template without opening another dialog', async () => {
   await mount();
-  expect(host.querySelector('a[href="https://github.com/nexu-io/openmotion/blob/main/CONTRIBUTING.md#submit-a-template-with-your-agent"]')?.textContent).toContain('Submit template');
+  expect(document.body.querySelector('a[href="https://github.com/nexu-io/openmotion/blob/main/CONTRIBUTING.md#submit-a-template-with-your-agent"]')?.textContent).toContain('Submit template');
   await act(async () => preview('First'));
   await act(async () => button('Recreate and submit').click());
   expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining('First (one)'));
   expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining('CONTRIBUTING.md'));
   expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining('pull request'));
-  expect(host.querySelectorAll('dialog[open]')).toHaveLength(2);
+  expect(openModals()).toHaveLength(2);
   expect(document.querySelector('[data-feedback-layer]')?.textContent).toContain('Copied. Paste into your Agent.');
 });
 
@@ -945,21 +954,21 @@ it('keeps failed clipboard content selectable inline, including the contribution
   await mount();
   await act(async () => preview('First'));
   await act(async () => button('Recreate and submit').click());
-  expect(host.querySelector<HTMLTextAreaElement>('textarea')?.value).toContain('pull request');
-  expect(host.querySelectorAll('dialog[open]')).toHaveLength(2);
+  expect(document.body.querySelector<HTMLTextAreaElement>('textarea')?.value).toContain('pull request');
+  expect(openModals()).toHaveLength(2);
   expect(document.querySelector('[data-feedback-layer]')?.textContent).toContain('Copy failed. Select and copy the instruction below.');
 });
 
 it('uses the shared radio menu for sorting and industry filters inside the native dialog', async () => {
   await mount();
-  expect(host.querySelector('select')).toBeNull();
+  expect(document.body.querySelector('select')).toBeNull();
   await act(async () => { button('Sort').click(); await new Promise(resolve => setTimeout(resolve, 0)); });
-  const menu = host.querySelector('[role=menu][aria-label="Sort"]')!;
-  expect(menu.closest('dialog')?.getAttribute('aria-label')).toBe('Template library');
+  const menu = document.body.querySelector('[role=menu][aria-label="Sort"]')!;
+  expect(menu.closest('[role="dialog"]')).toBe(dialogByLabel('Template library'));
   await act(async () => (menu.querySelector('[role=menuitemradio][data-unchecked]') as HTMLElement).click());
   expect(cards()).toEqual(['one', 'two', 'three']);
   await act(async () => { button('By industry').click(); await new Promise(resolve => setTimeout(resolve, 0)); });
-  const industry = [...host.querySelectorAll<HTMLElement>('[role=menuitemradio]')].find(el => el.textContent === 'Design & creative tools')!;
+  const industry = [...document.body.querySelectorAll<HTMLElement>('[role=menuitemradio]')].find(el => el.textContent === 'Design & creative tools')!;
   await act(async () => industry.click());
   expect(cards()).toEqual(['one']);
 });
@@ -968,17 +977,17 @@ it('keeps a loading layout until the catalog arrives, without a false empty resu
   let finish!: (response: Response) => void;
   vi.stubGlobal('fetch', vi.fn((url: string) => url.endsWith('/integration') ? Promise.resolve(Response.json({})) : new Promise<Response>(resolve => { finish = resolve; })));
   await mount();
-  expect(host.querySelector('main')?.getAttribute('aria-busy')).toBe('true');
-  expect(host.textContent).not.toContain('No matching templates');
+  expect(document.body.querySelector('main')?.getAttribute('aria-busy')).toBe('true');
+  expect(document.body.textContent).not.toContain('No matching templates');
   await act(async () => finish(Response.json({ items, next: null, catalogVersion: 'v1' })));
   expect(cards()).toHaveLength(3);
-  expect(host.querySelector('main')?.getAttribute('aria-busy')).toBe('false');
+  expect(document.body.querySelector('main')?.getAttribute('aria-busy')).toBe('false');
 });
 
 it('retains a usable poster and supports retry after detail video failure', async () => {
   await mount();
   await act(async () => preview('First'));
-  const detail = host.querySelector('dialog[aria-label="Template preview"]')!;
+  const detail = previewDetail()!;
   expect(detail.querySelector('[aria-busy=true]')).not.toBeNull();
   expect(detail.textContent).toContain('Loading preview…');
   const video = detail.querySelector('video')!;
@@ -1012,11 +1021,11 @@ it.each([
   try {
     await mount();
     await act(async () => preview(title));
-    expect(host.querySelector('[aria-label="Template recreation instruction"]')?.textContent).toContain(id);
+    expect(document.body.querySelector('[aria-label="Template recreation instruction"]')?.textContent).toContain(id);
     await act(async () => button('Copy for local Agent').click());
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining(title));
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(expect.stringContaining(location.origin + '/install.md'));
-    const handoffCard = host.querySelector('[aria-label="Copied — next step in your local Agent"]');
+    const handoffCard = document.body.querySelector('[aria-label="Copied — next step in your local Agent"]');
     expect(handoffCard?.textContent).toContain('30s plugin install guide');
     expect(handoffCard?.querySelector('a')?.getAttribute('href')).toBe(location.origin + '/install.md');
     expect(request.mock.calls.some(([url]) => url.endsWith('/integration'))).toBe(false);
@@ -1032,7 +1041,7 @@ it('keeps the template preview available without local Agent instructions on hos
   try {
     await mount();
     await act(async () => preview('First'));
-    const detail = host.querySelector('dialog[aria-label="Template preview"]')!;
+    const detail = previewDetail()!;
     expect(detail.textContent).toContain('Open and edit');
     expect(detail.textContent).not.toContain('Copy for local Agent');
     expect(detail.querySelector('[aria-label="Template recreation instruction"]')).toBeNull();
@@ -1043,9 +1052,9 @@ it('shows a recoverable instruction error and copies only after a successful ret
   vi.stubGlobal('fetch', vi.fn(async (url: string) => { if (url.endsWith('/integration')) throw new Error('Offline'); return Response.json({ items, next: null, catalogVersion: 'v1' }); }));
   await mount();
   await act(async () => preview('First'));
-  expect(host.textContent).toContain('Could not load the instruction.');
+  expect(document.body.textContent).toContain('Could not load the instruction.');
   expect(button('Recreate template').disabled).toBe(true);
-  expect(host.querySelector('[aria-label="Loading instruction…"]')).toBeNull();
+  expect(document.body.querySelector('[aria-label="Loading instruction…"]')).toBeNull();
   fetchItems();
   await act(async () => button('Retry').click());
   expect(button('Recreate template').disabled).toBe(false);
@@ -1074,7 +1083,7 @@ it('distinguishes brand-filtered impressions even when all templates have a bran
   vi.useFakeTimers();
   try {
     await mount();
-    const card = host.querySelector('[data-template-id="two"]')!;
+    const card = document.body.querySelector('[data-template-id="two"]')!;
     const cardObserver = Observer.instances.find(item => !item.disconnected && item.elements.includes(card))!;
     await act(async () => cardObserver.emit(1, [card]));
     await act(async () => { vi.advanceTimersByTime(1000); });
@@ -1083,7 +1092,7 @@ it('distinguishes brand-filtered impressions even when all templates have a bran
     ]);
 
     await act(async () => button('TOP 100 brands').click());
-    const seriesCard = host.querySelector('[data-brand-series="Figma"]')!;
+    const seriesCard = document.body.querySelector('[data-brand-series="Figma"]')!;
     expect(seriesCard).not.toBeNull();
     const seriesObserver = Observer.instances.find(item => !item.disconnected && item.elements.includes(seriesCard))!;
     await act(async () => seriesObserver.emit(1, [seriesCard]));
@@ -1104,7 +1113,7 @@ it('reports the library funnel with registered fields: library, card open, detai
   expect(shown.detail_view_id).toMatch(uuid);
   await act(async () => Observer.instances.find(item => item.elements.some(element => element.matches('section[aria-label="Template instruction"] p')))!.emit());
   expect(events('surface_view', { area: 'template_instruction' })).toEqual([expect.objectContaining({ template_id: 'one', instruction_kind: 'template_use', detail_view_id: shown.detail_view_id })]);
-  const detail = host.querySelector('dialog[aria-label="Template preview"]')!;
+  const detail = previewDetail()!;
   await act(async () => button('Recreate template', detail).click());
   expect(events('ui_click', { element: 'start_use' })).toEqual([expect.objectContaining({ template_action: 'recreate', template_id: 'one', detail_view_id: shown.detail_view_id })]);
   expect(events('ui_click', { element: 'select_template' })).toHaveLength(0);
@@ -1139,13 +1148,13 @@ it('reports discovery choices with the list they produced, and one search per se
     expect(events('template_search_result')).toHaveLength(1);
     await act(async () => preview('First'));
     expect(events('ui_click', { element: 'open_detail' })[0]).toMatchObject({ search_id: found.search_id, position: 1 });
-    await act(async () => host.querySelector<HTMLDialogElement>('dialog[aria-label="Template preview"]')!.close());
+    await act(async () => button('Close template preview', previewDetail()!).click());
     await act(async () => button('Clear filters').click());
     expect(events('ui_click', { element: 'filter_clear' })).toHaveLength(1);
     expect(events('template_filter_result', { action: 'filter_clear' })).toEqual([expect.objectContaining({ result_count: 1, applied_filter_count: 0 })]);
     await clearKeyword();
     await act(async () => button('Sort').click());
-    await act(async () => [...host.querySelectorAll<HTMLElement>('[role=menuitemradio]')].find(el => el.textContent === 'Duration')!.click());
+    await act(async () => [...document.body.querySelectorAll<HTMLElement>('[role=menuitemradio]')].find(el => el.textContent === 'Duration')!.click());
     expect(events('ui_click', { element: 'sort_option' })).toEqual([expect.objectContaining({ sort: 'duration', previous_sort: 'recommended', changed: true })]);
     expect(events('template_filter_result', { action: 'sort_change' })).toHaveLength(1);
     await act(async () => button('Surprise me').click());
@@ -1162,7 +1171,7 @@ it('counts a card impression after an unbroken visible second, once per result s
   try {
     await mount();
     const seen = () => events('surface_view', { area: 'template_card' });
-    const card = (id: string) => [host.querySelector(`[data-template-id="${id}"]`)!];
+    const card = (id: string) => [document.body.querySelector(`[data-template-id="${id}"]`)!];
     await act(async () => impressions().emit(1, card('two')));
     await act(async () => { vi.advanceTimersByTime(900); });
     await act(async () => impressions().emit(0.3, card('two')));
@@ -1174,7 +1183,7 @@ it('counts a card impression after an unbroken visible second, once per result s
     await act(async () => { vi.advanceTimersByTime(3000); });
     expect(seen()).toHaveLength(1);
     await act(async () => button('Sort').click());
-    await act(async () => [...host.querySelectorAll<HTMLElement>('[role=menuitemradio]')].find(el => el.textContent === 'Name Z–A')!.click());
+    await act(async () => [...document.body.querySelectorAll<HTMLElement>('[role=menuitemradio]')].find(el => el.textContent === 'Name Z–A')!.click());
     await act(async () => impressions().emit(1, card('two')));
     await act(async () => { vi.advanceTimersByTime(1000); });
     expect(seen()).toHaveLength(2);
@@ -1196,7 +1205,7 @@ it('counts each library opening while catalog loading is pending or failed, with
     { page_name: 'studio', area: 'template_library', element: 'library', library_view_id: expect.any(String) },
   ]);
   await act(async () => fail(new Error('CATALOG_OFFLINE')));
-  expect(host.querySelector('[role="alert"]')?.textContent).toContain('CATALOG_OFFLINE');
+  expect(document.body.querySelector('[role="alert"]')?.textContent).toContain('CATALOG_OFFLINE');
   fetchItems();
   await act(async () => button('Retry').click());
   expect(cards()).toHaveLength(3);
@@ -1248,7 +1257,7 @@ it('joins repeated recreate and submit attempts to their own copy results', asyn
     const args = JSON.parse(text.split('\n')[1]);
     expect(args).toMatchObject({ templateId: 'one', copyAttemptId: results[index].copy_attempt_id, templateEntry: 'editor' });
   });
-  expect(host.querySelector('textarea')?.value).toBe(copied[1]);
+  expect(document.body.querySelector('textarea')?.value).toBe(copied[1]);
 
   await act(async () => button('Open and edit').click());
   expect(events('ui_click', { template_action: 'open_edit' })[0]).not.toHaveProperty('copy_attempt_id');
@@ -1275,7 +1284,7 @@ it('retains draft choices across groups, applies their intersection and clears o
   await mount();
   await search('clean');
   await act(async () => button('Filters').click());
-  const popup = () => host.querySelector('[role=dialog][aria-label=Filters]')!;
+  const popup = () => document.body.querySelector('[role=dialog][aria-label=Filters]')!;
   await act(async () => button('Product launch films', popup()).click());
   await act(async () => button('Motion style', popup()).click());
   await act(async () => button('UI', popup()).click());
@@ -1302,20 +1311,20 @@ it('retains draft choices across groups, applies their intersection and clears o
   expect(cards()).toEqual(['one']);
   await act(async () => button('Apply filters', popup()).click());
   expect(cards()).toEqual(['two', 'one']);
-  expect(host.querySelector<HTMLInputElement>('input[type=search]')?.value).toBe('clean');
+  expect(document.body.querySelector<HTMLInputElement>('input[type=search]')?.value).toBe('clean');
 });
 it('discards unapplied changes on dismissal and starts from the committed filters when reopened', async () => {
   await mount();
   await act(async () => button('Product launch films').click());
   await act(async () => button('Filters').click());
   await act(async () => button('Reference brands').click());
-  await act(async () => button('Figma', host.querySelector('[role=dialog][aria-label=Filters]')!).click());
+  await act(async () => button('Figma', document.body.querySelector('[role=dialog][aria-label=Filters]')!).click());
   await act(async () => button('Close filters').click());
   expect(cards()).toEqual(['two', 'one']);
   await act(async () => button('Filters').click());
-  expect(button('Figma', host.querySelector('[role=dialog][aria-label=Filters]')!).getAttribute('aria-checked')).toBe('false');
+  expect(button('Figma', document.body.querySelector('[role=dialog][aria-label=Filters]')!).getAttribute('aria-checked')).toBe('false');
   await act(async () => button('Video purpose').click());
-  const popup = host.querySelector('[role=dialog][aria-label=Filters]')!;
+  const popup = document.body.querySelector('[role=dialog][aria-label=Filters]')!;
   expect(button('Product launch films', popup).getAttribute('aria-checked')).toBe('true');
 });
 it('searches a long option group without losing selections hidden by the option search', async () => {
@@ -1324,7 +1333,7 @@ it('searches a long option group without losing selections hidden by the option 
   await act(async () => button('Filters').click());
   await act(async () => button('Reference brands').click());
   await act(async () => button('Brand 0').click());
-  const input = host.querySelector<HTMLInputElement>('input[aria-label="Search options…"]')!;
+  const input = document.body.querySelector<HTMLInputElement>('input[aria-label="Search options…"]')!;
   const find = async (value: string) => act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -1333,7 +1342,7 @@ it('searches a long option group without losing selections hidden by the option 
   expect(button('Brand 0')).toBeUndefined();
   await act(async () => button('Brand 13').click());
   await find('No such brand');
-  expect(host.textContent).toContain('No matching options.');
+  expect(document.body.textContent).toContain('No matching options.');
   expect(cards()).toHaveLength(14);
   await act(async () => button('Apply filters').click());
   expect(cards()).toEqual(['brand-0', 'brand-13']);
@@ -1356,7 +1365,7 @@ it.each(['en', 'zh-CN'] as const)('keeps reference and contribution copying dist
   sessionStorage.setItem('motion.template-handoff.preview', '1');
   await mount(locale);
   await act(async () => button(translate(locale, 'Preview template {title}', { title: 'Second' })).click());
-  const detail = host.querySelector('dialog[aria-label="' + translate(locale, 'Template preview') + '"]')!;
+  const detail = previewDetail(translate(locale, 'Template preview'))!;
   const copy = button(translate(locale, 'Recreate this template'), detail);
   expect(detail.textContent).not.toContain('Local review');
   expect(detail.textContent).not.toContain('本地评审');
@@ -1389,7 +1398,7 @@ it.each(['en', 'zh-CN'] as const)('keeps reference and contribution copying dist
 it('keeps a text download beside GitHub, contribution beside pinned copying, and help by the instruction heading', async () => {
   sessionStorage.setItem('motion.template-handoff.preview', '1');
   await mount(); await act(async () => preview('First'));
-  const detail = host.querySelector('dialog[aria-label="Template preview"]')!;
+  const detail = previewDetail()!;
   expect(document.activeElement).toBe(detail.querySelector('h2'));
   expect(detail.querySelector('[role="tooltip"]')).toBeNull();
   act(() => button('Close template preview', detail).focus());
@@ -1444,18 +1453,18 @@ it('keeps a text download beside GitHub, contribution beside pinned copying, and
 it('replaces related details in place and retains the original search on dismissal', async () => {
   sessionStorage.setItem('motion.template-handoff.preview', '1');
   await mount(); await search('First'); await act(async () => preview('First'));
-  const detail = host.querySelector<HTMLDialogElement>('dialog[aria-label="Template preview"]')!;
+  const detail = previewDetail()!;
   const shelf = detail.querySelector('section[aria-label="Similar templates"]')!;
   const next = shelf.querySelector<HTMLButtonElement>('button[aria-label="Preview template Second"]')!;
   expect(next).not.toBeNull();
   await act(async () => next.click());
-  expect(host.querySelector('dialog[aria-label="Template preview"]')).toBe(detail);
+  expect(previewDetail()).toBe(detail);
   expect(current()).toBe('Second');
   expect(detail.querySelectorAll('dialog')).toHaveLength(0);
   await act(async () => button('Recreate this template', detail).click());
   expect(vi.mocked(navigator.clipboard.writeText).mock.calls.at(-1)![0]).toContain('two');
   await act(async () => button('Close template preview', detail).click());
-  expect(host.querySelector<HTMLInputElement>('input[type=search]')?.value).toBe('First');
+  expect(document.body.querySelector<HTMLInputElement>('input[type=search]')?.value).toBe('First');
   expect(cards()).toEqual(['one']);
 });
 
@@ -1463,7 +1472,7 @@ it.each(['en', 'zh-CN'] as const)('retains motion metadata while removing only t
   sessionStorage.setItem('motion.template-handoff.preview', '1');
   await mount(locale);
   await act(async () => button(translate(locale, 'Preview template {title}', { title: 'First' })).click());
-  const detail = host.querySelector('dialog[aria-label="' + translate(locale, 'Template preview') + '"]')!;
+  const detail = previewDetail(translate(locale, 'Template preview'))!;
   const info = detail.querySelector('section[aria-label="' + translate(locale, 'Video information') + '"]')!;
   expect(info).not.toBeNull();
   const specs = detail.querySelector('[aria-label="' + translate(locale, 'Video specifications') + '"]')!;
@@ -1513,7 +1522,7 @@ it('shows the original description below the title, renders original production 
   sessionStorage.setItem('motion.template-handoff.preview', '1');
   fetchItems([{ ...items[0], id: 'motion-be2a4af0-0183-4979-ab05-2a68413c0890', description: 'Original authored description' }]);
   await mount(); await act(async () => preview('First'));
-  const detail = host.querySelector('dialog[aria-label="Template preview"]')!;
+  const detail = previewDetail()!;
   expect(detail.querySelector('section[aria-label="Why this video works"]')).toBeNull();
   expect(detail.querySelector('section[aria-label="About this video"]')).toBeNull();
   const description = [...detail.querySelectorAll('p')].find(item => item.textContent === 'Original authored description')!;
@@ -1546,7 +1555,7 @@ it('brings the manual instruction into view when the pinned copy action fails', 
   await mount(); await act(async () => preview('Second'));
   vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(new Error('Denied'));
   await act(async () => button('Recreate this template').click());
-  const field = host.querySelector<HTMLTextAreaElement>('textarea[aria-label="Content to copy"]')!;
+  const field = document.body.querySelector<HTMLTextAreaElement>('textarea[aria-label="Content to copy"]')!;
   expect(field.readOnly).toBe(true);
   expect(field.value).toContain('two');
   expect(document.activeElement).toBe(field);
@@ -1568,11 +1577,11 @@ it('retries opening the exact prepared project without creating another one afte
   await act(async () => button('Open and edit').click());
   expect(prepare).toHaveBeenCalledTimes(1);
   expect(open).toHaveBeenLastCalledWith('bd951eb6-bbbc-4942-9507-8f2856ec7d3b');
-  expect(host.textContent).toContain('Project created, preview not opened');
+  expect(document.body.textContent).toContain('Project created, preview not opened');
   await act(async () => button('Retry opening this project').click());
   expect(prepare).toHaveBeenCalledTimes(1);
   expect(open.mock.calls).toEqual([['bd951eb6-bbbc-4942-9507-8f2856ec7d3b'], ['bd951eb6-bbbc-4942-9507-8f2856ec7d3b']]);
-  expect(host.textContent).toContain('This project is ready');
+  expect(document.body.textContent).toContain('This project is ready');
   expect(events('ui_click', { template_action: 'open_edit' })).toHaveLength(1);
   const results = events('template_project_result');
   expect(results.map(item => [item.stage, item.outcome])).toEqual([['create', 'success'], ['open', 'failure'], ['open', 'success']]);
@@ -1590,18 +1599,18 @@ it('keeps an uncertain real creation result separate from failure and prevents a
   await act(async () => preview('First'));
   await act(async () => button('Open and edit').click());
   expect(prepare).toHaveBeenCalledTimes(1);
-  expect(host.textContent).toContain('Creation result needs checking');
-  expect(host.textContent).not.toContain('Project not created');
+  expect(document.body.textContent).toContain('Creation result needs checking');
+  expect(document.body.textContent).not.toContain('Project not created');
   expect(button('Open and edit').disabled).toBe(true);
   await act(async () => button('Check creation result').click());
   expect(prepare).toHaveBeenCalledTimes(1);
-  expect(host.textContent).toContain('Project not created');
+  expect(document.body.textContent).toContain('Project not created');
   expect(button('Open and edit').disabled).toBe(false);
   expect(events('template_project_result').map(item => [item.stage, item.outcome])).toEqual([['create', 'unknown'], ['reconcile', 'not_found']]);
   await act(async () => button('Retry creation').click());
   expect(prepare).toHaveBeenCalledTimes(2);
   expect(prepare.mock.calls[1][1]).toBe(prepare.mock.calls[0][1]);
-  expect(host.textContent).toContain('Creation result needs checking');
+  expect(document.body.textContent).toContain('Creation result needs checking');
 });
 
 it('allows a preflight-blocked creation to retry without treating it as an ambiguous server result', async () => {
@@ -1611,9 +1620,9 @@ it('allows a preflight-blocked creation to retry without treating it as an ambig
     onClose={() => {}} onOpen={() => {}} onPrepareTemplate={prepare} /></I18nProvider>));
   await act(async () => preview('First'));
   await act(async () => button('Open and edit').click());
-  expect(host.textContent).toContain('Save your changes first.');
-  expect(host.textContent).toContain('Project not created');
-  expect(host.textContent).not.toContain('Creation result needs checking');
+  expect(document.body.textContent).toContain('Save your changes first.');
+  expect(document.body.textContent).toContain('Project not created');
+  expect(document.body.textContent).not.toContain('Creation result needs checking');
   expect(pendingTemplateProjects()).toEqual([]);
   expect(vi.mocked(fetch).mock.calls.some(([url]) => String(url).endsWith('/projects'))).toBe(false);
   await act(async () => button('Retry creation').click());
@@ -1636,7 +1645,7 @@ it('reconciles a retained request after remount without minting a new creation i
   await act(async () => root.render(render()));
   await act(async () => preview('First'));
   expect(button('Open and edit').disabled).toBe(true);
-  expect(host.textContent).toContain('Creation result needs checking');
+  expect(document.body.textContent).toContain('Creation result needs checking');
   expect(prepare).toHaveBeenCalledTimes(1);
   await act(async () => button('Check creation result').click());
   await act(async () => button('Retry creation').click());
@@ -1655,7 +1664,7 @@ it('keeps a delayed handoff result tied to its initiating detail and does not sw
   await act(async () => preview('First'));
   const sourceView = events('surface_view', { area: 'template_detail' }).at(-1)!.detail_view_id;
   await act(async () => button('Open and edit').click());
-  const detail = host.querySelector<HTMLDialogElement>('dialog[aria-label="Template preview"]')!;
+  const detail = previewDetail()!;
   await act(async () => detail.querySelector<HTMLButtonElement>('section[aria-label="Similar templates"] button[aria-label="Preview template Second"]')!.click());
   const requestId = prepare.mock.calls[0][1];
   await act(async () => finish({ projectId: 'bd951eb6-bbbc-4942-9507-8f2856ec7d3b', sessionId: requestId, title: 'Independent project', templateId: 'one', originalProjectId: 'project', requestId }));
@@ -1672,27 +1681,28 @@ it('preserves the TOP100 detail and return path alongside the regular template h
     await mount();
     await act(async () => button('TOP 100 brands').click());
     expect(button('Surprise me')).toBeDefined();
-    expect(host.querySelector('a[href]')?.getAttribute('href')).toBeTruthy();
+    expect(document.body.querySelector('a[href]')?.getAttribute('href')).toBeTruthy();
     await act(async () => button('View Figma brand series').click());
-    const brand = host.querySelector('dialog[aria-label="Figma brand story"]')!;
+    const brand = dialogByLabel('Figma brand story')!;
     expect(brand.querySelector('[aria-label="Release history"]')).not.toBeNull();
     expect(brand.querySelector('[role="tablist"]')).toBeNull();
     expect(brand.querySelector('[aria-label="Select work First"][aria-current="true"]')).not.toBeNull();
     await act(async () => button('View full details', brand).click());
-    const detail = host.querySelector('dialog[aria-label="Template preview"]')!;
+    const detail = previewDetail()!;
     expect(detail.textContent).not.toMatch(/What to bring|After copying|Interactive walkthrough/);
     expect(detail.querySelector('[aria-label="Template instruction"]')).not.toBeNull();
     expect(button('Recreate template', detail)).toBeDefined();
     expect(button('Recreate and submit', detail)).toBeDefined();
     expect(detail.querySelector('video')).not.toBeNull();
     await act(async () => button('Close template preview', detail).click());
-    expect(host.querySelector('dialog[aria-label="Figma brand story"][open]')).not.toBeNull();
+    expect(dialogByLabel('Figma brand story')).not.toBeNull();
     await act(async () => button('Close brand story', brand).click());
     await act(async () => button('Remove filter TOP 100 brands').click());
     await act(async () => preview('Second'));
-    expect(button('Recreate this template', detail)).toBeDefined();
-    expect(detail.querySelector('section[aria-label="Template recreation instruction"]')).not.toBeNull();
-    expect(host.querySelector('dialog[aria-label="Figma brand story"][open]')).toBeNull();
+    const secondDetail = previewDetail()!;
+    expect(button('Recreate this template', secondDetail)).toBeDefined();
+    expect(secondDetail.querySelector('section[aria-label="Template recreation instruction"]')).not.toBeNull();
+    expect(dialogByLabel('Figma brand story')).toBeNull();
   } finally { history.replaceState({}, '', previous); }
 });
 
@@ -1703,10 +1713,10 @@ it('copies the selected brand instruction directly and offers manual fallback wi
     await mount();
     await act(async () => button('TOP 100 brands').click());
     await act(async () => button('View Figma brand series').click());
-    const brand = host.querySelector('dialog[aria-label="Figma brand story"]')!;
+    const brand = dialogByLabel('Figma brand story')!;
     await act(async () => button('Recreate template', brand).click());
     expect(navigator.clipboard.writeText).toHaveBeenLastCalledWith(expect.stringContaining('one'));
-    expect(host.querySelector('dialog[aria-label="Template preview"][open]')).toBeNull();
+    expect(previewDetail()).toBeNull();
     await act(async () => button('Recreate and submit', brand).click());
     const contribution = vi.mocked(navigator.clipboard.writeText).mock.calls.at(-1)![0];
     expect(contribution).toContain('one');
@@ -1715,7 +1725,7 @@ it('copies the selected brand instruction directly and offers manual fallback wi
     vi.mocked(navigator.clipboard.writeText).mockRejectedValueOnce(new Error('NotAllowedError'));
     await act(async () => button('Recreate template', brand).click());
     expect(brand.querySelector('textarea')?.value).toContain('one');
-    expect(host.querySelector('dialog[aria-label="Template preview"][open]')).toBeNull();
+    expect(previewDetail()).toBeNull();
     vi.useFakeTimers();
     try {
       vi.mocked(navigator.clipboard.writeText).mockImplementationOnce(() => new Promise(() => {}));
@@ -1735,7 +1745,7 @@ it('attributes the brand timeline, work changes and nested detail actions withou
     await mount();
     await act(async () => button('TOP 100 brands').click());
     await act(async () => button('View Other brand series').click());
-    const brand = host.querySelector('dialog[aria-label="Other brand story"]')!;
+    const brand = dialogByLabel('Other brand story')!;
     const [opened] = events('ui_click', { area: 'template_series_card', element: 'open_detail' });
     expect(opened).toMatchObject({ series_placement: 'top100', ranking_policy: 'catalog-v1', series_work_count: 2 });
     expect(events('surface_view', { area: 'template_series_detail' })).toHaveLength(1);
@@ -1747,7 +1757,7 @@ it('attributes the brand timeline, work changes and nested detail actions withou
     expect(events('ui_click', { area: 'template_card', element: 'open_detail' })).toHaveLength(0);
     const [detail] = events('surface_view', { area: 'template_detail' });
     expect(detail).toMatchObject({ template_id: 'three', series_view_id: opened.series_view_id, series_surface: 'template_detail' });
-    await act(async () => button('Recreate template', host.querySelector('dialog[aria-label="Template preview"]')!).click());
+    await act(async () => button('Recreate template', previewDetail()!).click());
     const [copy] = events('template_instruction_copy_result');
     expect(copy).toMatchObject({ copy_status: 'clipboard_written', series_view_id: opened.series_view_id, detail_view_id: detail.detail_view_id });
     await act(async () => button('Close template preview').click());
@@ -1766,7 +1776,7 @@ it('counts only qualified series impressions, retains their source on direct cop
   try {
     await mount();
     await act(async () => button('TOP 100 brands').click());
-    const card = host.querySelector('[data-brand-series="Figma"]')!;
+    const card = document.body.querySelector('[data-brand-series="Figma"]')!;
     await act(async () => impressions().emit(1, [card]));
     await act(async () => { vi.advanceTimersByTime(700); });
     await act(async () => impressions().emit(.4, [card]));
@@ -1778,7 +1788,7 @@ it('counts only qualified series impressions, retains their source on direct cop
     expect(seen).toMatchObject({ series_placement: 'top100', series_rank: 1, series_position: 1 });
     await act(async () => button('View Figma brand series').click());
     expect(Observer.instances.filter(item => !item.disconnected && item.options?.threshold === .5)).toHaveLength(0);
-    const brand = host.querySelector('dialog[aria-label="Figma brand story"]')!;
+    const brand = dialogByLabel('Figma brand story')!;
     await act(async () => button('Recreate template', brand).click());
     const [intent] = events('ui_click', { element: 'start_use' });
     const [result] = events('template_instruction_copy_result');
@@ -1808,7 +1818,7 @@ it('records direct instruction preparation failure and successful download as se
     await mount();
     await act(async () => button('TOP 100 brands').click());
     await act(async () => button('View Figma brand series').click());
-    const brand = host.querySelector('dialog[aria-label="Figma brand story"]')!;
+    const brand = dialogByLabel('Figma brand story')!;
     vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 503 })));
     await act(async () => button('Recreate template', brand).click());
     const [intent] = events('ui_click', { element: 'start_use' });
@@ -1831,8 +1841,8 @@ it('sends discovery ranking and actual interleaved card position on exposure and
   try {
     fetchItems(Array.from({ length: 36 }, (_, i) => ({ ...items[i % 3], id: 'rank-' + i, brand: 'Brand ' + Math.floor(i / 3), title: 'Work ' + i, sortOrder: i })));
     await mount();
-    const all = [...host.querySelectorAll('main [data-template-id], main [data-series-id]')];
-    const card = host.querySelector('[data-series-id]')!;
+    const all = [...document.body.querySelectorAll('main [data-template-id], main [data-series-id]')];
+    const card = document.body.querySelector('[data-series-id]')!;
     const position = all.indexOf(card) + 1;
     expect(position).toBeGreaterThanOrEqual(7); expect(position).toBeLessThanOrEqual(9);
     await act(async () => impressions().emit(1, [card]));
@@ -1854,10 +1864,10 @@ it('opens the same filtered brand collection shown on its TOP 100 card', async (
     await mount();
     await act(async () => button('TOP 100 brands').click());
     await search('Second');
-    const card = host.querySelector('[data-brand-series="Other"]')!;
+    const card = document.body.querySelector('[data-brand-series="Other"]')!;
     expect(card.textContent).toContain('1 work');
     await act(async () => button('View Other brand series', card).click());
-    const brand = host.querySelector('dialog[aria-label="Other brand story"]')!;
+    const brand = dialogByLabel('Other brand story')!;
     expect(brand.querySelectorAll('[data-film-id]')).toHaveLength(1);
     expect(button('Select work Second', brand)).toBeDefined();
     expect(button('Select work Third', brand)).toBeUndefined();
@@ -1874,7 +1884,7 @@ it('reports a one-based series position when a learning example clears the purpo
     await mount();
     await act(async () => button('TOP 100 brands').click());
     await act(async () => button('View Figma brand series').click());
-    const brand = host.querySelector('dialog[aria-label="Figma brand story"]')!;
+    const brand = dialogByLabel('Figma brand story')!;
     await act(async () => button('Product launch films', brand).click());
     expect(brand.querySelectorAll('[data-film-id]')).toHaveLength(1);
     await act(async () => {
@@ -1902,7 +1912,7 @@ it('does not keep the compare exclusion when reopening the library', async () =>
     await act(async () => root.render(<I18nProvider initialLocale="en"><ReopenLibrary /></I18nProvider>));
     await act(async () => button('TOP 100 brands').click());
     await act(async () => button('View Figma brand series').click());
-    const brand = host.querySelector('dialog[aria-label="Figma brand story"]')!;
+    const brand = dialogByLabel('Figma brand story')!;
     await act(async () => button('Compare Product launch films from other brands', brand).click());
     expect(button('Excluding Figma')).toBeDefined();
     expect(cards()).toEqual(['two']);
@@ -1918,9 +1928,9 @@ it('localizes the brand intro, series controls, and filmstrip accessibility labe
   try {
     await mount('ja');
     await act(async () => button(translate('ja', 'TOP 100 brands')).click());
-    expect(host.textContent).toContain('次の発表のヒントを探そう。');
+    expect(document.body.textContent).toContain('次の発表のヒントを探そう。');
     await act(async () => button('Figma のブランドシリーズを見る').click());
-    const brand = host.querySelector('dialog[aria-label="Figma のブランドストーリー"]')!;
+    const brand = dialogByLabel('Figma のブランドストーリー')!;
     expect(brand.querySelector('[aria-label="ブランド作品のフィルムストリップ"]')).not.toBeNull();
     expect(button('作品「First」を選択', brand)).toBeDefined();
     expect(button('詳細をすべて見る', brand)).toBeDefined();
@@ -1936,7 +1946,7 @@ it('recommends matching Skills on ordinary library zero-result search and invoke
   ));
   await search('confetti');
   await confirmSearch();
-  const fallbackBlock = host.querySelector('[data-zero-result-skills]')!;
+  const fallbackBlock = document.body.querySelector('[data-zero-result-skills]')!;
   expect(fallbackBlock).not.toBeNull();
   const skillButtons = [...fallbackBlock.querySelectorAll<HTMLButtonElement>('button')];
   expect(skillButtons.length).toBeGreaterThan(0);

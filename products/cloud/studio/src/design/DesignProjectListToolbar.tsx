@@ -1,8 +1,8 @@
 import { useRef, useState } from 'react';
 import { Popover } from '@base-ui/react/popover';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
-import { RemixIcon } from '../../../packages/design-system/react/RemixIcons';
+import { RemixIcon } from '../icons/RemixIcons';
+import { RiAddLine, RiArrowDownSLine, RiCheckLine, RiCloseLine, RiDeleteBinLine, RiFilter3Line, RiSearchLine, RiSortDesc, RiUpload2Line } from 'open-design-ui/icons';
 import {
   designScenarios,
   findDesignScenario,
@@ -163,7 +163,7 @@ export function DesignProjectListToolbar({
       <div className="om-design-section-head">
         <div className="om-design-header-group">
           <div className="om-design-search-wrap">
-            <RemixIcon name="search-line" size={14} className="om-design-search-icon" />
+            <RiSearchLine size={14} className="om-design-search-icon" />
             <input
               type="search"
               className="om-design-input om-design-search-input"
@@ -173,12 +173,12 @@ export function DesignProjectListToolbar({
               onChange={e => onQueryChange(e.target.value)}
             />
             {query && (
-              <IconButton
+              <Button
                 variant="plain"
                 size="sm"
                 className="om-design-search-clear"
                 aria-label={t('Clear search')}
-                icon={<RemixIcon name="close-line" size={13} />}
+                icon={<RiCloseLine size={13} />}
                 onClick={() => onQueryChange('')}
               />
             )}
@@ -191,10 +191,10 @@ export function DesignProjectListToolbar({
                 size="sm"
                 variant={filterSource !== 'all' ? 'secondary' : 'ghost'}
                 aria-label={t('Filter by source')}
-                icon={<RemixIcon name="filter-3-line" size={14} />}
+                icon={<RiFilter3Line size={14} />}
               >
                 <span>{t(activeSourceLabel)}</span>
-                <RemixIcon name="arrow-down-s-line" size={14} />
+                <RiArrowDownSLine size={14} />
               </Button>
             } />
             <Popover.Portal>
@@ -215,7 +215,7 @@ export function DesignProjectListToolbar({
                       }}
                     >
                       <span>{t(opt.label)}</span>
-                      {filterSource === opt.id && <RemixIcon name="check-line" size={14} />}
+                      {filterSource === opt.id && <RiCheckLine size={14} />}
                     </Button>
                   ))}
                 </Popover.Popup>
@@ -230,10 +230,10 @@ export function DesignProjectListToolbar({
                 size="sm"
                 variant={sortBy !== 'updated_desc' ? 'secondary' : 'ghost'}
                 aria-label={t('Sort projects')}
-                icon={<RemixIcon name="sort-desc" size={14} />}
+                icon={<RiSortDesc size={14} />}
               >
                 <span>{t(activeSortLabel)}</span>
-                <RemixIcon name="arrow-down-s-line" size={14} />
+                <RiArrowDownSLine size={14} />
               </Button>
             } />
             <Popover.Portal>
@@ -254,7 +254,7 @@ export function DesignProjectListToolbar({
                       }}
                     >
                       <span>{t(opt.label)}</span>
-                      {sortBy === opt.id && <RemixIcon name="check-line" size={14} />}
+                      {sortBy === opt.id && <RiCheckLine size={14} />}
                     </Button>
                   ))}
                 </Popover.Popup>
@@ -264,16 +264,16 @@ export function DesignProjectListToolbar({
         </div>
 
         <div className="om-design-header-group">
-          <Button type="button" size="sm" variant={trashed ? 'secondary' : 'ghost'} disabled={deferred} icon={<RemixIcon name="delete-bin-line" size={14} />} onClick={onToggleTrashed}>
+          <Button type="button" size="sm" variant={trashed ? 'secondary' : 'ghost'} disabled={deferred} icon={<RiDeleteBinLine size={14} />} onClick={onToggleTrashed}>
             {trashed ? t('Viewing Trash') : t('Trash')}
           </Button>
           <input ref={fileInputRef} type="file" accept=".zip" style={{ display: 'none' }} onChange={onImportFile} />
-          <Button type="button" size="sm" variant="secondary" loading={importing} disabled={deferred} icon={<RemixIcon name="upload-2-line" size={14} />} onClick={() => fileInputRef.current?.click()}>
+          <Button type="button" size="sm" variant="secondary" loading={importing} disabled={deferred} icon={<RiUpload2Line size={14} />} onClick={() => fileInputRef.current?.click()}>
             {t('Import ZIP')}
           </Button>
           <Popover.Root modal={false} open={!deferred && newMenuOpen} onOpenChange={open => { if (!deferred) setNewMenuOpen(open); }}>
             <Popover.Trigger render={
-              <Button type="button" size="sm" variant="primary" disabled={deferred} icon={<RemixIcon name="add-line" size={14} />}>
+              <Button type="button" size="sm" variant="primary" disabled={deferred} icon={<RiAddLine size={14} />}>
                 {t('New project')}
               </Button>
             } />
@@ -320,7 +320,7 @@ export function DesignProjectListToolbar({
               <span className="om-design-list-count">
                 {t('{shown} of {total}', { shown: shownCount, total: totalCount })}
               </span>
-              <Button type="button" size="sm" variant="ghost" icon={<RemixIcon name="close-line" size={13} />} onClick={onClearFilters}>
+              <Button type="button" size="sm" variant="ghost" icon={<RiCloseLine size={13} />} onClick={onClearFilters}>
                 {t('Clear filters')}
               </Button>
             </div>

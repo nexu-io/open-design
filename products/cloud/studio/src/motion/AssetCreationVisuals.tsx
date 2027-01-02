@@ -9,7 +9,7 @@ import { isInsufficientBalanceError } from './AccountSettings';
 import { isCloudWebMode } from './entitlementModalBus';
 import { formatGenerationJobError, jobErrorCode } from './jobErrors';
 import type { Fields } from './reporting';
-import { RiArrowRightUpLine, RiCheckLine, RiSparklingFill } from "open-design-ui/icons";
+import { RiArrowRightUpLine, RiCheckboxCircleLine, RiCheckLine, RiErrorWarningLine, RiPauseLine, RiSparklingFill } from "open-design-ui/icons";
 
 export const creationKinds = [
   { id: 'image', label: 'Image', icon: 'image-line', title: 'Give your imagination a frame.', hint: 'Describe a subject, a mood, a world.', action: 'Generate image' },
@@ -47,7 +47,7 @@ export function AssetGenerationCard({ job, pageName = 'assets', studioId, onCanc
   return <section className="om-creation-job" data-tone={job.modality} data-modality={job.modality} data-state={job.state} aria-label={t('Generation activity')} aria-busy={working}>
     <div className="om-creation-job-row">
       <div className="om-creation-job-thumbnail" aria-hidden="true">
-        {done && preview && preview !== failedPreview && job.modality === 'image' ? <img src={preview} onError={() => setFailedPreview(preview)} alt="" /> : working ? <WorkingIndicator /> : <RemixIcon name={done ? 'checkbox-circle-line' : job.state === 'failed' ? 'error-warning-line' : 'pause-line'} size={18} />}
+        {done && preview && preview !== failedPreview && job.modality === 'image' ? <img src={preview} onError={() => setFailedPreview(preview)} alt="" /> : working ? <WorkingIndicator /> : (done ? <RiCheckboxCircleLine size={18} /> : job.state === 'failed' ? <RiErrorWarningLine size={18} /> : <RiPauseLine size={18} />)}
       </div>
       <div className="om-creation-job-copy"><div className="om-creation-job-title"><Tooltip label={title} wrap><span className="om-creation-status" role="status">{statusText}</span></Tooltip><span className="om-eyebrow">{job.model.label}</span></div><Tooltip label={job.prompt} wrap><p className="om-muted om-creation-job-prompt">{job.prompt}</p></Tooltip>{title !== statusText && <span className="om-sr-only">{title}</span>}</div>
       {working ? <Button variant="plain" className="om-nav-item" onClick={() => onCancel(job)}>{t('Cancel')}</Button> : <>

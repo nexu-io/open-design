@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/channel-error-catalog/index';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiArrowDownSLine, RiArrowRightSLine, RiBookOpenLine, RiExternalLinkLine } from 'open-design-ui/icons';
 import { studioPathname } from '../../utils/publicBase';
 
 export type ChannelErrorAlertProps = {
@@ -147,7 +148,7 @@ export function ChannelErrorAlert({
                   className="om-button"
                   onClick={() => onOpenGuide(alert.guideStepHint)}
                 >
-                  <RemixIcon name="book-open-line" size={13} />
+                  <RiBookOpenLine size={13} />
                   <span>{t('Open setup guide')}</span>
                 </Button>
               )}
@@ -159,7 +160,7 @@ export function ChannelErrorAlert({
                   className="om-channel-error-alert-link"
                   {...(isExternalUrl(action.url!) ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
                 >
-                  <RemixIcon name="external-link-line" size={13} />
+                  <RiExternalLinkLine size={13} />
                   <span>{action.label}</span>
                 </a>
               ))}
@@ -172,7 +173,7 @@ export function ChannelErrorAlert({
                   aria-expanded={expanded}
                   onClick={() => setExpanded((prev) => !prev)}
                 >
-                  <RemixIcon name={expanded ? 'arrow-down-s-line' : 'arrow-right-s-line'} size={13} />
+                  {expanded ? <RiArrowDownSLine size={13} /> : <RiArrowRightSLine size={13} />}
                   <span>{expanded ? t('Hide details') : t('Show details')}</span>
                 </Button>
               )}

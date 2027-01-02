@@ -45,6 +45,8 @@ it('keeps the original guest attribution when an entry already reported its own 
   }
 });
 
+const dialogScope = () => document.querySelector<HTMLElement>('[role="dialog"]')!;
+
 it.each([false, true])('reports one gate click per entry unless previously reported (%s)', async signInClickReported => {
   const host = document.body.appendChild(document.createElement('div'));
   const root = createRoot(host);
@@ -53,7 +55,7 @@ it.each([false, true])('reports one gate click per entry unless previously repor
       attribution={{ studioId: 'design', signInClickReported }} onClose={() => {}} />));
     expect(trackMotion).not.toHaveBeenCalled();
     for (let index = 0; index < 2; index++) {
-      await act(async () => host.querySelector<HTMLButtonElement>('[data-auth-provider=github]')!.click());
+      await act(async () => dialogScope().querySelector<HTMLButtonElement>('[data-auth-provider=github]')!.click());
     }
     expect(trackMotion).toHaveBeenCalledTimes(signInClickReported ? 0 : 1);
     expect(trackV2ElementClicked).toHaveBeenCalledTimes(signInClickReported ? 0 : 1);
@@ -77,16 +79,16 @@ it.each([false, true])('shares a single primary click across email, restart and 
   try {
     await act(async () => root.render(<EmbeddedLoginModal open mode="guest" hookId="studio_generate" entryId="origin"
       attribution={{ studioId: 'game', workType: 'game', signInClickReported }} onClose={() => {}} />));
-    await act(async () => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
-    expect(host.querySelector('input[type=password]')).toBeTruthy();
+    await act(async () => dialogScope().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(dialogScope().querySelector('input[type=password]')).toBeTruthy();
     expect(trackMotion).toHaveBeenCalledTimes(signInClickReported ? 0 : 1);
     if (!signInClickReported) {
       expect(trackV2ElementClicked).toHaveBeenCalledWith(expect.objectContaining({
         element: 'sign_in', entry_id: 'origin',
       }), { studio: 'game', workType: 'game' });
     }
-    await act(async () => host.querySelector<HTMLButtonElement>('form .om-auth-footer button')!.click());
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-auth-provider=github]')!.click());
+    await act(async () => dialogScope().querySelector<HTMLButtonElement>('form .om-auth-footer button')!.click());
+    await act(async () => dialogScope().querySelector<HTMLButtonElement>('[data-auth-provider=github]')!.click());
     expect(trackMotion).toHaveBeenCalledTimes(signInClickReported ? 0 : 1);
     expect(trackV2ElementClicked).toHaveBeenCalledTimes(signInClickReported ? 0 : 1);
   } finally {
@@ -105,16 +107,16 @@ it.each(['email', 'provider', 'cancel', 'start again', 'provider retry', 'stale 
         onOfferContinue={offer} onClose={() => {}} />));
       const email = method === 'email' || method === 'start again' || method === 'stale account';
       if (email) {
-        await act(async () => host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
-        expect(host.querySelector('input[type=password]')).toBeTruthy();
+        await act(async () => dialogScope().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+        expect(dialogScope().querySelector('input[type=password]')).toBeTruthy();
       }
-      if (method === 'cancel') await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click());
+      if (method === 'cancel') await act(async () => dialogScope().querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click());
       if (method === 'provider retry' || method === 'provider') {
-        const provider = host.querySelector<HTMLButtonElement>('[data-auth-provider=github]')!;
+        const provider = dialogScope().querySelector<HTMLButtonElement>('[data-auth-provider=github]')!;
         await act(async () => provider.click());
         if (method === 'provider retry') await act(async () => provider.click());
       }
-      if (method === 'start again') await act(async () => host.querySelector<HTMLButtonElement>('form .om-auth-footer button')!.click());
+      if (method === 'start again') await act(async () => dialogScope().querySelector<HTMLButtonElement>('form .om-auth-footer button')!.click());
       expect(offer).not.toHaveBeenCalled();
       const result = email && method !== 'start again'
         ? { method: 'email' as const, ownerEpoch: getPrivateStorageEpoch() + Number(method === 'stale account') }
@@ -135,9 +137,9 @@ it('displays the GitHub verification instructions and clears them on a new attem
   try {
     await act(async () => root.render(<EmbeddedLoginModal open mode="guest" hookId="studio_generate" onClose={() => {}} />));
     act(() => exchange.disconnect('github_email_unverified'));
-    expect(host.textContent).toContain("Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.");
+    expect(dialogScope().textContent).toContain("Your GitHub email isn't verified yet. Verify it on GitHub and sign in again, or sign in with a code sent to that email.");
     act(() => exchange.disconnect(false));
-    expect(host.textContent).not.toContain('Your GitHub email');
+    expect(dialogScope().textContent).not.toContain('Your GitHub email');
   } finally {
     act(() => root.unmount());
     host.remove();

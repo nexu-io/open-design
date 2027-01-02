@@ -1,10 +1,10 @@
 import { aspectRatioLabel } from './showcaseAspectRatio';
 import '../../../packages/design-system/studio/discovery.css';
 import './sceneDiscovery.css';
-import { createPortal } from 'react-dom';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { useDialogBehavior } from '../components/ui/useDialogBehavior';
 import { useToast } from '../hooks/useToast';
 import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useI18n } from '../i18n/I18n';
@@ -222,10 +222,8 @@ export function ModelShowcaseGallery({
   const [lightboxPrompt, setLightboxPrompt] = useState('');
   const localToast = useToast();
   const showToast = onToast ?? ((message: string, tone: 'info' | 'error') => localToast.showToast(message, tone, 'feedback'));
-  const dialogRef = useRef<HTMLDivElement>(null);
   const lightboxIframeRef = useRef<HTMLIFrameElement>(null);
   const [iframeDismissToken] = useState(() => newTrackingId());
-  useDialogBehavior({ open: detailOpen, containerRef: dialogRef, onClose: () => setActiveCaseId(null) });
   useEffect(() => {
     if (!activeCaseId) return;
     const onMessage = (event: MessageEvent) => {
@@ -401,43 +399,43 @@ export function ModelShowcaseGallery({
 
           <div className="om-hub-editorial-controls">
             {categoryLabels.size > 1 && (
-              <div ref={tabsRef} className="om-hub-editorial-tabs" role="tablist" aria-label={t('Showcase categories')}>
-                <Button
-                  type="button"
-                  variant="plain"
-                  role="tab"
-                  aria-selected={selectedTag === 'all'}
-                  className="om-hub-editorial-tab"
-                  data-active={selectedTag === 'all' ? 'true' : undefined}
-                  onClick={() => selectCategory('all')}
-                >
-                  {t('All')}
-                </Button>
-                {Array.from(categoryLabels).map(([tagKey, tagLabel]) => (
-                  <Button
-                    key={tagKey}
-                    type="button"
-                    variant="plain"
-                    role="tab"
-                    aria-selected={selectedTag === tagKey}
+              <Tabs
+                variant="text"
+                size="mini"
+                value={selectedTag}
+                onValueChange={value => selectCategory(String(value))}
+                className="contents"
+              >
+                <TabsList ref={tabsRef} className="om-hub-editorial-tabs" aria-label={t('Showcase categories')}>
+                  <TabsTrigger
+                    value="all"
                     className="om-hub-editorial-tab"
-                    data-active={selectedTag === tagKey ? 'true' : undefined}
-                    onClick={() => selectCategory(tagKey)}
+                    data-active={selectedTag === 'all' ? 'true' : undefined}
                   >
-                    {tagLabel}
-                  </Button>
-                ))}
-                <span
-                  className="om-hub-editorial-indicator"
-                  aria-hidden="true"
-                  data-ready={tabIndicator.ready ? 'true' : undefined}
-                  style={{
-                    width: `${tabIndicator.width}px`,
-                    transform: `translate3d(${tabIndicator.left}px, ${tabIndicator.top}px, 0)`,
-                    opacity: tabIndicator.width > 0 ? 1 : 0,
-                  }}
-                />
-              </div>
+                    {t('All')}
+                  </TabsTrigger>
+                  {Array.from(categoryLabels).map(([tagKey, tagLabel]) => (
+                    <TabsTrigger
+                      key={tagKey}
+                      value={tagKey}
+                      className="om-hub-editorial-tab"
+                      data-active={selectedTag === tagKey ? 'true' : undefined}
+                    >
+                      {tagLabel}
+                    </TabsTrigger>
+                  ))}
+                  <span
+                    className="om-hub-editorial-indicator"
+                    aria-hidden="true"
+                    data-ready={tabIndicator.ready ? 'true' : undefined}
+                    style={{
+                      width: `${tabIndicator.width}px`,
+                      transform: `translate3d(${tabIndicator.left}px, ${tabIndicator.top}px, 0)`,
+                      opacity: tabIndicator.width > 0 ? 1 : 0,
+                    }}
+                  />
+                </TabsList>
+              </Tabs>
             )}
 
             {headerCta && (
@@ -570,20 +568,18 @@ export function ModelShowcaseGallery({
             showToast(t('Could not copy. Select and copy the text manually.'), 'error');
           }
         };
-        return createPortal(
-          <div
-            ref={dialogRef}
-            tabIndex={-1}
-            className="om-hub-lightbox-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-label={activeTitle}
-            onClick={event => {
-              if (event.target === event.currentTarget) setActiveCaseId(null);
+        return (
+          <Modal
+            open
+            title={activeTitle}
+            footer={null}
+            className="om-od-modal-shell"
+            onOpenChange={open => {
+              if (!open) setActiveCaseId(null);
             }}
           >
             <div
-              className="om-hub-lightbox-shell"
+              className="om-hub-lightbox-shell w-[min(1240px,calc(100vw-32px))]!"
               onClick={event => {
                 if (event.target === event.currentTarget) setActiveCaseId(null);
               }}
@@ -756,8 +752,7 @@ export function ModelShowcaseGallery({
                 </Button>
               )}
             </div>
-          </div>,
-          document.body,
+          </Modal>
         );
       })()}
       {!onToast && <StudioToastViewport {...localToast} />}

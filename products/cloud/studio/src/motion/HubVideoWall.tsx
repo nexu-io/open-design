@@ -1,7 +1,8 @@
 import '../../../packages/design-system/studio/media-detail.css';
 import './sceneDiscovery.css';
 import { Button } from 'open-design-ui/button';
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { Modal } from 'open-design-ui/modal';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { useToast } from '../hooks/useToast';
 import { Tooltip } from '../components/ui/Tooltip';
 import { Popover } from '../components/ui/Popover';
@@ -189,7 +190,9 @@ function HubVideoDetail({ videos, id, onChange, onClose, returnFocus, title, tra
   const cloudWeb = useCloudWebMode();
   const externalAgentSetup = useExternalAgentSetupAvailable();
   const { toasts, showToast, dismissToast } = useToast();
-  const dialog = useRef<HTMLDialogElement>(null), scroll = useRef<HTMLDivElement>(null), footer = useRef<HTMLDivElement>(null);
+  const dialog = useRef<HTMLDivElement>(null), scroll = useRef<HTMLDivElement>(null), footer = useRef<HTMLDivElement>(null);
+  const [footerEl, setFooterEl] = useState<HTMLDivElement | null>(null);
+  const setFooterRef = useCallback((el: HTMLDivElement | null) => { footer.current = el; setFooterEl(el); }, []);
   const [expanded, setExpanded] = useState(false), [manualCopy, setManualCopy] = useState(''), [downloading, setDownloading] = useState(false), [copiedHandoff, setCopiedHandoff] = useState(false);
   async function downloadMotion() {
     const url = motionDocuments[video.id]; if (!url) return;
@@ -210,9 +213,8 @@ function HubVideoDetail({ videos, id, onChange, onClose, returnFocus, title, tra
     onChange(next);
   };
   useEffect(() => {
-    const element = dialog.current, focus = returnFocus.current;
-    if (element && !element.open) element.showModal();
-    return () => { element?.close(); focus?.focus(); };
+    const focus = returnFocus.current;
+    return () => { focus?.focus(); };
   }, [returnFocus]);
   useEffect(() => { setExpanded(false); setManualCopy(''); setCopiedHandoff(false); scroll.current?.scrollTo({ top: 0 }); }, [id]);
   useEffect(() => {
@@ -226,10 +228,10 @@ function HubVideoDetail({ videos, id, onChange, onClose, returnFocus, title, tra
     });
   }, [video.id, index]);
   useEffect(() => {
-    const element = footer.current; if (!element) return;
+    const element = footerEl ?? footer.current; if (!element) return;
     const measure = () => dialog.current?.style.setProperty('--review-action-height', `${element.getBoundingClientRect().height}px`);
     measure(); const observer = new ResizeObserver(measure); observer.observe(element); return () => observer.disconnect();
-  }, []);
+  }, [footerEl]);
   const ratio = aspect(video), prompt = hubVideoPrompt(video, title, locale);
   const similar = videos.filter(item => item.id !== video.id && item.category === video.category)
     .concat(videos.filter(item => item.id !== video.id && item.category !== video.category && item.variant === video.variant)).slice(0, 8);
@@ -251,13 +253,23 @@ function HubVideoDetail({ videos, id, onChange, onClose, returnFocus, title, tra
     track('copy_color', { video: video.id });
     void copyTextToClipboard(color).then(ok => showToast(ok ? t('Copied {color}', { color }) : t('Could not copy color. Try again.'), ok ? 'info' : 'error'));
   };
-  return <div className={styles.library} style={{ display: 'contents' }}>
-    <dialog ref={dialog} className={`${styles.detail} ${styles.reviewDetail} om-hub-video-detail`} aria-label={t('Video preview')}
-      onCancel={event => { if (event.target !== dialog.current) return; event.preventDefault(); onClose(); }}
-      onKeyDown={event => {
-        if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, video')) return;
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); step(event.key === 'ArrowLeft' ? -1 : 1); }
-      }}>
+  return (
+    <Modal
+      open
+      title={t('Video preview')}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={open => { if (!open) onClose(); }}
+    >
+      <div className={`${styles.library} contents!`}>
+        <div
+          ref={dialog}
+          className={`${styles.detail} ${styles.reviewDetail} om-hub-video-detail static! w-[calc(100vw-32px)]! h-[calc(100dvh-32px)]!`}
+          onKeyDown={event => {
+            if (event.target instanceof HTMLElement && event.target.closest('input, textarea, select, video')) return;
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); step(event.key === 'ArrowLeft' ? -1 : 1); }
+          }}
+        >
       <div ref={scroll} className={styles.reviewScroll}>
         <div className={`${styles.detailGrid} ${styles.reviewGrid}`}>
           <div className={styles.stage}>
@@ -325,7 +337,7 @@ function HubVideoDetail({ videos, id, onChange, onClose, returnFocus, title, tra
                 <div className={styles.productionText}><div><h4>{t('Visual style')}</h4><p>{locale === 'zh-CN' ? video.notes : video.notesEn ?? video.notes}</p></div></div>
               </section>
             </div>
-            {externalAgentSetup && <div ref={footer} className={styles.reviewFooter} role="group" aria-label={t('Template actions')}>
+            {externalAgentSetup && <div ref={setFooterRef} className={styles.reviewFooter} role="group" aria-label={t('Template actions')}>
               {copiedHandoff && <TemplateCopiedHandoffCard onDismiss={() => setCopiedHandoff(false)} />}
               <div className={styles.handoffActions}>
                 <div className={styles.recreateActions}>
@@ -351,6 +363,8 @@ function HubVideoDetail({ videos, id, onChange, onClose, returnFocus, title, tra
         </section>}
       </div>
       <StudioToastViewport toasts={toasts} dismissToast={dismissToast} />
-    </dialog>
-  </div>;
+        </div>
+      </div>
+    </Modal>
+  );
 }

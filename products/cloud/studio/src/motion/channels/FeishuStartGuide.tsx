@@ -1,10 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import type { ChannelSummary } from '../../../../shared/channels';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiCloseLine, RiFileCopyLine } from 'open-design-ui/icons';
 
 type Props = {
   channel: ChannelSummary;
@@ -50,12 +49,12 @@ export function FeishuStartGuide({ channel, onCopyText, onDismiss }: Props) {
         )}
         <Button variant="plain" type="button" className="om-channels-tonal-btn"
           onClick={() => void onCopyText(example, t('Command copied'))}>
-          <RemixIcon name="file-copy-line" size={14} />
+          <RiFileCopyLine size={14} />
           <span>{t('Copy example')}</span>
         </Button>
         <Tooltip label={t('Dismiss card')} side="top">
-          <IconButton type="button" size="sm" aria-label={t('Dismiss card')}
-            icon={<RemixIcon name="close-line" size={16} />} onClick={onDismiss} />
+          <Button variant="ghost" type="button" size="sm" aria-label={t('Dismiss card')}
+            icon={<RiCloseLine size={16} />} onClick={onDismiss} />
         </Tooltip>
       </div>
     </div>

@@ -8,6 +8,14 @@ const root = new URL('../', import.meta.url);
 const require = createRequire(import.meta.url);
 const legacyComponentsDir = 'packages/open-design-ui/';
 const studio = 'studio/src/';
+const zeroNativeControlSurfaces = [
+  'packages/opentv-studio/web/src/',
+  'packages/opendesign-studio/src/',
+  'packages/opendesign-share-web/src/',
+  'packages/game/src/',
+  'packages/workflow-apps-web/src/',
+  'packages/game-model-preview/',
+] as const;
 const legacyEntries = new Set([studio + 'components/ui/Button', studio + 'components/ui/IconButton', studio + 'components/ui/Slider']);
 const nativeControls = { button: '<button>', slider: '<input type="range">' } as const;
 type NativeControl = keyof typeof nativeControls;
@@ -145,6 +153,20 @@ export async function checkComponentUsage() {
         }
       }
     }
+  }));
+  const skippedNativePath = /(?:^|\/)(?:__tests__|tests|fixtures|__fixtures__|dist|build|node_modules)\/|\.(?:test|spec)\.|\/(?:ComponentInspector|componentInspector)\./;
+  const surfaceFiles = (await Promise.all(zeroNativeControlSurfaces.map(async prefix => {
+    try {
+      return (await readdir(new URL(prefix, root), { recursive: true }))
+        .map(name => prefix + name.split(sep).join('/'))
+        .filter(name => /\.[jt]sx$/.test(name) && !skippedNativePath.test(name));
+    } catch {
+      return [];
+    }
+  }))).flat();
+  await Promise.all(surfaceFiles.map(async file => {
+    const source = await readFile(new URL(file, root), 'utf8');
+    nativeViolations.push(...nativeControlViolations(file, source, {}));
   }));
   assert.deepEqual(violations.sort(), [], 'Component import boundaries');
   for (const file of remainingBaseline) nativeViolations.push(`${studio}${file}: remove the entry from studio-native-controls.json.`);

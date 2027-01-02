@@ -1,50 +1,41 @@
 import {
-  FileHtml,
-  FileCss,
-  FileJs,
-  FileJsx,
-  FileTs,
-  FileTsx,
-  FileTxt,
-  FileMd,
-  FileSvg,
-  FilePng,
-  FileJpg,
-  FileVideo,
-  FileCode,
-  File,
-  Waveform,
-  TextAa,
-  Image as PhImage,
-} from "../../icons/RemixIcons";
+  type IconComponent,
+  RiFileCodeLine,
+  RiFileImageLine,
+  RiFileLine,
+  RiFileTextLine,
+  RiFileVideoLine,
+  RiFontSize,
+  RiImageLine,
+  RiMarkdownLine,
+  RiVoiceprintLine,
+} from "open-design-ui/icons";
 
 const SZ = 14;
-const W = "duotone" as const;
 
-type Icon = typeof File;
 // Brand hues; each light half is darkened to hold 3:1 on a hovered or selected row.
 const RED = "text-file-html";
 const BLUE = "text-file-typescript";
 const GREEN = "text-file-image";
 const GRAY = "text-file-document";
 export const DIM = "text-file-muted";
-const ICONS = new Map<string, [Icon, string]>([
-  ["html", [FileHtml, RED]],
-  ["css", [FileCss, "text-file-css"]],
-  ["js", [FileJs, "text-file-javascript"]],
-  ["jsx", [FileJsx, "text-file-react"]],
-  ["ts", [FileTs, BLUE]],
-  ["tsx", [FileTsx, BLUE]],
-  ["json", [FileCode, "text-file-json"]],
-  ["svg", [FileSvg, "text-file-svg"]],
-  ["md", [FileMd, GRAY]],
-  ["txt", [FileTxt, GRAY]],
-  ["png", [FilePng, GREEN]],
-  ["jpg", [FileJpg, GREEN]],
-  ["webp", [PhImage, GREEN]],
-  ["mp4", [FileVideo, "text-file-video"]],
-  ["mp3", [Waveform, "text-file-audio"]],
-  ["woff", [TextAa, DIM]],
+const ICONS = new Map<string, [IconComponent, string]>([
+  ["html", [RiFileCodeLine, RED]],
+  ["css", [RiFileCodeLine, "text-file-css"]],
+  ["js", [RiFileCodeLine, "text-file-javascript"]],
+  ["jsx", [RiFileCodeLine, "text-file-react"]],
+  ["ts", [RiFileCodeLine, BLUE]],
+  ["tsx", [RiFileCodeLine, BLUE]],
+  ["json", [RiFileCodeLine, "text-file-json"]],
+  ["svg", [RiFileImageLine, "text-file-svg"]],
+  ["md", [RiMarkdownLine, GRAY]],
+  ["txt", [RiFileTextLine, GRAY]],
+  ["png", [RiFileImageLine, GREEN]],
+  ["jpg", [RiFileImageLine, GREEN]],
+  ["webp", [RiImageLine, GREEN]],
+  ["mp4", [RiFileVideoLine, "text-file-video"]],
+  ["mp3", [RiVoiceprintLine, "text-file-audio"]],
+  ["woff", [RiFontSize, DIM]],
 ]);
 const ALIAS = new Map(
   Object.entries({
@@ -68,8 +59,8 @@ const ALIAS = new Map(
 
 export function FileIcon({ path }: { path: string }) {
   const ext = path.split(".").pop()?.toLowerCase() ?? "";
-  const [Glyph, color] = ICONS.get(ALIAS.get(ext) ?? ext) ?? [File, DIM];
-  return <Glyph size={SZ} weight={W} className={`shrink-0 ${color}`} />;
+  const [Glyph, color] = ICONS.get(ALIAS.get(ext) ?? ext) ?? [RiFileLine, DIM];
+  return <Glyph size={SZ} className={`shrink-0 ${color}`} />;
 }
 
 // ── Tree Types ──

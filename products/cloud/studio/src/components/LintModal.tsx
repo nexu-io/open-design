@@ -1,11 +1,10 @@
 import { Button } from "open-design-ui/button";
+import { Modal } from "open-design-ui/modal";
 import { compositionErrorMessage } from "../i18n/importMessages";
 import { useI18n } from "../i18n/I18n";
-import { useRef, useState } from "react";
-import { WarningIcon } from "../icons/RemixIcons";
+import { useState } from "react";
 import { copyTextToClipboard } from "../utils/clipboard";
-import { useDialogBehavior } from "./ui/useDialogBehavior";
-import { RiArrowRightSLine, RiCheckboxCircleFill, RiCloseLine } from "open-design-ui/icons";
+import { RiAlertFill, RiAlertLine, RiArrowRightSLine, RiCheckboxCircleFill, RiCloseLine } from "open-design-ui/icons";
 
 export interface LintFinding {
   severity: "error" | "warning";
@@ -39,8 +38,6 @@ export function LintModal({
   const hasIssues = findings.length > 0;
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { requestClose } = useDialogBehavior({ open: true, onClose, containerRef });
 
   const handleCopyToAgent = async () => {
     const lines = findings.map((f) => {
@@ -63,28 +60,25 @@ export function LintModal({
   };
 
   return (
-    <div
-      className="hf-backdrop-in fixed inset-0 z-100 flex items-center justify-center bg-black/60 backdrop-blur-xs"
-      onClick={requestClose}
+    <Modal
+      open
+      title={dialogTitle}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
-      <div
-        ref={containerRef}
-        role="dialog"
-        aria-modal="true"
-        aria-label={dialogTitle}
-        tabIndex={-1}
-        className="bg-neutral-950 border border-neutral-800 rounded-xl shadow-2xl w-full max-w-xl max-h-[80vh] flex flex-col overflow-hidden outline-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="bg-neutral-950 border border-neutral-800 rounded-xl shadow-2xl w-[min(36rem,calc(100vw-32px))] max-h-[80vh] flex flex-col overflow-hidden outline-hidden">
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-neutral-800">
           <div className="flex items-center gap-3">
             {hasIssues ? (
-              <div className="w-8 h-8 rounded-full bg-red-500/10 flex items-center justify-center">
-                <WarningIcon size={18} className="text-danger-ink" weight="fill" />
+              <div className="size-8 rounded-full bg-red-500/10 flex items-center justify-center">
+                <RiAlertFill size={18} className="text-danger-ink" />
               </div>
             ) : (
-              <div className="w-8 h-8 rounded-full bg-studio-accent/10 flex items-center justify-center">
+              <div className="size-8 rounded-full bg-studio-accent/10 flex items-center justify-center">
                 <RiCheckboxCircleFill size={18} className="text-accent-ink" />
               </div>
             )}
@@ -136,7 +130,7 @@ export function LintModal({
           ))}
         </div>
       </div>
-    </div>
+    </Modal>
   );
 }
 
@@ -145,11 +139,17 @@ function LintFindingRow({ finding, tone }: { finding: LintFinding; tone: "error"
   return (
     <div className="py-3 border-b border-border last:border-0">
       <div className="flex items-start gap-2">
-        <WarningIcon
-          size={14}
-          className={`${tone === "error" ? "text-danger-ink" : "text-warning-ink"} shrink-0 mt-0.5`}
-          weight={tone === "error" ? "fill" : undefined}
-        />
+        {tone === "error" ? (
+          <RiAlertFill
+            size={14}
+            className="text-danger-ink shrink-0 mt-0.5"
+          />
+        ) : (
+          <RiAlertLine
+            size={14}
+            className="text-warning-ink shrink-0 mt-0.5"
+          />
+        )}
         <div className="min-w-0">
           <p className={`text-sm ${tone === "error" ? "text-text-0" : "text-text-2"}`}>
             {compositionErrorMessage(finding.message, t)}

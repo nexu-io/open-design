@@ -46,6 +46,9 @@ afterEach(() => {
   clearAuthPendingDraft();
 });
 
+const dialogSurface = () => document.querySelector<HTMLElement>('.om-embedded-auth');
+const scope = () => document.querySelector<HTMLElement>('[role="dialog"]') ?? host;
+
 async function render(props: Partial<ComponentProps<typeof EmbeddedLoginModal>> = {}) {
   await act(async () => root.render(<EmbeddedLoginModal open mode="guest" hookId="header_signin" onClose={() => {}} {...props} />));
 }
@@ -57,51 +60,51 @@ async function fill(name: 'email' | 'password' | 'otp' | 'name', value: string) 
       otp: 'input[autocomplete="one-time-code"]',
       name: 'input[autocomplete="nickname"]',
     }[name];
-    const input = host.querySelector<HTMLInputElement>(selector)!;
+    const input = scope().querySelector<HTMLInputElement>(selector)!;
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
 }
 async function submit() {
-  await act(async () => { host.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  await act(async () => { scope().querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
 }
 
 it('stops recording before showing the dialog or loading the first field', async () => {
-  const show = vi.spyOn(HTMLDialogElement.prototype, 'showModal');
   const fields: number[] = [];
-  stopRecording.mockImplementation(() => fields.push(host.querySelectorAll('input').length));
+  stopRecording.mockImplementation(() => {
+    fields.push(document.querySelectorAll('input').length);
+    return true;
+  });
   try {
     await render({ open: false });
     expect(stopRecording).not.toHaveBeenCalled();
     await render();
     expect(fields).toEqual([0]);
-    expect(stopRecording).toHaveBeenCalledBefore(show);
     expect(stopRecording).toHaveBeenCalledBefore(fetcher);
     await fill('email', 'fixture@example.test');
     await submit();
     await fill('password', 'fixture-password');
     // The address stays visible in its field on this step, so both fields must be inside the mask.
-    expect([...host.querySelectorAll('input')].map(input => [input.type, Boolean(input.closest('[data-clarity-mask]'))]))
+    expect([...scope().querySelectorAll('input')].map(input => [input.type, Boolean(input.closest('[data-clarity-mask]'))]))
       .toEqual([['email', true], ['password', true]]);
-    expect(host.querySelector('dialog')?.hasAttribute('data-clarity-mask')).toBe(true);
+    expect(dialogSurface()?.hasAttribute('data-clarity-mask')).toBe(true);
   } finally {
     stopRecording.mockReset();
-    show.mockRestore();
   }
 });
 
 it('offers hosted sign-in without starting a form if recording could not stop', async () => {
   stopRecording.mockReturnValue(false);
   await render();
-  expect(host.querySelector('dialog [role="alert"]')).toBeTruthy();
-  expect(host.querySelector('dialog')?.textContent).toContain('Continue on OpenDesign');
-  expect(host.querySelector('input')).toBeNull();
+  expect(scope().querySelector('[role="alert"]')).toBeTruthy();
+  expect(scope().textContent).toContain('Continue on OpenDesign');
+  expect(scope().querySelector('input')).toBeNull();
   expect(fetcher).not.toHaveBeenCalled();
 });
 
 it('excludes the dialog itself when padding or backdrop clicks target it directly', async () => {
   await render();
-  const dialog = host.querySelector('dialog');
+  const dialog = dialogSurface();
   expect(dialog?.matches('[data-studio-auth-private][data-tracert-ignore][data-tracert-mask]')).toBe(true);
 });
 
@@ -113,14 +116,14 @@ it('confirms the server session, restores the draft, and never invokes a saved s
   await render({ onCompleted, onAuthSuccess, onBeforeAuthRedirect, pendingRedirectDraft: { action: 'create_game', instruction: 'Draft game' } });
   expect(hasPendingGuestStudioAutoSubmit('image/fixture')).toBe(false);
   for (const provider of ['GitHub', 'Apple']) {
-    const button = host.querySelector(`[data-auth-provider="${provider.toLowerCase()}"]`);
+    const button = scope().querySelector(`[data-auth-provider="${provider.toLowerCase()}"]`);
     expect(button?.textContent).toBe(`Continue with ${provider}`);
     const describedById = button?.getAttribute('aria-describedby');
-    const description = (describedById ? host.querySelector(`#${CSS.escape(describedById)}`)?.textContent : null)
+    const description = (describedById ? scope().querySelector(`#${CSS.escape(describedById)}`)?.textContent : null)
       ?? button?.getAttribute('aria-description');
     expect(description).toContain('opens hosted sign-in');
   }
-  expect(host.textContent).not.toContain("After signing in you'll return to the page you came from.");
+  expect(scope().textContent).not.toContain("After signing in you'll return to the page you came from.");
   await fill('email', 'fixture@example.test');
   await submit();
   await fill('password', 'fixture-password');
@@ -167,7 +170,7 @@ it.each([
   const onAuthSuccess = vi.fn();
   try {
     await render({ pendingRedirectDraft, onAuthSuccess, returnTo: '/explore' });
-    await act(async () => { [...host.querySelectorAll('button')].find(button => button.textContent?.includes('GitHub'))!.click(); });
+    await act(async () => { [...scope().querySelectorAll('button')].find(button => button.textContent?.includes('GitHub'))!.click(); });
     expect(assign).toHaveBeenCalledTimes(1);
     expect(readAuthPendingDraft()).toMatchObject({ ...pendingRedirectDraft, returnTo: '/explore', autoResume: true });
     expect(onAuthSuccess).not.toHaveBeenCalled();
@@ -181,7 +184,7 @@ it('preserves an unrelated authoring draft over a hosted game interaction withou
   const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
   try {
     await render({ pendingRedirectDraft: { action: 'game_favorite', gameId: 'fixture-game', favoriteValue: true } });
-    await act(async () => { [...host.querySelectorAll('button')].find(button => button.textContent?.includes('Apple'))!.click(); });
+    await act(async () => { [...scope().querySelectorAll('button')].find(button => button.textContent?.includes('Apple'))!.click(); });
     expect(assign).toHaveBeenCalledTimes(1);
     expect(readAuthPendingDraft()).toMatchObject({ action: 'start_session', instruction: 'Keep my draft' });
     expect(readAuthPendingDraft()?.autoResume).toBeFalsy();
@@ -198,22 +201,22 @@ it('offers password reset with the password step and keeps the existing hosted f
       pendingRedirectDraft: { action: 'create_game', instruction: 'Keep my draft' } });
     await fill('email', 'fixture@example.test');
     await submit();
-    const forgot = () => host.querySelector<HTMLAnchorElement>('form a');
-    const hosted = () => [...host.querySelectorAll('button')].filter(button => button.textContent === 'Continue on OpenDesign');
+    const forgot = () => scope().querySelector<HTMLAnchorElement>('form a');
+    const hosted = () => [...scope().querySelectorAll('button')].filter(button => button.textContent === 'Continue on OpenDesign');
     expect(forgot()?.textContent).toBe('Forgot password?');
     expect(hosted()).toHaveLength(1);
     await fill('password', 'fixture-password');
     fetcher.mockResolvedValueOnce(Response.json({ code: 'INVALID_EMAIL_OR_PASSWORD' }, { status: 401 }));
     await submit();
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe('Incorrect password.');
-    expect(host.textContent).not.toContain('Try another way');
-    expect(host.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')?.value).toBe('');
+    expect(scope().querySelector('[role="alert"]')?.textContent).toBe('Incorrect password.');
+    expect(scope().textContent).not.toContain('Try another way');
+    expect(scope().querySelector<HTMLInputElement>('input[autocomplete="current-password"]')?.value).toBe('');
     expect(forgot()?.textContent).toBe('Forgot password?');
     expect(forgot()?.href).toBe(defaultBegin.forgotPasswordUrl);
     expect(forgot()?.target).toBe('_blank');
     expect(forgot()?.rel).toContain('noreferrer');
     expect(hosted()).toHaveLength(1);
-    expect(host.querySelector('[data-auth-provider]')).toBeNull();
+    expect(scope().querySelector('[data-auth-provider]')).toBeNull();
     expect(assign).not.toHaveBeenCalled();
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/auth/embedded/begin', '/auth/embedded/start', '/auth/embedded/password']);
     await act(async () => { hosted()[0]!.click(); hosted()[0]!.click(); });
@@ -221,7 +224,7 @@ it('offers password reset with the password step and keeps the existing hosted f
     expect(assign).toHaveBeenCalledExactlyOnceWith('/auth/login?returnTo=%2Fexplore');
     expect(readAuthPendingDraft()).toMatchObject({ action: 'create_game', instruction: 'Keep my draft', returnTo: '/explore' });
     expect(readAuthPendingDraft()?.autoResume).toBeFalsy();
-    expect(host.querySelector('input[autocomplete="current-password"]')).toBeNull();
+    expect(scope().querySelector('input[autocomplete="current-password"]')).toBeNull();
     expect(confirmed).not.toHaveBeenCalled();
   } finally {
     assign.mockRestore();
@@ -235,17 +238,17 @@ it('clears a password error on edit and keeps rate limits distinct from credenti
   await fill('password', 'fixture-password');
   fetcher.mockResolvedValueOnce(Response.json({ code: 'INVALID_EMAIL_OR_PASSWORD' }, { status: 401 }));
   await submit();
-  const password = host.querySelector('input[type="password"]')!;
-  const alert = host.querySelector('[role="alert"]')!;
+  const password = scope().querySelector('input[type="password"]')!;
+  const alert = scope().querySelector('[role="alert"]')!;
   expect(password.getAttribute('aria-describedby')).toBe(alert.id);
   expect(password.closest('.om-auth-field')?.contains(alert)).toBe(true);
   await fill('password', 'fixture-retry');
-  expect(host.querySelector('[role="alert"]')).toBeNull();
+  expect(scope().querySelector('[role="alert"]')).toBeNull();
   fetcher.mockResolvedValueOnce(Response.json({ code: 'RATE_LIMITED', retryAfterSeconds: 60 }, { status: 429 }));
   await submit();
-  expect(host.textContent).toContain('Too many attempts. Try again later.');
-  expect(host.querySelector('[aria-invalid="true"]')).toBeNull();
-  expect(host.querySelector('.om-auth-field [role="alert"]')).toBeNull();
+  expect(scope().textContent).toContain('Too many attempts. Try again later.');
+  expect(scope().querySelector('[aria-invalid="true"]')).toBeNull();
+  expect(scope().querySelector('.om-auth-field [role="alert"]')).toBeNull();
 });
 
 it('shows a failed security check for the whole form and leaves the address valid', async () => {
@@ -253,28 +256,28 @@ it('shows a failed security check for the whole form and leaves the address vali
   await fill('email', 'fixture@example.test');
   fetcher.mockResolvedValueOnce(Response.json({ code: 'TURNSTILE_FAILED' }, { status: 400 }));
   await submit();
-  expect(host.querySelector('form > [role="alert"]')).not.toBeNull();
-  expect(host.querySelector('[aria-invalid="true"]')).toBeNull();
+  expect(scope().querySelector('form > [role="alert"]')).not.toBeNull();
+  expect(scope().querySelector('[aria-invalid="true"]')).toBeNull();
 });
 
 it('starts a new flow when the address changes on a later step', async () => {
   await render();
-  const title = () => host.querySelector('h1')?.textContent;
-  const action = () => host.querySelector('button[type="submit"]')?.textContent;
+  const title = () => scope().querySelector('h1')?.textContent;
+  const action = () => scope().querySelector('button[type="submit"]')?.textContent;
   const sent = (name: string) => fetcher.mock.calls.filter(([url]) => url.endsWith('/' + name)).map(([, init]) => JSON.parse(init.body));
   await fill('email', 'first@example.test');
   await submit();
   expect([title(), action()]).toEqual(['Welcome back', 'Log in']);
   await fill('password', 'first-password');
-  await act(async () => host.querySelector<HTMLButtonElement>('[aria-label="Show password"]')!.click());
-  expect(host.querySelector('input[autocomplete="current-password"]')?.getAttribute('type')).toBe('text');
+  await act(async () => scope().querySelector<HTMLButtonElement>('[aria-label="Show password"]')!.click());
+  expect(scope().querySelector('input[autocomplete="current-password"]')?.getAttribute('type')).toBe('text');
   await fill('email', 'second@example.test');
-  expect(host.querySelector('input[autocomplete="current-password"]')).toBeNull();
-  expect(host.querySelector('input[type="password"]')).toBeNull();
+  expect(scope().querySelector('input[autocomplete="current-password"]')).toBeNull();
+  expect(scope().querySelector('input[type="password"]')).toBeNull();
   expect(action()).toBe('Continue');
   await fill('email', 'First@example.test');
   // A password typed after an address change starts hidden again.
-  expect(host.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
+  expect(scope().querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
   expect(action()).toBe('Log in');
   await fill('email', 'second@example.test');
   fetcher.mockResolvedValueOnce(Response.json({ kind: 'register' }));
@@ -285,8 +288,8 @@ it('starts a new flow when the address changes on a later step', async () => {
   await submit();
   // The previous code no longer belongs to the address on screen.
   expect(title()).toBe('Welcome to OpenDesign');
-  expect(host.querySelector('input[autocomplete="one-time-code"]')).toBeNull();
-  expect(host.querySelector('input[type="email"]')?.getAttribute('aria-invalid')).toBe('true');
+  expect(scope().querySelector('input[autocomplete="one-time-code"]')).toBeNull();
+  expect(scope().querySelector('input[type="email"]')?.getAttribute('aria-invalid')).toBe('true');
   expect(sent('start').map(body => body.email)).toEqual(['first@example.test', 'second@example.test', 'blocked@example.test']);
   expect(sent('password')).toEqual([]);
   expect(sent('verify')).toEqual([]);
@@ -308,44 +311,43 @@ it('keeps the modal open for an invalid code, supports registration and displays
   await render({ onCompleted });
   await fill('email', 'fixture@example.test');
   await submit();
-  const resend = () => [...host.querySelectorAll('button')].find(button => button.textContent?.startsWith('Resend'))!;
+  const resend = () => [...scope().querySelectorAll('button')].find(button => button.textContent?.startsWith('Resend'))!;
   expect(resend().disabled).toBe(true);
   await act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
   expect(resend().disabled).toBe(false);
   await act(async () => { resend().click(); });
-  expect(host.textContent).toContain('Too many requests. Please wait and try again.');
-  expect(host.querySelector('[aria-invalid="true"]')).toBeNull();
+  expect(scope().textContent).toContain('Too many requests. Please wait and try again.');
+  expect(scope().querySelector('[aria-invalid="true"]')).toBeNull();
   expect(resend().disabled).toBe(true);
   await fill('otp', '000000');
   await submit();
-  expect(host.textContent).toContain('Incorrect verification code.');
+  expect(scope().textContent).toContain('Incorrect verification code.');
   expect(onCompleted).not.toHaveBeenCalled();
   await fill('otp', '123456');
   await submit();
-  expect(host.querySelector<HTMLInputElement>('input[type="email"]')?.readOnly).toBe(true);
+  expect(scope().querySelector<HTMLInputElement>('input[type="email"]')?.readOnly).toBe(true);
   await fill('name', 'Fixture');
   await fill('password', 'fixture-password');
   await submit();
   expect(onCompleted).toHaveBeenCalledTimes(1);
 });
 
-it.each(['Escape', 'Close'])('closes the native dialog before unmount on %s', async action => {
+it.each(['Escape', 'Close'])('closes the modal and restores focus on %s', async action => {
   const opener = document.createElement('button');
   document.body.append(opener);
   opener.focus();
   const onClose = vi.fn(() => {
-    expect(host.querySelector('dialog')?.open).toBe(false);
     opener.blur();
   });
   await render({ onClose });
-  const dialog = host.querySelector('dialog')!;
-  expect(dialog.open).toBe(true);
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  expect(dialog).not.toBeNull();
   await act(async () => {
-    if (action === 'Escape') dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
-    else host.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click();
+    if (action === 'Escape') dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    else scope().querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click();
   });
   expect(onClose).toHaveBeenCalledTimes(1);
-  expect(dialog.open).toBe(false);
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
   expect(document.activeElement).toBe(opener);
   opener.remove();
 });
@@ -353,7 +355,7 @@ it.each(['Escape', 'Close'])('closes the native dialog before unmount on %s', as
 it('cancels an uncommitted attempt on close without confirming a session', async () => {
   const onClose = vi.fn();
   await render({ onClose });
-  await act(async () => { host.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click(); });
+  await act(async () => { scope().querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click(); });
   expect(onClose).toHaveBeenCalledTimes(1);
   act(() => root.unmount());
   expect(fetcher.mock.calls.some(([url]) => url === '/auth/embedded/cancel')).toBe(true);
@@ -368,7 +370,7 @@ it('does not begin a closed controlled modal, and cancels the attempt when open 
   expect(fetcher.mock.calls.some(([url]) => url === '/auth/embedded/begin')).toBe(true);
   await render({ open: false });
   expect(fetcher.mock.calls.some(([url]) => url === '/auth/embedded/cancel')).toBe(true);
-  expect(host.querySelector('dialog')).toBeNull();
+  expect(document.querySelector('[role="dialog"]')).toBeNull();
 });
 
 it('retains the hosted Google button until the explicit provider is ready and restores it after an error', async () => {
@@ -377,15 +379,15 @@ it('retains the hosted Google button until the explicit provider is ready and re
     ? Response.json({ ...defaultBegin, providers: ['email', 'google'] })
     : new Response(null, { status: 204 }));
   await render();
-  const fallback = () => host.querySelector('[data-auth-provider="google"]');
+  const fallback = () => scope().querySelector('[data-auth-provider="google"]');
   expect(fallback()).not.toBeNull();
   const props = google.mock.lastCall![0] as UseMotionGoogleOneTapOptions;
-  expect(props.explicitButton).toBe(host.querySelector('.om-embedded-auth-google'));
+  expect(props.explicitButton).toBe(scope().querySelector('.om-embedded-auth-google'));
   await act(async () => { props.onButtonReady?.(); });
   expect(fallback()).toBeNull();
   await act(async () => { props.onError?.('Provider unavailable'); });
   expect(fallback()).not.toBeNull();
-  expect(host.querySelector('.om-embedded-auth-google')).toBeNull();
+  expect(scope().querySelector('.om-embedded-auth-google')).toBeNull();
 });
 
 it('restarts a consumed BFF attempt after a service failure without replaying the request', async () => {
@@ -398,14 +400,14 @@ it('restarts a consumed BFF attempt after a service failure without replaying th
   await render();
   await fill('email', 'fixture@example.test');
   await submit();
-  expect(host.textContent).toContain('Verification code delivery is temporarily unavailable');
-  expect(host.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+  expect(scope().textContent).toContain('Verification code delivery is temporarily unavailable');
+  expect(scope().querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
   await submit();
   expect(fetcher.mock.calls.filter(([url]) => url.endsWith('/start'))).toHaveLength(1);
-  await act(async () => { [...host.querySelectorAll('button')].find(button => button.textContent === 'Start again')!.click(); });
+  await act(async () => { [...scope().querySelectorAll('button')].find(button => button.textContent === 'Start again')!.click(); });
   expect(begins).toBe(2);
   expect(fetcher.mock.calls.some(([url]) => url.endsWith('/cancel'))).toBe(true);
-  expect(host.querySelector<HTMLInputElement>('input[type="email"]')?.value).toBe('');
+  expect(scope().querySelector<HTMLInputElement>('input[type="email"]')?.value).toBe('');
 });
 
 it('keeps email sign-in with a missing required site key on the hosted page', async () => {
@@ -415,11 +417,11 @@ it('keeps email sign-in with a missing required site key on the hosted page', as
   const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
   try {
     await render();
-    expect(host.querySelector('input[type="email"]')).toBeNull();
-    const notice = host.querySelector('.om-auth-notice');
+    expect(scope().querySelector('input[type="email"]')).toBeNull();
+    const notice = scope().querySelector('.om-auth-notice');
     expect(notice?.textContent).toBe('Email sign-in continues on OpenDesign.');
-    expect(host.querySelector('.om-auth-heading')?.nextElementSibling).toBe(notice);
-    await act(async () => { [...host.querySelectorAll('button')].find(button => button.textContent === 'Continue on OpenDesign')!.click(); });
+    expect(scope().querySelector('.om-auth-heading')?.nextElementSibling).toBe(notice);
+    await act(async () => { [...scope().querySelectorAll('button')].find(button => button.textContent === 'Continue on OpenDesign')!.click(); });
     expect(assign).toHaveBeenCalledOnce();
     expect(fetcher.mock.calls.some(([url]) => url.endsWith('/start'))).toBe(false);
   } finally {
@@ -497,7 +499,7 @@ it('requires a new challenge on registration resend but not on OTP verification 
   await act(async () => { widgets.at(-1)!.callback('fixture-start'); });
   await submit();
   await act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
-  const resend = () => [...host.querySelectorAll('button')].find(button => button.textContent?.startsWith('Resend'))!;
+  const resend = () => [...scope().querySelectorAll('button')].find(button => button.textContent?.startsWith('Resend'))!;
   expect(resend().disabled).toBe(true);
   await act(async () => { widgets.at(-1)!.callback('fixture-resend'); });
   await act(async () => { resend().click(); });
@@ -525,7 +527,7 @@ it('keeps challenge failure fail-closed and removes the widget when the modal cl
   await render();
   await fill('email', 'fixture@example.test');
   await act(async () => { widget!.callback('fixture-invalidated'); widget!['error-callback'](); });
-  expect(host.textContent).toContain('Sign-in failed.');
+  expect(scope().textContent).toContain('Sign-in failed.');
   await submit();
   expect(fetcher.mock.calls.some(([url]) => url.endsWith('/start'))).toBe(false);
   await render({ open: false });
@@ -539,11 +541,11 @@ it('orders only configured providers as on hosted login and preserves Google hos
   const assign = vi.spyOn(window.location, 'assign').mockImplementation(() => {});
   try {
     await render();
-    const providers = [...host.querySelectorAll<HTMLButtonElement>('[data-auth-provider]')];
+    const providers = [...scope().querySelectorAll<HTMLButtonElement>('[data-auth-provider]')];
     expect(providers.map(button => button.dataset.authProvider)).toEqual(['google', 'github']);
     expect(providers[0].textContent).toBe('Continue with Google');
     const describedById = providers[0].getAttribute('aria-describedby');
-    const description = (describedById ? host.querySelector(`#${CSS.escape(describedById)}`)?.textContent : null)
+    const description = (describedById ? scope().querySelector(`#${CSS.escape(describedById)}`)?.textContent : null)
       ?? providers[0].getAttribute('aria-description');
     expect(description).toContain('opens hosted sign-in');
     await act(async () => { providers[0].click(); });
@@ -562,12 +564,12 @@ it('keeps the static collage and usable form if the showcase decode times out', 
   const decode = vi.spyOn(HTMLImageElement.prototype, 'decode').mockReturnValue(late.promise);
   try {
     await render();
-    expect(host.querySelectorAll('.om-auth-tile img[hidden]')).toHaveLength(8);
+    expect(scope().querySelectorAll('.om-auth-tile img[hidden]')).toHaveLength(8);
     await act(async () => { await vi.advanceTimersByTimeAsync(15001); });
     await act(async () => { late.resolve(); });
-    expect(host.querySelectorAll('.om-auth-tile img[hidden]')).toHaveLength(0);
-    expect(host.querySelectorAll('.om-auth-tile img')).toHaveLength(8);
-    expect(host.querySelector('input[type="email"]')).toBeTruthy();
+    expect(scope().querySelectorAll('.om-auth-tile img[hidden]')).toHaveLength(0);
+    expect(scope().querySelectorAll('.om-auth-tile img')).toHaveLength(8);
+    expect(scope().querySelector('input[type="email"]')).toBeTruthy();
   } finally {
     decode.mockRestore();
   }
@@ -582,7 +584,7 @@ async function keyboardFixture(touch = true) {
     matches: touch && query === '(pointer: coarse)', addEventListener() {}, removeEventListener() {},
   }));
   await render();
-  const dialog = host.querySelector('dialog')!;
+  const dialog = dialogSurface()!;
   const field = dialog.querySelector('input')!;
   const submit = dialog.querySelector('button[type="submit"]')!;
   Object.defineProperty(dialog, 'scrollHeight', { value: 950, configurable: true });
@@ -660,7 +662,7 @@ it('preserves remix_game autoResume on hosted redirect fallback and invokes onAu
       returnTo: '/studios/game',
     });
     await act(async () => {
-      [...host.querySelectorAll('button')].find(button => button.textContent?.includes('GitHub'))!.click();
+      [...scope().querySelectorAll('button')].find(button => button.textContent?.includes('GitHub'))!.click();
     });
     expect(assign).toHaveBeenCalledTimes(1);
     expect(readAuthPendingDraft()).toMatchObject({
@@ -672,5 +674,22 @@ it('preserves remix_game autoResume on hosted redirect fallback and invokes onAu
     expect(onAuthSuccess).not.toHaveBeenCalled();
   } finally {
     assign.mockRestore();
+  }
+});
+
+it('propagates auth privacy capture attributes to the modal panel and backdrop portals', async () => {
+  await render();
+  const panel = document.querySelector<HTMLElement>('[data-slot="modal-panel"]');
+  const backdrop = document.querySelector<HTMLElement>('[data-slot="modal-backdrop"]');
+  expect(panel).not.toBeNull();
+  expect(backdrop).not.toBeNull();
+  for (const el of [panel!, backdrop!]) {
+    expect(el.hasAttribute('data-studio-auth-private')).toBe(true);
+    expect(el.hasAttribute('data-tracert-ignore')).toBe(true);
+    expect(el.hasAttribute('data-tracert-mask')).toBe(true);
+    expect(el.hasAttribute('data-ph-no-capture')).toBe(true);
+    expect(el.hasAttribute('data-sentry-block')).toBe(true);
+    expect(el.hasAttribute('data-sentry-mask')).toBe(true);
+    expect(el.getAttribute('data-clarity-mask')).toBe('true');
   }
 });

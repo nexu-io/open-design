@@ -78,7 +78,10 @@ it('marks composer settings as active only while open', () => {
   const trigger = container.querySelector<HTMLButtonElement>('.otv-composer-settings-btn')!;
   act(() => trigger.click());
   expect(trigger.classList.contains('is-open')).toBe(true);
-  act(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+  const panel = document.querySelector<HTMLElement>('[data-slot="popover"]')!;
+  const control = panel.querySelector<HTMLElement>('button')!;
+  act(() => control.focus());
+  act(() => control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
   expect(trigger.classList.contains('is-open')).toBe(false);
 });
 

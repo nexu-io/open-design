@@ -2,7 +2,7 @@ import { Button } from 'open-design-ui/button';
 import { useEffect, useMemo, useState } from 'react';
 import type { AssetThumbnailSpec } from '../../../shared/asset-library';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiExternalLinkLine, RiImageLine, RiLoader4Line, RiRefreshLine } from 'open-design-ui/icons';
 
 const ASSET_FILE_URL_RE = /^((?:\/[^/?#]+)*\/motion-api\/assets\/[^/?#]+\/versions\/[^/?#]+)\/file(?:[?#].*)?$/;
 
@@ -155,11 +155,11 @@ export function DramaResilientImage({
   if (active.waitingDelayMs !== null) {
     return compact ? (
       <span className="od-wa-thumb-fallback" aria-label={t('Reloading image...')}>
-        <RemixIcon name="loader-4-line" size={14} className="od-wa-spin" />
+        <RiLoader4Line size={14} className="od-wa-spin" />
       </span>
     ) : (
       <div className="od-wa-stage-empty od-wa-img-fallback" role="status">
-        <RemixIcon name="loader-4-line" size={20} className="od-wa-spin" />
+        <RiLoader4Line size={20} className="od-wa-spin" />
         <div className="od-wa-stage-empty-desc">{t('Reloading image...')}</div>
       </div>
     );
@@ -172,11 +172,11 @@ export function DramaResilientImage({
         title={t('Image failed to load')}
         aria-label={t('Image failed to load')}
       >
-        <RemixIcon name="image-line" size={14} />
+        <RiImageLine size={14} />
       </span>
     ) : (
       <div className="od-wa-stage-empty od-wa-img-fallback" role="alert">
-        <RemixIcon name="image-line" size={22} />
+        <RiImageLine size={22} />
         <div className="od-wa-stage-empty-desc">
           {t('Image failed to load. Check your network connection or reload.')}
         </div>
@@ -185,7 +185,7 @@ export function DramaResilientImage({
             variant="secondary"
             size="sm"
             type="button"
-            icon={<RemixIcon name="refresh-line" size={13} />}
+            icon={<RiRefreshLine size={13} />}
             onClick={handleManualReload}
           >
             {t('Reload image')}
@@ -196,7 +196,7 @@ export function DramaResilientImage({
             rel="noopener noreferrer"
             className="od-wa-dl-link"
           >
-            <RemixIcon name="external-link-line" size={13} />
+            <RiExternalLinkLine size={13} />
             <span>{t('Open image')}</span>
           </a>
         </div>

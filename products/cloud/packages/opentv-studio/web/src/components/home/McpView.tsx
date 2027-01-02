@@ -815,67 +815,69 @@ export function McpView() {
               </div>
             )}
 
-            <div
-              className="otv-mcp-rail-list"
-              role="tablist"
-              aria-label="MCP Hosts"
-              data-testid="mcp-host-selector"
+            <Tabs
+              orientation="vertical"
+              variant="text"
+              size="sm"
+              value={activeClient.id}
+              onValueChange={(value) => {
+                setUserPickedClient(true);
+                setActiveClientId(String(value));
+              }}
+              className="w-full"
             >
-              {sortedClients.map((client) => {
-                const st = client.connection?.status ?? 'not_installed';
-                const detected =
-                  detectedAgentIds.has(client.hostId ?? '') || detectedAgentIds.has(client.id);
-                const isActive = activeClient.id === client.id;
-                return (
-                  <Button
-                    key={client.id}
-                    type="button"
-                    variant="plain"
-                    role="tab"
-                    aria-selected={isActive}
-                    className="otv-mcp-host-row"
-                    data-active={isActive ? 'true' : 'false'}
-                    data-testid={`mcp-host-card-${client.hostId ?? client.id}`}
-                    onClick={() => {
-                      setUserPickedClient(true);
-                      setActiveClientId(client.id);
-                    }}
-                  >
-                    <span className="otv-mcp-host-ident">
-                      <McpClientAvatar clientId={client.id} hostId={client.hostId} size="sm" />
-                      <span className="otv-mcp-host-name" title={client.name}>
-                        {client.name}
+              <TabsList
+                className="otv-mcp-rail-list w-full"
+                aria-label="MCP Hosts"
+                data-testid="mcp-host-selector"
+              >
+                {sortedClients.map((client) => {
+                  const st = client.connection?.status ?? 'not_installed';
+                  const detected =
+                    detectedAgentIds.has(client.hostId ?? '') || detectedAgentIds.has(client.id);
+                  return (
+                    <TabsTrigger
+                      key={client.id}
+                      value={client.id}
+                      className="otv-mcp-host-row"
+                      data-testid={`mcp-host-card-${client.hostId ?? client.id}`}
+                    >
+                      <span className="otv-mcp-host-ident">
+                        <McpClientAvatar clientId={client.id} hostId={client.hostId} size="sm" />
+                        <span className="otv-mcp-host-name" title={client.name}>
+                          {client.name}
+                        </span>
                       </span>
-                    </span>
-                    {st === 'outdated' && (
-                      <span className="otv-mcp-host-tag otv-mcp-host-tag--warning">
-                        {isZh ? '需修复' : 'Sync'}
-                      </span>
-                    )}
-                    {st === 'connected' && (
-                      <span className="otv-mcp-host-tag otv-mcp-host-tag--connected">
-                        {isZh ? '已连接' : 'Connected'}
-                      </span>
-                    )}
-                    {st === 'handoff_ready' && (
-                      <span className="otv-mcp-host-tag otv-mcp-host-tag--launcher">
-                        {isZh ? '已就绪' : 'Ready'}
-                      </span>
-                    )}
-                    {st === 'external_conflict' && (
-                      <span className="otv-mcp-host-tag otv-mcp-host-tag--warning">
-                        {isZh ? '冲突' : 'Conflict'}
-                      </span>
-                    )}
-                    {st === 'not_installed' && detected && (
-                      <span className="otv-mcp-host-tag otv-mcp-host-tag--installed">
-                        {isZh ? '已装' : 'Detected'}
-                      </span>
-                    )}
-                  </Button>
-                );
-              })}
-            </div>
+                      {st === 'outdated' && (
+                        <span className="otv-mcp-host-tag otv-mcp-host-tag--warning">
+                          {isZh ? '需修复' : 'Sync'}
+                        </span>
+                      )}
+                      {st === 'connected' && (
+                        <span className="otv-mcp-host-tag otv-mcp-host-tag--connected">
+                          {isZh ? '已连接' : 'Connected'}
+                        </span>
+                      )}
+                      {st === 'handoff_ready' && (
+                        <span className="otv-mcp-host-tag otv-mcp-host-tag--launcher">
+                          {isZh ? '已就绪' : 'Ready'}
+                        </span>
+                      )}
+                      {st === 'external_conflict' && (
+                        <span className="otv-mcp-host-tag otv-mcp-host-tag--warning">
+                          {isZh ? '冲突' : 'Conflict'}
+                        </span>
+                      )}
+                      {st === 'not_installed' && detected && (
+                        <span className="otv-mcp-host-tag otv-mcp-host-tag--installed">
+                          {isZh ? '已装' : 'Detected'}
+                        </span>
+                      )}
+                    </TabsTrigger>
+                  );
+                })}
+              </TabsList>
+            </Tabs>
           </aside>
 
           {/* Right Focused Detail Pane */}

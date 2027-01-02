@@ -1,4 +1,5 @@
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useI18n } from '../i18n/I18n';
 import { mediaEditorDestination, type StudioDestination } from '../motion/creativeStudios';
 import { reportAdsClick } from './adsTracking';
@@ -276,26 +277,31 @@ export function AdsEditorialBlueprint({
   return (
     <div className="om-ads-ed-landing" data-delivery-showcase="planned">
       <div className="om-ads-ed-toolbar">
-        <div className="om-ads-ed-tabs" role="tablist" aria-label={t('Filter deliverables by channel')}>
-          {filterTabs.map(tab => (
-            <Button
-              variant="plain"
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={outputFilterTab === tab.id}
-              className="om-ads-ed-tab"
-              onClick={() => {
-                if (tab.id !== outputFilterTab) {
-                  reportAdsClick('ads_workbench', 'category_select', { sceneId: scenarioId, filterValue: tab.id });
-                }
-                onSelectFilterTab(tab.id);
-              }}
-            >
-              <span>{tab.label}</span>
-            </Button>
-          ))}
-        </div>
+        <Tabs
+          variant="text"
+          size="mini"
+          value={outputFilterTab}
+          onValueChange={next => {
+            const nextTab = next as OutputFilterTab;
+            if (nextTab !== outputFilterTab) {
+              reportAdsClick('ads_workbench', 'category_select', { sceneId: scenarioId, filterValue: nextTab });
+            }
+            onSelectFilterTab(nextTab);
+          }}
+          className="contents"
+        >
+          <TabsList className="om-ads-ed-tabs" aria-label={t('Filter deliverables by channel')} activateOnFocus>
+            {filterTabs.map(tab => (
+              <TabsTrigger
+                key={tab.id}
+                value={tab.id}
+                className="om-ads-ed-tab"
+              >
+                <span>{tab.label}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
         <span className="om-ads-ed-status-caption">
           {agentWorking
             ? t('Super Agent is generating deliverables — assets will appear here automatically')

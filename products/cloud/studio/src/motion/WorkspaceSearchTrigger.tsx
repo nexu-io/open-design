@@ -29,7 +29,7 @@ function isHiddenTrigger(el: HTMLElement | null): boolean {
 }
 
 function hasBlockingDialogOpen(): boolean {
-  return Boolean(document.querySelector('dialog[open]:not([data-workspace-gallery]), .om-command-palette'));
+  return Boolean(document.querySelector('dialog[open]:not([data-workspace-gallery]), [role="dialog"][aria-modal="true"]:not([data-workspace-gallery]), [data-slot="modal-panel"]:not([data-workspace-gallery]), .om-command-palette'));
 }
 
 class SearchTriggerErrorBoundary extends Component<

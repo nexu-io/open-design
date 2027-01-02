@@ -32,7 +32,7 @@ const server = createServer((req, res) => {
     requests++; res.writeHead(503); res.end();
   } else void handler(req, res, store, context);
 });
-const detail = 'dialog[aria-label="Template preview"]';
+const detail = '[data-template-preview]';
 const trigger = `${detail} button[aria-label="Preview template Preview 1"]`;
 const popup = `${detail} div[aria-label="Preview 1"]`;
 try {
@@ -68,7 +68,7 @@ try {
           count: masonry.children.length, reachable: button.contains(hit),
           card: rect.toJSON(), caption: Boolean(button.querySelector('.om-gallery-card-caption')),
           players: element.querySelectorAll('video[src]').length,
-          modals: document.querySelectorAll('dialog:modal').length };
+          modals: document.querySelectorAll('dialog:modal, [data-slot="modal-panel"][data-open]').length };
       });
       assert.equal(cards.count, Math.min(items.length - 1, cards.columns * 2), 'Only matching cards fill up to two complete masonry rows');
       assert(cards.reachable && cards.caption && cards.card.width > cards.card.height, 'The shared gallery card, hover caption and landscape ratio remain usable');
@@ -79,10 +79,10 @@ try {
       await page.screenshot({ path: path.join(output, `masonry-${theme}-${width}x${height}.png`) });
       await page.click(trigger);
       await page.waitForFunction(selector => document.querySelector(`${selector} h2`)?.textContent === 'Preview 1', {}, detail);
-      assert.equal(await page.$$eval('dialog:modal', elements => elements.length), 1, 'Selecting a related card replaces the same detail');
+      assert.equal(await page.$$eval('dialog:modal, [data-slot="modal-panel"][data-open]', elements => elements.length), 1, 'Selecting a related card replaces the same detail');
       await page.keyboard.press('Escape');
-      await page.waitForSelector(`${detail}[open]`, { hidden: true });
-      assert(await page.$('dialog[aria-label="Template library"][open]'), 'Escape returns to the library');
+      await page.waitForSelector(detail, { hidden: true });
+      assert(await page.$('[data-motion-template-library]'), 'Escape returns to the library');
 
       await page.goto(`${origin}/settings/general?templates=1&template=fixture-0&templateHandoffPreview=0`, { waitUntil: 'domcontentloaded' });
       await page.waitForSelector(trigger);
@@ -112,7 +112,7 @@ try {
       assert(requests > before, 'Retry must request the preview again');
       await page.keyboard.press('Escape');
       await page.waitForSelector(popup, { hidden: true });
-      assert(await page.$(`${detail}[open]`), 'Escape must keep the detail dialog open');
+      assert(await page.$(detail), 'Escape must keep the detail dialog open');
       await page.click(trigger);
       await page.waitForFunction(selector => document.querySelector(`${selector} h2`)?.textContent === 'Preview 1', {}, detail);
     }
@@ -136,8 +136,8 @@ try {
   assert(await page.$eval(guide, frame => document.activeElement === frame), 'The guide iframe must own keyboard focus');
   await page.keyboard.press('Escape');
   await page.waitForSelector(guide, { hidden: true, timeout: 5000 });
-  assert.equal(await page.$eval(`${detail}:modal h2`, title => title.textContent), 'Preview 0', 'Escape returns to the same detail');
-  assert(await page.$eval(`${detail}:modal h2`, title => document.activeElement === title), 'Escape restores focus to the detail');
+  assert.equal(await page.$eval(`${detail} h2`, title => title.textContent), 'Preview 0', 'Escape returns to the same detail');
+  assert(await page.$eval(`${detail} h2`, title => document.activeElement === title), 'Escape restores focus to the detail');
   results.push({ mode: 'guide-escape', returnedTo: 'Preview 0' });
 
   for (const [width, height] of [[640, 360], [568, 320], [390, 844]]) {
@@ -149,7 +149,7 @@ try {
     const figma = 'button[aria-label="View Figma brand series"]';
     await page.waitForSelector(figma, { visible: true });
     await page.$eval(figma, element => element.click());
-    const stage = 'dialog[aria-label="Figma brand story"][open] [aria-label="Selected release"] [aria-busy]';
+    const stage = '[data-slot="modal-panel"] [data-open] [aria-label="Selected release"] [aria-busy]';
     const frame = await page.waitForSelector(stage);
     await frame.evaluate(element => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
     const geometry = await frame.evaluate(element => {
@@ -158,7 +158,7 @@ try {
     });
     assert(geometry.width >= 224 && geometry.height >= 126 && geometry.inViewport, `Brand preview remains visible at ${width}×${height}: ${JSON.stringify(geometry)}`);
     assert(Math.abs(geometry.width / geometry.height - 16 / 9) < .02, 'The brand preview keeps the video aspect ratio');
-    const actionDock = await page.$eval('dialog[aria-label="Figma brand story"][open] [aria-label="Work actions"]', element => {
+    const actionDock = await page.$eval('[data-slot="modal-panel"] [data-open] [aria-label="Work actions"]', element => {
       const dock = element.getBoundingClientRect();
       const video = element.closest('[aria-label="Selected release"]')?.querySelector('[aria-busy]')?.getBoundingClientRect();
       const position = getComputedStyle(element).position;

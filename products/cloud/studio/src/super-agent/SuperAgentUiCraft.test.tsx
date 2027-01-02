@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { Dialog } from '@base-ui/react/dialog';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PILOT_MODEL_AUTH_FAILED_MESSAGE } from '../../../shared/pilot-errors';
@@ -19,6 +19,7 @@ import { translate } from '../i18n/I18n';
 import { ExecutionTimeline, formatConsumerChatError } from './ExecutionTimeline';
 import { MediaPreviewLightbox } from './MediaPreviewLightbox';
 import { SupportingAssetLightbox } from './SupportingAssetsSection';
+import { StudioPortalProvider } from '../components/ui/PortalContainer';
 
 vi.mock('../motion/gatewayClient', () => ({
   gatewayRequest: vi.fn(async () => ({ state: 'signed-out', consoleUrl: '' })),
@@ -142,6 +143,92 @@ describe('MediaPreviewLightbox and SupportingAssetLightbox', () => {
     });
     expect(document.querySelector('.om-sa-lightbox-counter')?.textContent?.trim()).toBe('2/2');
     expect(document.querySelector('.om-sa-lightbox-heading')?.textContent?.trim()).toBe('Arcade Boss Concept');
+  });
+
+  it('keeps media lightbox open/close/reopen portals inside the mounted product container', async () => {
+    const product = document.createElement('div');
+    product.dataset.odProduct = 'game';
+    const portalRoot = document.createElement('div');
+    product.appendChild(portalRoot);
+    document.body.appendChild(product);
+    let setOpen!: (value: boolean) => void;
+    function Harness() {
+      const [open, updateOpen] = useState(true);
+      setOpen = updateOpen;
+      return (
+        <I18nProvider initialLocale="en">
+          <StudioPortalProvider value={portalRoot}>
+            <MediaPreviewLightbox
+              open={open}
+              onOpenChange={updateOpen}
+              artifact={firstImage}
+              gallery={[firstImage, secondImage]}
+              formatSubtitle={() => 'GPT Image 2'}
+              resolveDownloadUrl={item => item.url}
+              onDownload={vi.fn()}
+              onOpenArtifactId={vi.fn()}
+            />
+          </StudioPortalProvider>
+        </I18nProvider>
+      );
+    }
+    try {
+      mount(<Harness />);
+      await flush();
+      await flush();
+      expect(portalRoot.querySelector('.om-sa-lightbox-popup')?.closest('[data-od-product="game"]')).toBe(product);
+      expect(document.body.querySelectorAll('.om-sa-lightbox-popup')).toHaveLength(1);
+      await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Close preview"]')!.click());
+      expect(portalRoot.querySelector('.om-sa-lightbox-popup')).toBeNull();
+      await act(async () => setOpen(true));
+      await flush();
+      expect(portalRoot.querySelector('.om-sa-lightbox-popup')).toBeTruthy();
+    } finally {
+      product.remove();
+    }
+  });
+
+  it('keeps SupportingAssetLightbox inside the mounted product container', async () => {
+    const product = document.createElement('div');
+    product.dataset.odProduct = 'game';
+    const portalRoot = document.createElement('div');
+    product.appendChild(portalRoot);
+    document.body.appendChild(product);
+    const onClose = vi.fn();
+    let setVisible!: (value: boolean) => void;
+    function Harness() {
+      const [visible, updateVisible] = useState(true);
+      setVisible = updateVisible;
+      return (
+        <I18nProvider initialLocale="en">
+          <StudioPortalProvider value={portalRoot}>
+            {visible && (
+              <SupportingAssetLightbox
+                artifact={firstImage}
+                siblings={[firstImage, secondImage]}
+                onSelectSibling={vi.fn()}
+                onClose={() => { onClose(); updateVisible(false); }}
+                onOpenArtifactId={vi.fn()}
+              />
+            )}
+          </StudioPortalProvider>
+        </I18nProvider>
+      );
+    }
+    try {
+      mount(<Harness />);
+      await flush();
+      expect(portalRoot.querySelector('.om-sa-lightbox-popup')?.closest('[data-od-product="game"]')).toBe(product);
+      expect(document.body.querySelectorAll('.om-sa-lightbox-popup')).toHaveLength(1);
+      await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Close preview"]')!.click());
+      expect(onClose).toHaveBeenCalled();
+      expect(portalRoot.querySelector('.om-sa-lightbox-popup')).toBeNull();
+      await act(async () => setVisible(true));
+      await flush();
+      expect(portalRoot.querySelector('.om-sa-lightbox-popup')).toBeTruthy();
+    } finally {
+      product.remove();
+    }
   });
 
   it('renders SupportingAssetLightbox backdrop inside a nested Dialog.Root', async () => {

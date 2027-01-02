@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type Dispatch, type FormEvent, type SetStateAction } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import type {
   ChannelAccessPolicy,
   ChannelSummary,
@@ -8,7 +7,7 @@ import type {
 } from '../../../../shared/channels';
 import { Select } from '../../components/ui/Select';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiArrowDownSLine, RiArrowRightSLine, RiCheckLine, RiCloseLine, RiExternalLinkLine, RiEyeLine, RiEyeOffLine, RiFileCopyLine, RiFlashlightLine, RiLockLine, RiLoginBoxLine, RiPlugLine } from 'open-design-ui/icons';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import { Toggle } from '../settingsPrimitives';
 import { ChannelErrorAlert } from './ChannelErrorAlert';
@@ -123,11 +122,11 @@ export function ChannelEditorForm({
               {t('Edit {name}', { name: t(activeSpec.name) })}
             </h2>
           </div>
-          <IconButton
+          <Button variant="ghost"
             type="button"
             size="sm"
             aria-label={t('Close')}
-            icon={<RemixIcon name="close-line" size={16} />}
+            icon={<RiCloseLine size={16} />}
             onClick={onClose}
           />
         </div>
@@ -162,7 +161,7 @@ export function ChannelEditorForm({
             aria-expanded={manualOpen}
             onClick={() => setManualOpen((prev) => !prev)}
           >
-            <RemixIcon name={manualOpen ? 'arrow-down-s-line' : 'arrow-right-s-line'} size={15} />
+            {manualOpen ? <RiArrowDownSLine size={15} /> : <RiArrowRightSLine size={15} />}
             <span>{t('Use your own bot')}</span>
           </Button>
         </div>
@@ -185,7 +184,7 @@ export function ChannelEditorForm({
               className="om-channel-external-link"
             >
               <span>{t(consoleLink.label)}</span>
-              <RemixIcon name="external-link-line" size={13} />
+              <RiExternalLinkLine size={13} />
             </a>
           </div>
 
@@ -199,7 +198,7 @@ export function ChannelEditorForm({
                   className="om-button om-channel-link-btn"
                   data-primary=""
                 >
-                  <RemixIcon name="flashlight-line" size={14} />
+                  <RiFlashlightLine size={14} />
                   <span>{t('Create Slack App')}</span>
                 </a>
               )}
@@ -211,7 +210,7 @@ export function ChannelEditorForm({
                     rel="noopener noreferrer"
                     className="om-button om-channel-link-btn"
                   >
-                    <RemixIcon name="external-link-line" size={13} />
+                    <RiExternalLinkLine size={13} />
                     <span>{t('Invite to server')}</span>
                   </a>
                   <Button
@@ -220,7 +219,7 @@ export function ChannelEditorForm({
                     className="om-button"
                     onClick={() => void onCopyText(discordInviteUrl, t('Invite link copied'))}
                   >
-                    <RemixIcon name="file-copy-line" size={13} />
+                    <RiFileCopyLine size={13} />
                     <span>{t('Copy invite link')}</span>
                   </Button>
                 </>
@@ -259,7 +258,7 @@ export function ChannelEditorForm({
                     </span>
                     {configured && (
                       <span className="om-channel-configured-pill">
-                        <RemixIcon name="check-line" size={12} />
+                        <RiCheckLine size={12} />
                         <span>{hint ? `${t('Configured')} · ${hint}` : t('Configured')}</span>
                       </span>
                     )}
@@ -303,12 +302,12 @@ export function ChannelEditorForm({
                       }}
                     />
                     {field.secret && (
-                      <IconButton
+                      <Button variant="ghost"
                         type="button"
                         size="sm"
                         className="om-channel-secret-toggle"
                         aria-label={revealed ? t('Hide value') : t('Show value')}
-                        icon={<RemixIcon name={revealed ? 'eye-off-line' : 'eye-line'} size={14} />}
+                        icon={revealed ? <RiEyeOffLine size={14} /> : <RiEyeLine size={14} />}
                         onClick={() =>
                           setRevealedSecrets((prev) => ({ ...prev, [field.key]: !prev[field.key] }))
                         }
@@ -367,7 +366,7 @@ export function ChannelEditorForm({
               aria-expanded={advancedOpen}
               onClick={() => setAdvancedOpen((prev) => !prev)}
             >
-              <RemixIcon name={advancedOpen ? 'arrow-down-s-line' : 'arrow-right-s-line'} size={15} />
+              {advancedOpen ? <RiArrowDownSLine size={15} /> : <RiArrowRightSLine size={15} />}
               <span>{t('Advanced settings')}</span>
               <span className="om-channel-field-badge" data-kind="optional">
                 {t('Optional')}
@@ -427,7 +426,7 @@ export function ChannelEditorForm({
           {testResult && (
             testResult.ok ? (
               <div className="om-channel-feedback" role="status" data-tone="success">
-                <RemixIcon name="check-line" size={15} />
+                <RiCheckLine size={15} />
                 <div className="om-channel-feedback-body">
                   <strong>{t('Connection verified')}</strong>
                   {(() => {
@@ -449,7 +448,7 @@ export function ChannelEditorForm({
                         rel="noopener noreferrer"
                         className="om-button om-channel-link-btn"
                       >
-                        <RemixIcon name="external-link-line" size={13} />
+                        <RiExternalLinkLine size={13} />
                         <span>{t('Invite to server')}</span>
                       </a>
                       <Button
@@ -458,7 +457,7 @@ export function ChannelEditorForm({
                         className="om-button"
                         onClick={() => void onCopyText(discordInviteUrl, t('Invite link copied'))}
                       >
-                        <RemixIcon name="file-copy-line" size={13} />
+                        <RiFileCopyLine size={13} />
                         <span>{t('Copy invite link')}</span>
                       </Button>
                     </div>
@@ -490,7 +489,7 @@ export function ChannelEditorForm({
 
           {!isFeishuCreate && authRequired && (
             <div className="om-channel-feedback" role="status" data-tone="warning" data-auth-required="true">
-              <RemixIcon name="lock-line" size={15} />
+              <RiLockLine size={15} />
               <div className="om-channel-feedback-body">
                 <p>{t('Sign in to configure messaging channels.')}</p>
               </div>
@@ -501,7 +500,7 @@ export function ChannelEditorForm({
                   className="om-channels-primary-btn"
                   onClick={onSignIn}
                 >
-                  <RemixIcon name="login-box-line" size={14} />
+                  <RiLoginBoxLine size={14} />
                   <span>{t('Sign in with OpenDesign')}</span>
                 </Button>
               )}
@@ -516,7 +515,7 @@ export function ChannelEditorForm({
               disabled={testingDraft || saving || authRequired}
               onClick={() => void onTestDraft()}
             >
-              <RemixIcon name="plug-line" size={14} />
+              <RiPlugLine size={14} />
               <span>{testingDraft ? t('Testing…') : t('Test connection')}</span>
             </Button>
             <div className="om-channel-form-actions-right">

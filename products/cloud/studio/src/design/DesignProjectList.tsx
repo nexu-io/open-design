@@ -33,7 +33,7 @@ import {
   type DesignProjectSourceFilter,
 } from './DesignProjectListToolbar';
 import './design.css';
-import { RiDeleteBinLine, RiDownload2Line, RiEditLine, RiFileCopyLine, RiMoreLine, RiTimeLine } from 'open-design-ui/icons';
+import { RiCloseLine, RiDeleteBinLine, RiDownload2Line, RiEditLine, RiFileCopyLine, RiMoreLine, RiTimeLine } from 'open-design-ui/icons';
 
 const DESIGN_GRID_MIN_COL = 276;
 const DESIGN_GRID_GAP = 16;
@@ -203,7 +203,7 @@ const DesignProjectGrid = memo(function DesignProjectGrid({
               : t('No design projects yet. Create one, import an Open Design ZIP, or send a brief to your MCP Agent.')}
         </p>
         {filteredOut && (
-          <Button type="button" size="sm" variant="secondary" icon={<RemixIcon name="close-line" size={14} />} onClick={onClearFilters}>
+          <Button type="button" size="sm" variant="secondary" icon={<RiCloseLine size={14} />} onClick={onClearFilters}>
             {t('Clear filters')}
           </Button>
         )}

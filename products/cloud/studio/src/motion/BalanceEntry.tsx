@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { MenuItem } from '../components/ui/Menu';
-import { RemixIcon } from '../icons/RemixIcons';
 import { useI18n } from '../i18n/I18n';
 import type { CreativePage } from './exploreTracking';
 import type { AccountSummary } from '../../../shared/provider-directory';
@@ -52,7 +51,7 @@ import {
 } from './yearEndTracking';
 import styles from './BalanceEntry.module.css';
 import { formatBalance } from './balanceFormat';
-import { RiArrowRightSLine, RiFlashlightFill } from 'open-design-ui/icons';
+import { RiArrowRightSLine, RiArrowRightUpLine, RiCoinLine, RiFlashlightFill } from 'open-design-ui/icons';
 
 export { formatBalance, resolveHeaderBalanceStatus };
 
@@ -292,13 +291,13 @@ export function UltraLowBalanceTopUpMenuItem({
     >
       <span className={styles.yearEndRow}>
         <span className={styles.yearEndMain}>
-          <RemixIcon name="coin-line" size={16} />
+          <RiCoinLine size={16} />
           <span className={styles.yearEndCopy}>
             <strong>{t('Top up balance')}</strong>
             <span>{t('Add credits to keep running without interruption')}</span>
           </span>
         </span>
-        <RemixIcon name="arrow-right-up-line" size={14} />
+        <RiArrowRightUpLine size={14} />
       </span>
     </MenuItem>
   );

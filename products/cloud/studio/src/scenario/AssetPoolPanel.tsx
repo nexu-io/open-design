@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
 import { assetDownloadUrl, assetUploadAccept, type AssetReference, type LibraryAsset } from '../../../shared/asset-library';
@@ -1813,21 +1812,29 @@ export function AssetPoolPanel({
   }
 
   if (layoutMode === 'sheet') {
+    const hasChildDialog = designPickerOpen || motionPickerOpen || Boolean(previewItem);
     return (
       <>
-        <Dialog.Root open={open} onOpenChange={onOpenChange}>
-          <Dialog.Portal>
-            <Dialog.Backdrop className="hf-overlay-backdrop om-scenario-backdrop" />
-            <Dialog.Popup
-              id="om-scenario-pool"
-              data-feedback-modal=""
-              className="om-scenario-pool om-scenario-pool--sheet"
-              onKeyDown={event => event.stopPropagation()}
-            >
-              {panelBody}
-            </Dialog.Popup>
-          </Dialog.Portal>
-        </Dialog.Root>
+        <Modal
+          open={open}
+          onOpenChange={next => {
+            if (!next && hasChildDialog) return;
+            onOpenChange(next);
+          }}
+          title={t('Assets')}
+          labels={{ close: t('Dismiss') }}
+          footer={null}
+          className="om-od-modal-shell inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none! pointer-events-none"
+        >
+          <div
+            id="om-scenario-pool"
+            data-feedback-modal=""
+            className="om-scenario-pool om-scenario-pool--sheet pointer-events-auto"
+            onKeyDown={event => { if (event.key !== 'Escape') event.stopPropagation(); }}
+          >
+            {panelBody}
+          </div>
+        </Modal>
         {dialogs}
       </>
     );

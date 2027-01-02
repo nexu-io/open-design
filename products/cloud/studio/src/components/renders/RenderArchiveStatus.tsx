@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button } from "open-design-ui/button";
-import { RemixIcon } from "../../icons/RemixIcons";
+import { RiAlertLine, RiCheckboxCircleLine, RiFilmLine } from "open-design-ui/icons";
 import { useI18n } from "../../i18n/I18n";
 import { useCloudDisklessMode } from "../../utils/cloudRuntime";
 import { useOptionalWorkspaceChrome } from "../../motion/WorkspaceChromeContext";
@@ -82,10 +82,7 @@ export function RenderArchiveStatus({ jobId, archive, onError, onNavigate }: {
 
   return (
     <div className="mt-2 flex flex-wrap items-center gap-2 text-step-11 text-text-4">
-      <RemixIcon
-        name={current?.state === "completed" ? "checkbox-circle-line" : current?.state === "failed" ? "alert-line" : "film-line"}
-        size={14}
-      />
+      {current?.state === "completed" ? <RiCheckboxCircleLine size={14} /> : current?.state === "failed" ? <RiAlertLine size={14} /> : <RiFilmLine size={14} />}
       <span>{t(message)}</span>
       {current?.state === "completed" && chrome && (
         <Button size="xs" variant="ghost" onClick={() => {

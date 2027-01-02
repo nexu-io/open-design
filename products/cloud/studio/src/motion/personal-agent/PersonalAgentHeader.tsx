@@ -1,11 +1,10 @@
 import type { ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
 import type { ChannelPlatform } from '../../../../shared/channels';
 import { Popover } from '../../components/ui/Popover';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiChat1Line, RiErrorWarningLine, RiSettings3Line, RiTimeLine } from 'open-design-ui/icons';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import { HelpMenu } from '../AppsCornerEntries';
 import { navigateInternal, type AlertItem } from './personalAgentHelpers';
@@ -71,7 +70,7 @@ export function PersonalAgentHeader({
                     ))}
                   </span>
                 ) : (
-                  <RemixIcon name="chat-1-line" size={16} />
+                  <RiChat1Line size={16} />
                 )}
                 <span>
                   {enabledChannelCount > 0
@@ -93,10 +92,10 @@ export function PersonalAgentHeader({
             tooltip={t('Alerts & notices')}
             data-tooltip-description={t('Check pending approvals and recent proactive updates')}
             trigger={
-              <IconButton
+              <Button variant="ghost"
                 className="om-pa-alerts-trigger"
                 data-has-alert={pendingApprovalTotal > 0 ? 'true' : undefined}
-                icon={<RemixIcon name="time-line" size={15} />}
+                icon={<RiTimeLine size={15} />}
                 aria-label={t('Alerts & notices')}
               />
             }
@@ -134,8 +133,8 @@ export function PersonalAgentHeader({
               description={t('Activity, sessions, memory, and assistant settings')}
               side="bottom"
             >
-              <IconButton
-                icon={<RemixIcon name="settings-3-line" size={15} />}
+              <Button variant="ghost"
+                icon={<RiSettings3Line size={15} />}
                 aria-label={t('Toggle sidebar')}
                 aria-pressed={drawerOpen}
                 onClick={onToggleDrawer}
@@ -153,7 +152,7 @@ export function PersonalAgentHeader({
       {error && (
         <div className="om-pa-error-bar" role="alert">
           <span className="om-pa-error-copy">
-            <RemixIcon name="error-warning-line" size={15} />
+            <RiErrorWarningLine size={15} />
             <span>{error}</span>
           </span>
           <Button variant="plain" type="button" className="om-pa-action-btn" onClick={onRefresh}>

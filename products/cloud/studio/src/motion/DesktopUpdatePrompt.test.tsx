@@ -229,7 +229,7 @@ describe('DesktopUpdatePrompt', () => {
 
     const gate = document.querySelector('.om-desktop-mandatory-dialog');
     expect(gate).not.toBeNull();
-    expect(gate?.getAttribute('role')).toBe('alertdialog');
+    expect(gate?.closest('[role="alertdialog"]')).not.toBeNull();
     expect(gate?.textContent).toContain('Update required');
     expect(gate?.textContent).toContain('v0.2.0');
     expect(gate?.textContent).toContain('v0.3.0');

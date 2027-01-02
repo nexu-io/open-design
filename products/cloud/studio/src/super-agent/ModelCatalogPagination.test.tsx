@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { ModelCatalogView } from './ModelCatalogView';
+import { StudioPortalProvider } from '../components/ui/PortalContainer';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 const card = (id: string) => ({ id, title: id, provider: 'Example', downloadable: false });
@@ -139,4 +140,45 @@ it('keeps Load more keyboard-accessible without an observer and stops on a repea
     expect(host.textContent).not.toContain('Load more');
     expect(fetch).toHaveBeenCalledTimes(2);
   } finally { await act(async () => root.unmount()); }
+});
+
+it('keeps model catalog previews inside the mounted product portal container', async () => {
+  vi.stubGlobal('IntersectionObserver', undefined);
+  const product = document.createElement('div');
+  product.dataset.odProduct = 'game';
+  const portalRoot = document.createElement('div');
+  product.appendChild(portalRoot);
+  const host = document.createElement('div');
+  product.appendChild(host);
+  document.body.appendChild(product);
+  const root = createRoot(host);
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(Response.json({
+    models: [{ id: 'model-1', title: 'Model One', provider: 'Example', thumbnailUrl: '/thumb.png', downloadable: false }],
+    nextCursor: null,
+  })));
+  try {
+    await act(async () => root.render(
+      <I18nProvider initialLocale="en">
+        <StudioPortalProvider value={portalRoot}>
+          <ModelCatalogView dimension="2d" query="" onQuery={() => {}} onDimension={() => {}} acquire={async () => {}} reloadKey={0} />
+        </StudioPortalProvider>
+      </I18nProvider>,
+    ));
+    const image = host.querySelector('img')!;
+    await act(async () => {
+      image.dispatchEvent(new Event('load', { bubbles: true }));
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    const previewButton = Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Preview image')!;
+    await act(async () => previewButton.click());
+    expect(portalRoot.querySelector('.om-sa-lightbox-popup')?.closest('[data-od-product="game"]')).toBe(product);
+    expect(document.body.querySelectorAll('.om-sa-lightbox-popup')).toHaveLength(1);
+    await act(async () => portalRoot.querySelector<HTMLButtonElement>('[aria-label="Close"]')!.click());
+    expect(portalRoot.querySelector('.om-sa-lightbox-popup')).toBeNull();
+    await act(async () => previewButton.click());
+    expect(portalRoot.querySelector('.om-sa-lightbox-popup')).toBeTruthy();
+  } finally {
+    await act(async () => root.unmount());
+    product.remove();
+  }
 });

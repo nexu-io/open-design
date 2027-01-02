@@ -1,14 +1,12 @@
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Modal } from 'open-design-ui/modal';
 import { Alert, alertActionClasses } from 'open-design-ui/alert';
 import { Button as PromptButton } from 'open-design-ui/button';
-import { RiArrowRightLine, RiSparklingFill } from 'open-design-ui/icons';
+import { RiArrowLeftLine, RiArrowRightLine, RiCheckLine, RiCloseLine, RiSparklingFill, RiTimeLine, RiUpload2Line, RiUser3Line } from 'open-design-ui/icons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { apiUrl } from '../../../../shared/api-paths';
 import { inferHtmlCategoryFromMetadata, type HtmlCommunityItem } from '../../../../shared/html-community';
 import { useI18n, type Translate } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
 import { startDirectAccountSignIn } from '../directSignIn';
 import { HtmlCommunityApiError, htmlCommunityClient, htmlPublicationError } from './htmlCommunityClient';
 import {
@@ -520,11 +518,17 @@ export function HtmlCommunityUploadDialog({
   ];
 
   return (
-    <Dialog.Root open={open} onOpenChange={next => { if (!next && !submitting) onClose(); }}>
-      <Dialog.Portal data-html-layout={layout}>
-        <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
+    <Modal
+      open={open}
+      title={dialogTitle}
+      labels={{ close: t('Dismiss') }}
+      footer={null}
+      className="om-od-modal-shell inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none! pointer-events-none"
+      onOpenChange={next => { if (!next && !submitting) onClose(); }}
+    >
+      <div className="contents" data-html-layout={layout}>
         {workspace && !submitting && step === 2 && error && (
-          <div className="om-html-step2-error-bar">
+          <div className="om-html-step2-error-bar pointer-events-auto">
             <Alert
               variant="info"
               role="alert"
@@ -543,27 +547,27 @@ export function HtmlCommunityUploadDialog({
             />
           </div>
         )}
-        <Dialog.Popup className="om-html-dialog-popup om-html-upload-popup" data-step={step} aria-label={dialogTitle}>
+        <div className="om-html-dialog-popup om-html-upload-popup pointer-events-auto" data-step={step} aria-label={dialogTitle}>
           <div className="om-html-upload-top">
             <div className="om-html-upload-header">
               <div className="grid min-w-0 gap-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <Dialog.Title className="m-0 text-base font-bold text-text-0">
+                  <h2 className="m-0 text-base font-bold text-text-0">
                     {dialogTitle}
-                  </Dialog.Title>
+                  </h2>
                   {!pendingReview && <span className="om-html-status-pill" data-tone="success">
                     {updatingItem && nextVersionNum ? t('Keeps live link · v{version}', { version: nextVersionNum }) : t('Free cloud hosting')}
                   </span>}
                 </div>
                 {(pendingReview || !workspace || !published) && (
-                  <Dialog.Description className="m-0 text-xs text-text-muted">
+                  <p className="m-0 text-xs text-text-muted">
                     {pendingReview ? t('Your page will be available after approval.') : updatingItem
                       ? t('Replace the bundle or HTML below without changing your live share URL.')
                       : t('Turn any webpage into a shareable link in seconds')}
-                  </Dialog.Description>
+                  </p>
                 )}
               </div>
-              <IconButton type="button" variant="ghost" aria-label={t('Close')} disabled={submitting} onClick={onClose} icon={<RemixIcon name="close-line" size={16} />} />
+              <PromptButton type="button" variant="ghost" aria-label={t('Close')} disabled={submitting} onClick={onClose} icon={<RiCloseLine size={16} />} />
             </div>
 
             {(!workspace || !published) && (
@@ -575,7 +579,7 @@ export function HtmlCommunityUploadDialog({
                     <div key={item.id} className="om-html-upload-step-wrap">
                       <div className="om-html-upload-step" data-state={state}>
                         <span className="om-html-upload-step-num" aria-hidden="true">
-                          {state === 'done' ? <RemixIcon name="check-line" size={12} /> : item.id}
+                          {state === 'done' ? <RiCheckLine size={12} /> : item.id}
                         </span>
                         <span>{item.label}</span>
                       </div>
@@ -597,7 +601,7 @@ export function HtmlCommunityUploadDialog({
             ) : pendingReview && result ? (
               <div className="om-html-celebrate-hero" role="status">
                 <div className="om-html-celebrate-hero-main">
-                  <RemixIcon name="time-line" size={20} />
+                  <RiTimeLine size={20} />
                   <strong className="min-w-0 truncate">{result.item.title}</strong>
                 </div>
               </div>
@@ -636,11 +640,11 @@ export function HtmlCommunityUploadDialog({
                   {step === 3 && result ? (
                     <>
                       <Button type="button" size="sm" variant="ghost" onClick={resetWizard}>
-                        <RemixIcon name="upload-2-line" size={14} /><span>{t('Share another')}</span>
+                        <RiUpload2Line size={14} /><span>{t('Share another')}</span>
                       </Button>
                       <div className="flex flex-wrap items-center gap-2">
                         <Button type="button" size="sm" variant="ghost" onClick={() => { onClose(); onOpenProfile(); }}>
-                          <RemixIcon name="user-3-line" size={14} /><span>{t('View in My Profile')}</span>
+                          <RiUser3Line size={14} /><span>{t('View in My Profile')}</span>
                         </Button>
                         <Button type="button" variant="plain" className="om-html-warm-cta" onClick={onClose}>{t('Done')}</Button>
                       </div>
@@ -648,11 +652,11 @@ export function HtmlCommunityUploadDialog({
                   ) : step === 2 ? (
                     <>
                       <Button type="button" size="sm" variant="ghost" onClick={() => setStep(1)}>
-                        <RemixIcon name="arrow-left-line" size={14} /><span>{t('Back')}</span>
+                        <RiArrowLeftLine size={14} /><span>{t('Back')}</span>
                       </Button>
                       <div className="flex flex-wrap items-center gap-2">
                         <Button type="button" variant="plain" className="om-html-warm-cta om-html-warm-cta-shimmer" onClick={() => void runDeploy()}>
-                          <RemixIcon name="sparkling-fill" size={15} />
+                          <RiSparklingFill size={15} />
                           <span>{updatingItem ? t('Publish New Version') : t('Publish & Get Link')}</span>
                         </Button>
                       </div>
@@ -660,11 +664,11 @@ export function HtmlCommunityUploadDialog({
                   ) : (
                     <>
                       <Button type="button" size="sm" variant="ghost" onClick={() => setSourceTab('files')}>
-                        <RemixIcon name="arrow-left-line" size={14} /><span>{t('Back')}</span>
+                        <RiArrowLeftLine size={14} /><span>{t('Back')}</span>
                       </Button>
                       {sourceTab === 'paste' && (
                         <Button type="button" variant="plain" className="om-html-warm-cta" onClick={handleProceedFromPaste}>
-                          <span>{t('Continue to Publish')}</span><RemixIcon name="arrow-right-line" size={14} />
+                          <span>{t('Continue to Publish')}</span><RiArrowRightLine size={14} />
                         </Button>
                       )}
                     </>
@@ -679,7 +683,7 @@ export function HtmlCommunityUploadDialog({
                     className="gap-1.5 rounded-full text-step-12 font-semibold [--motion-hover:transparent] enabled:hover:border-text-1"
                     onClick={resetWizard}
                   >
-                    <RemixIcon name="upload-2-line" size={14} /><span>{t('Share another')}</span>
+                    <RiUpload2Line size={14} /><span>{t('Share another')}</span>
                   </Button>
                   <Button type="button" variant="plain" className="om-html-warm-cta" onClick={onClose}>{t('Done')}</Button>
                 </div>
@@ -701,7 +705,7 @@ export function HtmlCommunityUploadDialog({
                     <span />
                   ) : (
                     <Button type="button" size="sm" variant="ghost" onClick={() => { setError(null); setSourceTab('files'); }}>
-                      <RemixIcon name="arrow-left-line" size={14} /><span>{t('Back')}</span>
+                      <RiArrowLeftLine size={14} /><span>{t('Back')}</span>
                     </Button>
                   )}
                   {sourceTab === 'paste' && (
@@ -719,9 +723,9 @@ export function HtmlCommunityUploadDialog({
               )}
             </div>
           )}
-        </Dialog.Popup>
+        </div>
         <ConfettiCannon burst={confettiBurst} />
-      </Dialog.Portal>
-    </Dialog.Root>
+      </div>
+    </Modal>
   );
 }

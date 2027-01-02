@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { RiArrowDownSLine } from 'open-design-ui/icons';
 import { useI18n } from '../i18n/I18n';
 import { Popover } from './ui/Popover';
@@ -205,6 +206,7 @@ export function StudioFilterRail({
     else return;
 
     event.preventDefault();
+    (event as unknown as { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
     const nextItem = primaryItems[nextIndex];
     if (!nextItem) return;
     handleSelect(nextItem.id);
@@ -235,6 +237,28 @@ export function StudioFilterRail({
       ? (selected || (!hasActivePrimary && !activeOverflow && index === 0) ? 0 : -1)
       : undefined;
     const controlsId = selectionMode === 'tab' && !delegatedToTrigger ? getPanelId?.(item.id) : undefined;
+
+    if (selectionMode === 'tab' && !isOverflow) {
+      return (
+        <TabsTrigger
+          key={item.id}
+          value={item.id}
+          id={tabDomId}
+          tabIndex={tabIndex}
+          aria-controls={controlsId}
+          data-tab-id={item.tabId}
+          data-active={selected || undefined}
+          data-featured={item.featured || undefined}
+          className={classes}
+          onClick={selected ? () => handleSelect(item.id) : undefined}
+        >
+          {item.icon}
+          <span>{item.label}</span>
+          {item.badge}
+          {typeof item.count === 'number' && <span className="om-sa-tab-count">{item.count}</span>}
+        </TabsTrigger>
+      );
+    }
 
     return (
       <Button
@@ -343,16 +367,24 @@ export function StudioFilterRail({
             {trackContent}
           </nav>
         ) : (
-          <div
-            ref={trackRef}
-            className={tabsClasses}
-            role="tablist"
-            aria-label={ariaLabel}
-            data-glide-ready={pill ? 'true' : undefined}
-            onKeyDown={handleTablistKeyDown}
+          <Tabs
+            variant="text"
+            size="mini"
+            className="contents"
+            value={activeId}
+            onValueChange={next => handleSelect(String(next))}
           >
-            {trackContent}
-          </div>
+            <TabsList
+              ref={trackRef}
+              className={tabsClasses}
+              aria-label={ariaLabel}
+              activateOnFocus
+              data-glide-ready={pill ? 'true' : undefined}
+              onKeyDown={handleTablistKeyDown}
+            >
+              {trackContent}
+            </TabsList>
+          </Tabs>
         )}
         {trailing}
       </div>

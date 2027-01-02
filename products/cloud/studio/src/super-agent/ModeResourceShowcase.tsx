@@ -10,6 +10,7 @@ import { isCloudFeatureEnabled, useCloudFeatureEnabled } from '../utils/cloudFea
 import { useCloudAccountEpoch, useCloudDisklessMode, useIsKnownCloudGuest } from '../utils/cloudRuntime';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { Suspense, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react';
 import { TemplateIdentity } from '../motion/TemplateGalleryCard';
 import { filterByShowcaseQuery, motionTemplatePromptCard, type ShowcaseResource } from './motionShowcaseResources';
@@ -1856,23 +1857,19 @@ export function ModeResourceShowcase({
             }
 
             const renderFilterTabButton = ({ id, label, count = workspaceCounts[id] }: FilterOption) => (
-              <Button
+              <TabsTrigger
                 key={id}
-                variant="plain"
-                type="button"
-                role="tab"
-                aria-selected={activeFilter === id}
+                value={id}
                 data-active={activeFilter === id || undefined}
                 data-featured={id === 'top-earning' || id === 'community' || undefined}
                 className="om-sa-showcase-tab"
-                onClick={() => selectFilterTab(id)}
               >
                 {id === 'top-earning' && <RiMoneyCnyCircleFill size={14} />}
                 {id === 'community' && <RiGroupLine size={15} />}
                 <span>{id.startsWith('genre:') ? label : id === 'community' ? t(label, undefined, 'game community') : t(label)}</span>
                 {id === 'community' && communityUnseen && activeFilter !== 'community' && <span className="om-game-community-tab-dot" aria-hidden="true" />}
                 {typeof count === 'number' && <span className="om-sa-tab-count">{count}</span>}
-              </Button>
+              </TabsTrigger>
             );
 
             return (
@@ -1884,16 +1881,24 @@ export function ModeResourceShowcase({
                   selection={activeFilter}
                   plainArrows
                 >
-                  <div
-                    ref={filterTrackRef}
-                    className={tablistClass}
-                    role="tablist"
-                    aria-label={t('Template filters')}
-                    data-glide-ready={filterGlidePill ? 'true' : undefined}
+                  <Tabs
+                    variant="text"
+                    size="mini"
+                    value={activeFilter}
+                    onValueChange={next => selectFilterTab(String(next))}
+                    className="contents"
                   >
-                    {filterGlideIndicator}
-                    {filters.map(item => renderFilterTabButton(item))}
-                  </div>
+                    <TabsList
+                      ref={filterTrackRef}
+                      className={tablistClass}
+                      aria-label={t('Template filters')}
+                      activateOnFocus
+                      data-glide-ready={filterGlidePill ? 'true' : undefined}
+                    >
+                      {filterGlideIndicator}
+                      {filters.map(item => renderFilterTabButton(item))}
+                    </TabsList>
+                  </Tabs>
                 </HorizontalRail>
                 {trailingControls}
               </div>

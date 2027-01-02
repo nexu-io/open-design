@@ -1,5 +1,6 @@
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../i18n/I18n';
 import type { SessionArtifact } from '../../../shared/session';
@@ -132,9 +133,18 @@ function SessionBrowser({ children, sessionId, projectId, artifacts }: { childre
         onPointerMove={event => { if (drag.current) dispatch({ type: 'width', value: Math.min(width * .42, drag.current.width + event.clientX - drag.current.x) }); }}
         onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} />
       <section className="motion-artifact-browser" aria-label={t('Artifact browser')} hidden={!geometry.showBrowser}>
-        <div className="motion-browser-tabbar" hidden={presentation.embedded}>{!geometry.showConversation && !presentation.embedded && <WorkspaceMenuButton />}<div className="motion-browser-tabs" role="tablist" aria-label={t('Browser tabs')}>
-          {state.tabs.map(tab => <div className="motion-browser-tab" data-active={state.activeId === tab.id} key={tab.id}><Button variant="plain" role="tab" id={`tab-${tab.id}`} aria-controls="artifact-browser-content" aria-selected={state.activeId === tab.id} onClick={() => void activate(tab)} disabled={switchingDisabled}><RiFilmLine size={13} className="motion-icon" /><span>{title(tab)}</span></Button><Button size="xs" variant="ghost" className="motion-icon-button" aria-label={t('Close {title}', { title: title(tab) })} disabled={switchingDisabled} onClick={() => void change({ type: 'close', id: tab.id })} icon={<RiCloseLine size={12} className="motion-icon" />} /></div>)}
-        </div><Button variant="plain" className="motion-icon-button motion-browser-new-tab" aria-label={t('New tab')} title={t('New tab')} disabled={switchingDisabled || state.tabs.length >= 30} onClick={newTab}><RiAddLine size={15} className="motion-icon" /></Button><div className="motion-browser-window-actions"><Button size="xs" variant="ghost" className="motion-icon-button" aria-label={t(geometry.showConversation ? 'Expand browser' : 'Show conversation')} title={t(geometry.showConversation ? 'Expand browser' : 'Show conversation')} disabled={switchingDisabled} onClick={() => void change({ type: 'conversation', open: !geometry.showConversation })} icon={<MotionIcon name={geometry.showConversation ? 'maximize' : geometry.narrow ? 'message' : 'minimize'} />} /><Button size="xs" variant="ghost" className="motion-icon-button" aria-label={t('Close browser')} disabled={switchingDisabled} onClick={() => void change({ type: 'browser', open: false })} icon={<RiCloseLine className="motion-icon" />} /></div></div>
+        <div className="motion-browser-tabbar" hidden={presentation.embedded}>{!geometry.showConversation && !presentation.embedded && <WorkspaceMenuButton />}<Tabs
+          variant="text"
+          size="mini"
+          value={state.activeId ?? ''}
+          onValueChange={next => {
+            const target = state.tabs.find(tab => tab.id === String(next));
+            if (target) void activate(target);
+          }}
+          className="contents"
+        ><TabsList className="motion-browser-tabs" aria-label={t('Browser tabs')} activateOnFocus={false}>
+          {state.tabs.map(tab => <div className="motion-browser-tab" role="presentation" data-active={state.activeId === tab.id} key={tab.id}><TabsTrigger value={tab.id} id={`tab-${tab.id}`} aria-controls="artifact-browser-content" disabled={switchingDisabled} className="h-full justify-start"><RiFilmLine size={13} className="motion-icon" /><span>{title(tab)}</span></TabsTrigger><Button size="xs" variant="ghost" className="motion-icon-button" aria-label={t('Close {title}', { title: title(tab) })} disabled={switchingDisabled} onClick={() => void change({ type: 'close', id: tab.id })} icon={<RiCloseLine size={12} className="motion-icon" />} /></div>)}
+        </TabsList></Tabs><Button variant="plain" className="motion-icon-button motion-browser-new-tab" aria-label={t('New tab')} title={t('New tab')} disabled={switchingDisabled || state.tabs.length >= 30} onClick={newTab}><RiAddLine size={15} className="motion-icon" /></Button><div className="motion-browser-window-actions"><Button size="xs" variant="ghost" className="motion-icon-button" aria-label={t(geometry.showConversation ? 'Expand browser' : 'Show conversation')} title={t(geometry.showConversation ? 'Expand browser' : 'Show conversation')} disabled={switchingDisabled} onClick={() => void change({ type: 'conversation', open: !geometry.showConversation })} icon={<MotionIcon name={geometry.showConversation ? 'maximize' : geometry.narrow ? 'message' : 'minimize'} />} /><Button size="xs" variant="ghost" className="motion-icon-button" aria-label={t('Close browser')} disabled={switchingDisabled} onClick={() => void change({ type: 'browser', open: false })} icon={<RiCloseLine className="motion-icon" />} /></div></div>
         <div className="motion-browser-address" hidden={presentation.embedded}>
           <div className="motion-browser-navigation">
             <Button size="xs" variant="ghost" type="button" className="motion-icon-button" aria-label={t('Reload page')} title={t('Reload page')} disabled={!activeArtifact || switchingDisabled} onClick={() => void reloadArtifact()} icon={<RiRefreshLine size={15} className="motion-icon" />} />

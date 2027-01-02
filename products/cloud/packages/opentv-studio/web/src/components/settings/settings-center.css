@@ -1363,7 +1363,7 @@
   color: var(--otv-text-1);
 }
 
-.otv-h3-reqs-tab[data-active='true'] {
+.otv-h3-reqs-tab[data-active] {
   background: var(--otv-elevated);
   color: var(--otv-text-1);
   font-weight: 600;

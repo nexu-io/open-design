@@ -1,6 +1,6 @@
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
-import { IconButton } from 'open-design-ui/icon-button';
+import { Modal } from 'open-design-ui/modal';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import {
   HTML_COMMUNITY_CATEGORY_META,
@@ -12,6 +12,7 @@ import {
 import '../../design/design.css';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
+import { RiCheckLine, RiCloseLine, RiFileCopyLine } from 'open-design-ui/icons';
 import { HtmlCommunityDetailModal } from '../html-community/HtmlCommunityDetailModal';
 import { HtmlCommunityUploadDialog } from '../html-community/HtmlCommunityUploadDialog';
 import { resolveHtmlCoverSrc } from '../html-community/HtmlItemThumb';
@@ -98,7 +99,7 @@ function ProfileFollowingPanel({ data, onUnfollow }: { data: HtmlUserProfileResp
               <Button key={cat} type="button" size="sm" variant="plain" className="om-profile-action-btn" onClick={() => onUnfollow({ category: cat })}>
                 <RemixIcon name={catMeta.fillIcon} size={12} />
                 <span>{t(label)}</span>
-                <RemixIcon name="close-line" size={12} />
+                <RiCloseLine size={12} />
               </Button>
             );
           })}
@@ -108,7 +109,7 @@ function ProfileFollowingPanel({ data, onUnfollow }: { data: HtmlUserProfileResp
           {topics.map(tp => (
             <Button key={tp} type="button" size="sm" variant="plain" className="om-profile-action-btn" onClick={() => onUnfollow({ topic: tp })}>
               <span>#{tp}</span>
-              <RemixIcon name="close-line" size={12} />
+              <RiCloseLine size={12} />
             </Button>
           ))}
         </FollowingCard>
@@ -118,7 +119,7 @@ function ProfileFollowingPanel({ data, onUnfollow }: { data: HtmlUserProfileResp
             <Button key={author.authorId} type="button" size="sm" variant="plain" className="om-profile-action-btn" onClick={() => onUnfollow({ authorId: author.authorId })}>
               <CreatorAvatar authorId={author.authorId} authorName={author.authorName} avatarUrl={author.authorAvatar} size="xs" />
               <span>{author.authorName}</span>
-              <RemixIcon name="close-line" size={12} />
+              <RiCloseLine size={12} />
             </Button>
           ))}
         </FollowingCard>
@@ -364,23 +365,49 @@ export function ProfilePage({
         />
 
         <div className="om-profile-toolbar">
-          <div className="om-profile-tabs" role="tablist">
-            {tabItems.map(entry => (
-              <Button key={entry.id} type="button" variant="plain" className="om-profile-tab" data-active={tab === entry.id || undefined} onClick={() => selectTab(entry.id)}>
-                <RemixIcon name={entry.icon} size={14} />
-                <span>{entry.label}</span>
-              </Button>
-            ))}
-          </div>
+          <Tabs
+            variant="text"
+            size="sm"
+            value={tab}
+            onValueChange={value => selectTab(value as ProfileTabId)}
+            className="gap-0"
+          >
+            <TabsList className="om-profile-tabs" aria-label={t('Profile sections')}>
+              {tabItems.map(entry => (
+                <TabsTrigger
+                  key={entry.id}
+                  value={entry.id}
+                  className="om-profile-tab"
+                  data-active={tab === entry.id ? 'true' : undefined}
+                >
+                  <RemixIcon name={entry.icon} size={14} />
+                  <span>{entry.label}</span>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
 
           {tab === 'links' && (
-            <div className="om-profile-filters" role="tablist">
-              {LINK_FILTER_OPTIONS.map(([key, label]) => (
-                <Button key={key} type="button" variant="plain" className="om-profile-filter-chip" data-active={linkFilter === key || undefined} onClick={() => setLinkFilter(key)}>
-                  {t(label)}
-                </Button>
-              ))}
-            </div>
+            <Tabs
+              variant="text"
+              size="sm"
+              value={linkFilter}
+              onValueChange={value => setLinkFilter(value as PublicationLinkFilter)}
+              className="gap-0"
+            >
+              <TabsList className="om-profile-filters" aria-label={t('Publication filters')}>
+                {LINK_FILTER_OPTIONS.map(([key, label]) => (
+                  <TabsTrigger
+                    key={key}
+                    value={key}
+                    className="om-profile-filter-chip"
+                    data-active={linkFilter === key ? 'true' : undefined}
+                  >
+                    {t(label)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
           )}
         </div>
 
@@ -459,31 +486,33 @@ export function ProfilePage({
         />
 
         {qrItem && (
-          <Dialog.Root open onOpenChange={next => { if (!next) setQrItem(null); }}>
-            <Dialog.Portal>
-              <Dialog.Backdrop className="om-design-dialog-backdrop om-html-dialog-backdrop" />
-              <Dialog.Popup className="om-profile-qr-dialog" aria-label={t('QR Code')}>
-                <div className="flex items-center justify-between gap-2">
-                  <Dialog.Title className="m-0 min-w-0 flex-1 truncate text-sm font-bold text-text-0">{qrItem.title}</Dialog.Title>
-                  <IconButton type="button" size="sm" variant="ghost" aria-label={t('Close')} onClick={() => setQrItem(null)} icon={<RemixIcon name="close-line" size={16} />} />
-                </div>
-                <div className="om-profile-qr-frame">
-                  <img src={qrItem.qrUrl} alt={t('Share QR code')} width={160} height={160} />
-                </div>
-                <div className="grid gap-1 text-center">
-                  <span className="text-xs font-medium text-text-0">{t('Scan to open on mobile')}</span>
-                  <span className="truncate font-mono text-xs text-text-muted" title={qrItem.url}>{qrItem.url}</span>
-                </div>
-                <div className="flex items-center justify-end gap-2">
-                  <Button type="button" size="md" variant="plain" className="om-profile-action-btn" onClick={() => void copyShareUrl(qrItem.url, 'qr-dialog')}>
-                    <RemixIcon name={copiedId === 'qr-dialog' ? 'check-line' : 'file-copy-line'} size={13} />
-                    <span>{t(copiedId === 'qr-dialog' ? 'Copied' : 'Copy')}</span>
-                  </Button>
-                  <Button type="button" size="md" variant="primary" onClick={() => setQrItem(null)}>{t('Done')}</Button>
-                </div>
-              </Dialog.Popup>
-            </Dialog.Portal>
-          </Dialog.Root>
+          <Modal
+            open
+            size="sm"
+            className="translate-none om-profile-qr-dialog"
+            title={qrItem.title}
+            labels={{ close: t('Close') }}
+            onOpenChange={next => { if (!next) setQrItem(null); }}
+            footer={
+              <>
+                <Button type="button" size="md" variant="plain" className="om-profile-action-btn" onClick={() => void copyShareUrl(qrItem.url, 'qr-dialog')}>
+                  {copiedId === 'qr-dialog' ? <RiCheckLine size={13} /> : <RiFileCopyLine size={13} />}
+                  <span>{t(copiedId === 'qr-dialog' ? 'Copied' : 'Copy')}</span>
+                </Button>
+                <Button type="button" size="md" variant="primary" onClick={() => setQrItem(null)}>{t('Done')}</Button>
+              </>
+            }
+          >
+            <div className="grid gap-3.5" aria-label={t('QR Code')}>
+              <div className="om-profile-qr-frame">
+                <img src={qrItem.qrUrl} alt={t('Share QR code')} width={160} height={160} />
+              </div>
+              <div className="grid gap-1 text-center">
+                <span className="text-xs font-medium text-text-0">{t('Scan to open on mobile')}</span>
+                <span className="truncate font-mono text-xs text-text-muted" title={qrItem.url}>{qrItem.url}</span>
+              </div>
+            </div>
+          </Modal>
         )}
       </div>
     </div>

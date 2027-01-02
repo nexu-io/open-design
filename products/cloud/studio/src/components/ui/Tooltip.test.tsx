@@ -7,6 +7,7 @@
 import React, { act, Profiler } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanupMounted, mountHost } from "./mountHost.testHelpers";
+import { Modal } from "open-design-ui/modal";
 import { Tooltip } from "./Tooltip";
 
 afterEach(cleanupMounted);
@@ -350,4 +351,49 @@ it("mounts a closed tooltip in a single render pass without an extra layout upda
   );
 
   expect(onRender).toHaveBeenCalledTimes(1);
+});
+
+it("portals standard tooltips inside .om-od-modal-shell dialogs and keeps z-200 above standard ODUI modals", async () => {
+  mountHost(
+    <Modal open title="Shell modal" footer={null} className="om-od-modal-shell">
+      <Tooltip label="Modal action" delay={0}>
+        <button type="button" data-testid="shell-modal-tip-trigger">Action</button>
+      </Tooltip>
+    </Modal>,
+  );
+  // Let Base UI Dialog finish its initial focus management before focusing the tooltip trigger.
+  await settle();
+  await settle();
+  const trigger = document.body.querySelector<HTMLButtonElement>('[data-testid="shell-modal-tip-trigger"]')!;
+  const panel = document.body.querySelector<HTMLElement>('[data-slot="modal-panel"].om-od-modal-shell')!;
+  act(() => trigger.focus());
+  await settle();
+
+  const tip = bubble();
+  expect(tip?.textContent).toBe("Modal action");
+  expect(panel.contains(tip)).toBe(true);
+  const positioner = tip?.closest<HTMLElement>('[data-slot="tooltip-positioner"]');
+  expect(positioner?.className).toContain("z-200");
+});
+
+it("keeps tooltips inside standard ODUI modals outside the scrolling panel at z-200", async () => {
+  mountHost(
+    <Modal open title="Standard modal" footer={null}>
+      <Tooltip label="Standard modal hint" delay={0}>
+        <button type="button" data-testid="standard-modal-tip-trigger">Info</button>
+      </Tooltip>
+    </Modal>,
+  );
+  await settle();
+  await settle();
+  const trigger = document.body.querySelector<HTMLButtonElement>('[data-testid="standard-modal-tip-trigger"]')!;
+  const panel = document.body.querySelector<HTMLElement>('[data-slot="modal-panel"]')!;
+  act(() => trigger.focus());
+  await settle();
+
+  const tip = bubble();
+  expect(tip?.textContent).toBe("Standard modal hint");
+  expect(panel.contains(tip)).toBe(false);
+  const positioner = tip?.closest<HTMLElement>('[data-slot="tooltip-positioner"]');
+  expect(positioner?.className).toContain("z-200");
 });

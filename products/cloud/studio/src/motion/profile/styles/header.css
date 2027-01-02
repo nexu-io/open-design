@@ -13,7 +13,7 @@
 :root[data-motion-ui][data-motion-studio] :is(
   .om-profile-shell,
   .om-profile-qr-dialog
-) [data-slot="icon-button"] {
+) [data-slot="button"][data-icon-only="true"] {
   display: inline-flex;
   align-items: center;
   justify-content: center;

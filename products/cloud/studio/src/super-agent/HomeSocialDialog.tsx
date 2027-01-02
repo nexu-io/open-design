@@ -1,13 +1,12 @@
-import { useId, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useId, useState } from 'react';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import {
   findOptionalNoteField,
   type SocialTemplateCard,
 } from '../../../shared/social-templates';
-import { useDialogBehavior } from '../components/ui/useDialogBehavior';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiCloseLine } from 'open-design-ui/icons';
 
 function cssAspectRatio(raw: string): string {
   const parts = raw.split(':').map(Number);
@@ -33,7 +32,6 @@ export function HomeSocialDialog({
 }) {
   const { t } = useI18n();
   const [idea, setIdea] = useState('');
-  const containerRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const hintId = useId();
   const noteField = findOptionalNoteField(card.inputForm);
@@ -41,21 +39,22 @@ export function HomeSocialDialog({
   const hintText = card.inputForm.submitHint || card.summary;
   const ctaLabel = card.inputForm.ctaLabel || t('Remix this look');
 
-  useDialogBehavior({ open: true, containerRef, onClose });
-
-  return createPortal(
-    <div
-      className="om-hub-lightbox-backdrop"
-      ref={containerRef}
-      tabIndex={-1}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      onClick={event => {
-        if (event.target === event.currentTarget) onClose();
+  return (
+    <Modal
+      open
+      title={card.title}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={open => {
+        if (!open) onClose();
       }}
     >
-      <div className="om-hub-lightbox-shell">
+      <div
+        className="om-hub-lightbox-shell w-[min(1240px,calc(100vw-32px))]!"
+        onClick={event => {
+          if (event.target === event.currentTarget) onClose();
+        }}
+      >
         <div className="om-hub-lightbox">
           <img className="om-hub-lightbox-aura" src={card.coverUrl} alt="" aria-hidden="true" />
           <div className="om-hub-lightbox-stage">
@@ -90,7 +89,7 @@ export function HomeSocialDialog({
                 aria-label={t('Close')}
                 onClick={onClose}
               >
-                <RemixIcon name="close-line" size={18} />
+                <RiCloseLine size={18} />
               </Button>
             </div>
             <div className="om-hub-lightbox-heading">
@@ -134,7 +133,6 @@ export function HomeSocialDialog({
           </aside>
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }

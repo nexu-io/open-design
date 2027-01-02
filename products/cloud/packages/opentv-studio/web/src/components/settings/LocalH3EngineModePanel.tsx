@@ -1,5 +1,7 @@
 import RiFlashlightLine from 'open-design-ui/icons/flashlight-line';
+import { Badge } from 'open-design-ui/badge';
 import { Button } from 'open-design-ui/button';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import type { LocalH3DoctorReport } from '@shared/types';
 import type { LocalH3EngineModeCopy } from '../../i18n/local-h3';
 
@@ -29,44 +31,38 @@ export function LocalH3EngineModePanel({
           <RiFlashlightLine size={13} aria-hidden="true" className="otv-accent-text" />
           <span>{engineCopy.sectionTitle}</span>
         </span>
-        <div className="otv-h3-reqs-tabs" role="tablist" aria-label={engineCopy.sectionTitle}>
-          <Button
-            type="button"
-            variant="plain"
-            role="tab"
-            aria-selected={!isNcnnSelected}
-            data-testid="local-h3-mode-standard"
-            data-active={!isNcnnSelected ? 'true' : undefined}
-            className="otv-h3-reqs-tab"
-            onClick={() => onSelectMode('standard')}
-          >
-            {!isNcnnDefault && report.canRunLocally && <span className="otv-h3-reqs-dot" aria-hidden="true" />}
-            <span>
-              {report.hardware.platform === 'darwin'
-                ? engineCopy.standardTabMac
-                : engineCopy.standardTabOther}
-            </span>
-          </Button>
-          <Button
-            type="button"
-            variant="plain"
-            role="tab"
-            aria-selected={isNcnnSelected}
-            data-testid="local-h3-mode-h3-ncnn"
-            data-active={isNcnnSelected ? 'true' : undefined}
-            className="otv-h3-reqs-tab"
-            onClick={() => onSelectMode('h3-ncnn')}
-          >
-            {isNcnnDefault && <span className="otv-h3-reqs-dot" aria-hidden="true" />}
-            <span>{engineCopy.ncnnTab}</span>
-            <span
-              className="otv-badge otv-badge-cyan"
-              style={{ fontSize: 'var(--od-text-xs)', padding: '0 var(--od-space-5)' }}
+        <Tabs
+          variant="text"
+          size="mini"
+          value={isNcnnSelected ? 'h3-ncnn' : 'standard'}
+          onValueChange={(value) => onSelectMode(value as 'standard' | 'h3-ncnn')}
+        >
+          <TabsList className="otv-h3-reqs-tabs" aria-label={engineCopy.sectionTitle}>
+            <TabsTrigger
+              value="standard"
+              data-testid="local-h3-mode-standard"
+              className="otv-h3-reqs-tab"
             >
-              {engineCopy.ncnnTag}
-            </span>
-          </Button>
-        </div>
+              {!isNcnnDefault && report.canRunLocally && <span className="otv-h3-reqs-dot" aria-hidden="true" />}
+              <span>
+                {report.hardware.platform === 'darwin'
+                  ? engineCopy.standardTabMac
+                  : engineCopy.standardTabOther}
+              </span>
+            </TabsTrigger>
+            <TabsTrigger
+              value="h3-ncnn"
+              data-testid="local-h3-mode-h3-ncnn"
+              className="otv-h3-reqs-tab"
+            >
+              {isNcnnDefault && <span className="otv-h3-reqs-dot" aria-hidden="true" />}
+              <span>{engineCopy.ncnnTab}</span>
+              <Badge variant="info" size="sm">
+                {engineCopy.ncnnTag}
+              </Badge>
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
       </div>
 
       <div

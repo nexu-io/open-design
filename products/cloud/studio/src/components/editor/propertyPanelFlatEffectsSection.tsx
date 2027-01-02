@@ -1,4 +1,5 @@
 import { Button } from "open-design-ui/button";
+import { Tabs, TabsList, TabsTrigger } from "open-design-ui/tabs";
 import { useI18n } from "../../i18n/I18n";
 import { useEffect, useState } from "react";
 import {
@@ -363,29 +364,34 @@ export function FlatEffectsSection({
 
       {catalogOpen && (
         <div data-flat-effects-catalog="true" className="space-y-2">
-          <div
-            role="tablist"
-            aria-label={t("Effect families")}
-            className="grid grid-cols-4 gap-px overflow-hidden border border-panel-hairline bg-panel-hairline"
+          <Tabs
+            variant="text"
+            size="mini"
+            value={catalogGroup}
+            onValueChange={(next) => setCatalogGroup(String(next))}
+            className="contents"
           >
-            {EFFECT_GROUPS.map((group) => (
-              <button
-                key={group.label}
-                type="button"
-                role="tab"
-                aria-selected={catalogGroup === group.label}
-                data-flat-effect-group={group.label}
-                onClick={() => setCatalogGroup(group.label)}
-                className={`min-h-[25px] min-w-0 truncate bg-panel-bg px-2 text-[9px] ${
-                  catalogGroup === group.label
-                    ? "font-medium text-accent-ink"
-                    : "text-panel-text-4 hover:text-panel-text-1"
-                }`}
-              >
-                {t(group.label)}
-              </button>
-            ))}
-          </div>
+            <TabsList
+              aria-label={t("Effect families")}
+              activateOnFocus
+              className="grid grid-cols-4 items-stretch gap-px overflow-hidden border border-panel-hairline bg-panel-hairline"
+            >
+              {EFFECT_GROUPS.map((group) => (
+                <TabsTrigger
+                  key={group.label}
+                  value={group.label}
+                  data-flat-effect-group={group.label}
+                  className={`block min-h-6 min-w-0 truncate rounded-none bg-panel-bg px-2 py-0 text-center text-2xs/normal ${
+                    catalogGroup === group.label
+                      ? "font-medium text-accent-ink data-active:text-accent-ink"
+                      : "font-normal text-panel-text-4 hover:text-panel-text-1"
+                  }`}
+                >
+                  {t(group.label)}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
           {EFFECT_GROUPS.filter((group) => group.label === catalogGroup).map((group) => (
             <section key={group.label} className="space-y-1" role="tabpanel">
               <div className={FLAT_PREVIEW_GRID}>

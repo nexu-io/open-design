@@ -106,7 +106,7 @@ function LegacyRelatedTemplatePreviews({ templates, panel, onSelect, wide = fals
         <TemplatePoster template={item} /><span className={styles.relatedCaption}>{item.title}{wide && <small>{item.authorName || item.author || item.brand}{item.duration != null ? ` · ${t('{value}s', { value: Number(item.duration.toFixed(1)) })}` : ''}</small>}</span>
       </PreviewCard.Trigger>)}</div>
     </section>
-    <PreviewCard.Portal container={section.current?.closest('dialog')}>
+    <PreviewCard.Portal container={section.current?.closest<HTMLElement>('dialog, [data-slot="modal-panel"]') ?? undefined}>
       <PreviewCard.Positioner anchor={anchor} side={compact || wide ? 'top' : 'left'} sideOffset={20} collisionPadding={16}
         positionMethod="fixed" collisionAvoidance={{ side: compact || wide ? 'flip' : 'none', align: 'shift' }} className={`${POPUP_LAYER} ${styles.relatedPreviewPositioner}`}>
         <PreviewCard.Popup className={`${styles.relatedPreview} ${floatingMotion('duration-open')}`} aria-label={payload?.title}>
@@ -163,7 +163,7 @@ function RelatedTemplateShelf({ templates, currentTemplate, detailView, onSelect
   const labels = [purpose, motion].filter((value): value is string => Boolean(value));
   const context = labels.length ? labels.map(value => t(value)).join(' · ')
     : currentTemplate ? t('Similar purpose or motion') : undefined;
-  return <section ref={element => { scroller.current = element?.closest('dialog') ?? element; }} className={`om-gallery-results ${styles.relatedShelf}`} aria-label={t('Similar templates')}>
+  return <section ref={element => { scroller.current = element?.closest<HTMLElement>('dialog, [data-template-preview], [data-motion-template-library]') ?? element; }} className={`om-gallery-results ${styles.relatedShelf}`} aria-label={t('Similar templates')}>
     <header className={styles.relatedHeading}><h3>{t('Similar templates')}</h3>{context && <p>{context}</p>}</header>
     <div ref={masonry} className="om-gallery-masonry">{visible.map((template, index) => <TemplateGalleryCard key={template.id}
       template={template} active={active.has(template.id)} onPriority={setPriority} onSelect={item => onSelect(item, index + 1)} />)}</div>

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
-import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import { planMediaEntitlement } from '../../../../shared/account-plan';
 import { classifyBalanceGateAudience } from '../../../../shared/plan-audience';
 import { directAttributedBillingUrl } from '../../../../shared/product-identity';
@@ -248,6 +248,7 @@ export function MonetizationGateModal() {
   const recoveredNotifiedRef = useRef(false);
   const closeTimerRef = useRef<number | null>(null);
   const popupRef = useRef<HTMLDivElement | null>(null);
+  const escapeDismissRef = useRef(false);
   const activeGateRef = useRef<MonetizationGateRequest | null>(null);
   const initializedGateRef = useRef<MonetizationGateRequest | null>(null);
   activeGateRef.current = gate;
@@ -547,6 +548,28 @@ export function MonetizationGateModal() {
       clearTimer();
     };
   }, [gate, polling, pollCycle, recovered, checkEntitlementNow]);
+
+  useEffect(() => {
+    if (!gate) return;
+    escapeDismissRef.current = false;
+    popupRef.current?.focus();
+    let escapeResetTimer: number | null = null;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        escapeDismissRef.current = true;
+        if (escapeResetTimer !== null) window.clearTimeout(escapeResetTimer);
+        escapeResetTimer = window.setTimeout(() => {
+          escapeDismissRef.current = false;
+          escapeResetTimer = null;
+        }, 0);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      if (escapeResetTimer !== null) window.clearTimeout(escapeResetTimer);
+    };
+  }, [gate]);
 
   if (!gate) return null;
 
@@ -861,26 +884,36 @@ export function MonetizationGateModal() {
           : t('Upgrade plan');
 
   return (
-    <Dialog.Root open onOpenChange={(open, details) => { if (!open) handleDismiss(details.reason === 'escape-key' ? 'escape_key' : 'backdrop'); }}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="om-mg-backdrop" />
-        <Dialog.Popup
-          ref={popupRef}
-          tabIndex={-1}
-          initialFocus={popupRef}
-          className="om-mg-popup"
-          data-paid={isTeamMemberBillingBlocked ? undefined : 'true'}
-          data-role-notice={isTeamMemberBillingBlocked ? 'team-member' : undefined}
-          data-campaign={campaign ? 'year-end' : undefined}
-          data-testid={`${gate.kind}-gate-dialog`}
-        >
-          <header className="om-mg-head">
-            <div className="om-mg-head-title">
-              <span className="om-mg-head-icon" data-tone={isPastDue ? 'danger' : undefined} aria-hidden="true">
-                <RemixIcon name={headerIconName} size={15} />
-              </span>
-              <Dialog.Title className="om-mg-title">{title}</Dialog.Title>
-            </div>
+    <Modal
+      open
+      title={title}
+      labels={{ close: t('Dismiss') }}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={(open) => {
+        if (!open) {
+          const viaEscape = escapeDismissRef.current;
+          escapeDismissRef.current = false;
+          handleDismiss(viaEscape ? 'escape_key' : 'backdrop');
+        }
+      }}
+    >
+      <div
+        ref={popupRef}
+        tabIndex={-1}
+        className="om-mg-popup relative! top-auto! left-auto! transform-none! translate-none!"
+        data-paid={isTeamMemberBillingBlocked ? undefined : 'true'}
+        data-role-notice={isTeamMemberBillingBlocked ? 'team-member' : undefined}
+        data-campaign={campaign ? 'year-end' : undefined}
+        data-testid={`${gate.kind}-gate-dialog`}
+      >
+        <header className="om-mg-head">
+          <div className="om-mg-head-title">
+            <span className="om-mg-head-icon" data-tone={isPastDue ? 'danger' : undefined} aria-hidden="true">
+              <RemixIcon name={headerIconName} size={15} />
+            </span>
+            <h2 className="om-mg-title">{title}</h2>
+          </div>
             <div className="om-mg-head-end">
               <Button variant="plain" type="button" className="om-mg-close" aria-label={t('Close')} onClick={() => handleDismiss('close_button')}>
                 <RiCloseLine size={16} />
@@ -1040,8 +1073,7 @@ export function MonetizationGateModal() {
               </>
             ))}
           </footer>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+      </div>
+    </Modal>
   );
 }

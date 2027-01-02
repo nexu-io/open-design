@@ -116,7 +116,7 @@ export function BrandFilmstrip({ brand, items, selectedId, progress, playing, re
             </span>
             <strong>{item.title}</strong>
           </BaseTooltip.Trigger>
-          <BaseTooltip.Portal container={rail.current?.closest('dialog') ?? undefined}>
+          <BaseTooltip.Portal container={rail.current?.closest<HTMLElement>('dialog, [data-slot="modal-panel"]') ?? undefined}>
             <BaseTooltip.Positioner side="top" sideOffset={12} collisionPadding={16} className={POPUP_LAYER}>
               <BaseTooltip.Popup role="tooltip" aria-label={t('Enlarged preview of {title}', { title: item.title })} className={`${popupSurface} ${styles.reelPeek}`} data-reduced={reduced || undefined}>
                 <div className={styles.reelPeekMedia}><TemplatePoster template={item} eager /></div>

@@ -1,12 +1,11 @@
 import { DramaPricingTable, type ComparisonInput } from './DramaPricingTable';
-import { Dialog } from '@base-ui/react/dialog';
 import './workflowAppsStage.css';
 import { Button, buttonClasses, buttonSizes } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
 import type { WorkflowAppRunRecord } from '../../../shared/workflow-apps';
 import { Checkbox } from '../components/ui/Checkbox';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiDownload2Line } from 'open-design-ui/icons';
 import { DramaResilientImage } from './DramaResilientImage';
 import {
   buildExportTreePreview,
@@ -103,7 +102,7 @@ export function DramaAdModals({
                   download
                   onClick={() => onExportModalOpenChange(false)}
                 >
-                  <RemixIcon name="download-2-line" size={13} />
+                  <RiDownload2Line size={13} />
                   <span>{t('Download .zip')}</span>
                 </a>
               )}
@@ -136,21 +135,28 @@ export function DramaAdModals({
         </div>
       </Modal>
 
-      <Dialog.Root open={Boolean(lightboxUrl)} onOpenChange={(open) => { if (!open) onCloseLightbox(); }}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="od-wa-dialog-backdrop" />
-          <Dialog.Popup className="od-wa-lightbox-popup" aria-label={t('Zoom preview')}>
-            {lightboxUrl && (
-              <DramaResilientImage
-                src={lightboxUrl}
-                alt={t('Zoom preview')}
-                className="od-wa-lightbox-img"
-                onClick={onCloseLightbox}
-              />
-            )}
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Modal
+        open={Boolean(lightboxUrl)}
+        onOpenChange={(open) => { if (!open) onCloseLightbox(); }}
+        title={t('Zoom preview')}
+        labels={{ close: t('Dismiss') }}
+        footer={null}
+        className="om-od-modal-shell"
+      >
+        <div
+          className="od-wa-lightbox-popup relative! top-auto! left-auto! transform-none! translate-none!"
+          aria-label={t('Zoom preview')}
+        >
+          {lightboxUrl && (
+            <DramaResilientImage
+              src={lightboxUrl}
+              alt={t('Zoom preview')}
+              className="od-wa-lightbox-img"
+              onClick={onCloseLightbox}
+            />
+          )}
+        </div>
+      </Modal>
     </>
   );
 }

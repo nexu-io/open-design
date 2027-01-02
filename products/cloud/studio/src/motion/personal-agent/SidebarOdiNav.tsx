@@ -5,7 +5,7 @@ import { OdiMark } from '../../../../packages/design-system/react/OdiMark';
 import { DEFAULT_PERSONAL_AGENT_NAME } from '../../../../shared/personal-agent';
 import { Tooltip } from '../../components/ui/Tooltip';
 import { useI18n } from '../../i18n/I18n';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiPauseFill } from 'open-design-ui/icons';
 import { preloadWorkspacePage } from '../../router/lazyPages';
 import { useV2RouteContext } from '../../router/V2RouteContext';
 import { useIsKnownCloudGuest } from '../../utils/cloudRuntime';
@@ -146,7 +146,7 @@ export function SidebarOdiNav({
           <span className="om-app-sidebar-odi-status" data-status={odiStatus} aria-hidden="true">
             {odiStatus === 'paused' ? (
               <span className="om-app-sidebar-odi-pause">
-                <RemixIcon name="pause-fill" size={9} />
+                <RiPauseFill size={9} />
               </span>
             ) : odiStatus === 'waiting' ? (
               <>

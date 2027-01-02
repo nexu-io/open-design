@@ -14,7 +14,7 @@ import {
 } from '../../../shared/workflow-apps';
 import { DramaDelivery, DramaSection, DramaSettings } from './DramaDelivery';
 import { useI18n } from '../i18n/I18n';
-import { RemixIcon } from '../icons/RemixIcons';
+import { RiDownload2Line, RiErrorWarningLine, RiLoader4Line, RiRefreshLine, RiTimeLine } from 'open-design-ui/icons';
 import {
   clampPercent,
   clipSummary,
@@ -218,7 +218,7 @@ export function DramaAdStagePanel({
       variant="secondary"
       size="sm"
       type="button"
-      icon={<RemixIcon name="refresh-line" size={12} />}
+      icon={<RiRefreshLine size={12} />}
       disabled={!selectedVideoModel || recoveringClips || retryingClips || Boolean(retryWarning) || !canHandleFailures || retry.loading}
       onClick={() => requestShot(selectedRun, firstFailedShot.index, true)}
     >
@@ -334,7 +334,7 @@ export function DramaAdStagePanel({
                   variant="primary"
                   size="sm"
                   type="button"
-                  icon={<RemixIcon name="refresh-line" size={12} />}
+                  icon={<RiRefreshLine size={12} />}
                   onClick={() => onRetryStitch(selectedRun)}
                 >
                   {t('Retry stitch (free)')}
@@ -359,7 +359,7 @@ export function DramaAdStagePanel({
           </div>
           {concurrencyQueuedCount > 0 && (
             <div className="od-wa-shots-concurrency-note" role="status">
-              <RemixIcon name="time-line" size={13} />
+              <RiTimeLine size={13} />
               <span>
                 {t('Waiting for an available concurrency slot — clips will render sequentially without needing to resubmit.')}
               </span>
@@ -367,7 +367,7 @@ export function DramaAdStagePanel({
           )}
           {(retryWarning || (runError && !onlyUnconfirmed)) && (selectedRun.status === 'failed' || errCount > 0) && (
             <div className="od-wa-shot-banner-err">
-              <RemixIcon name="error-warning-line" size={14} />
+              <RiErrorWarningLine size={14} />
               <span>{retryWarning || runError}</span>
             </div>
           )}
@@ -433,7 +433,7 @@ export function DramaAdStagePanel({
                 <div className="od-wa-shot-progress">
                   <div className="od-wa-shot-progress-row">
                     <span className="od-wa-shot-progress-label">
-                      <RemixIcon name="loader-4-line" size={12} className="od-wa-spin" />
+                      <RiLoader4Line size={12} className="od-wa-spin" />
                       <span>
                         {isPendingActive
                           ? t('Queued for submission...')
@@ -458,7 +458,7 @@ export function DramaAdStagePanel({
               )}
               {isErr && (
                 <div className="od-wa-shot-err" role="alert">
-                  <RemixIcon name="error-warning-line" size={13} />
+                  <RiErrorWarningLine size={13} />
                   <span>{shotError || t('Video generation failed')}</span>
                 </div>
               )}
@@ -469,7 +469,7 @@ export function DramaAdStagePanel({
                     className="od-wa-dl-link"
                     download
                   >
-                    <RemixIcon name="download-2-line" size={12} />
+                    <RiDownload2Line size={12} />
                     <span>{dramaMediaLabel(shot.label, t)}</span>
                   </a>
                 )}
@@ -478,7 +478,7 @@ export function DramaAdStagePanel({
                     variant="secondary"
                     size="sm"
                     type="button"
-                    icon={<RemixIcon name="refresh-line" size={12} />}
+                    icon={<RiRefreshLine size={12} />}
                     disabled={!canReroll(shot)}
                     onClick={() => requestShot(selectedRun, shot.index)}
                   >
@@ -572,7 +572,7 @@ export function DramaAdStagePanel({
                 {otherAssets.map(artifact => (
                   <a key={artifact.slot} href={workflowArtifactDownloadUrl(activeSlug, selectedRun.runId, artifact.slot, true)}
                     className="od-wa-dl-link" download>
-                    <RemixIcon name="download-2-line" size={13} />
+                    <RiDownload2Line size={13} />
                     {dramaMediaLabel(artifact.label, t)}
                   </a>
                 ))}

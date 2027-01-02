@@ -1,6 +1,7 @@
 import {
   forwardRef,
-  useEffect,
+  useCallback,
+  useRef,
   type CSSProperties,
   type FormEventHandler,
   type HTMLAttributes,
@@ -9,9 +10,8 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { Input as OduiInput, type InputProps as OduiInputProps } from 'open-design-ui/input';
-import { workbenchHost } from '../platform/hosted-runtime';
+import { Modal } from 'open-design-ui/modal';
 
 const CONTROL_STYLE: CSSProperties = {
   display: 'block',
@@ -93,25 +93,49 @@ export function Dialog({
   onSubmit,
   children,
 }: DialogProps) {
-  useEffect(() => {
-    if (!closeOnEscape || !onClose) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [closeOnEscape, onClose]);
-
   const panelClass = className ? `od-cloud-dialog ${className}` : 'od-cloud-dialog';
+  const modalPanelRef = useRef<HTMLElement | null>(null);
+  const originalLabelledByRef = useRef<string | null>(null);
+  const originalDescribedByRef = useRef<string | null>(null);
+
+  const syncModalSemantics = useCallback(
+    (node: HTMLElement | null) => {
+      if (node) {
+        const panel = node.closest<HTMLElement>('[data-slot="modal-panel"]');
+        modalPanelRef.current = panel;
+        if (panel) {
+          if (originalLabelledByRef.current === null) {
+            originalLabelledByRef.current = panel.getAttribute('aria-labelledby');
+          }
+          if (originalDescribedByRef.current === null) {
+            originalDescribedByRef.current = panel.getAttribute('aria-describedby');
+          }
+          panel.setAttribute('role', role);
+          if (ariaLabelledBy) panel.setAttribute('aria-labelledby', ariaLabelledBy);
+          else if (originalLabelledByRef.current) panel.setAttribute('aria-labelledby', originalLabelledByRef.current);
+          if (ariaDescribedBy) panel.setAttribute('aria-describedby', ariaDescribedBy);
+          else if (originalDescribedByRef.current) panel.setAttribute('aria-describedby', originalDescribedByRef.current);
+        }
+      } else if (modalPanelRef.current) {
+        modalPanelRef.current.setAttribute('role', 'dialog');
+        if (originalLabelledByRef.current) {
+          modalPanelRef.current.setAttribute('aria-labelledby', originalLabelledByRef.current);
+        }
+        if (originalDescribedByRef.current) {
+          modalPanelRef.current.setAttribute('aria-describedby', originalDescribedByRef.current);
+        }
+        modalPanelRef.current = null;
+        originalLabelledByRef.current = null;
+        originalDescribedByRef.current = null;
+      }
+    },
+    [role, ariaLabelledBy, ariaDescribedBy],
+  );
 
   const content =
     as === 'form' ? (
       <form
-        role={role}
-        aria-modal="true"
+        ref={syncModalSemantics}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         className={panelClass}
@@ -122,8 +146,7 @@ export function Dialog({
       </form>
     ) : (
       <div
-        role={role}
-        aria-modal="true"
+        ref={syncModalSemantics}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}
         className={panelClass}
@@ -133,21 +156,19 @@ export function Dialog({
       </div>
     );
 
-  const dialogTheme = workbenchHost()?.theme ?? 'dark';
-  const backdrop = (
-    <div
-      data-theme={dialogTheme}
-      className="od-cloud-surface od-cloud-dialog-backdrop"
-      onClick={() => onClose?.()}
+  return (
+    <Modal
+      open
+      title={role === 'alertdialog' ? 'Alert' : 'Dialog'}
+      footer={null}
+      className="od-cloud-modal od-cloud-modal-shell"
+      onOpenChange={next => {
+        if (!next && closeOnEscape) onClose?.();
+      }}
     >
       {content}
-    </div>
+    </Modal>
   );
-
-  if (typeof document !== 'undefined' && document.body) {
-    return createPortal(backdrop, document.body);
-  }
-  return backdrop;
 }
 
 export function DialogTitle({ className, ...props }: HTMLAttributes<HTMLHeadingElement>) {

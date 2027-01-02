@@ -4,6 +4,7 @@ import { SessionActions } from '../contexts/SessionActions';
 import { embeddedEditors } from '../gameHostBoundary/editor';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
+import { Tabs, TabsList, TabsTrigger } from 'open-design-ui/tabs';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   NEW_VIEWER_TAB_ID,
@@ -217,29 +218,34 @@ export function GameStudioTopbar({
     <header className="om-sa-viewer-toolbar om-sa-game-studio-bar" data-game-studio>
       <div className="om-sa-game-studio-views">
         {active && expanded && gameTrigger && <span ref={gameTrigger} className="om-sa-sidebar-trigger-host" />}
-        <div className="om-sa-game-studio-tabs" role="tablist" aria-label={t('Game Studio views')}>
-          {visibleTabs.map(tab => {
-            const isActive = activeView === tab.id;
-            return (
-              <Tooltip key={tab.id} label={t(tab.label)}>
-                <Button
-                  variant="plain"
-                  type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  aria-label={t(tab.label)}
-                  className="om-sa-game-studio-tab"
-                  data-tab-id={tab.id}
-                  data-active={isActive || undefined}
-                  onClick={() => onSelectStudioTab(tab.id)}
-                >
-                  <RemixIcon name={tab.icon} size={14} />
-                  <span className="om-sa-game-tab-label">{t(tab.label)}</span>
-                </Button>
-              </Tooltip>
-            );
-          })}
-        </div>
+        <Tabs
+          variant="text"
+          size="mini"
+          value={activeView}
+          onValueChange={next => onSelectStudioTab(next as GameStudioTabId)}
+          className="contents"
+        >
+          <TabsList className="om-sa-game-studio-tabs" aria-label={t('Game Studio views')} activateOnFocus>
+            {visibleTabs.map(tab => {
+              const isActive = activeView === tab.id;
+              return (
+                <Tooltip key={tab.id} label={t(tab.label)}>
+                  <TabsTrigger
+                    value={tab.id}
+                    aria-label={t(tab.label)}
+                    className="om-sa-game-studio-tab"
+                    data-tab-id={tab.id}
+                    data-active={isActive || undefined}
+                    onClick={isActive ? () => onSelectStudioTab(tab.id) : undefined}
+                  >
+                    <RemixIcon name={tab.icon} size={14} />
+                    <span className="om-sa-game-tab-label">{t(tab.label)}</span>
+                  </TabsTrigger>
+                </Tooltip>
+              );
+            })}
+          </TabsList>
+        </Tabs>
         {activeView === 'preview' && (embeddedEditors || !['web', 'motion-project', 'design-project'].includes(activeArtifact?.kind ?? '')) && (
           <>
             <Tooltip label={t('Reload')}>

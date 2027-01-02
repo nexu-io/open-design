@@ -24,6 +24,7 @@ import { parseProjectIdFromHash } from '../utils/projectRouting';
 import type { WorkspaceRoute } from './workspaceRouting';
 import isMobile from 'ismobilejs';
 import { Button } from 'open-design-ui/button';
+import { Modal } from 'open-design-ui/modal';
 import type { SkillCategory } from './skillCategories';
 import { useProjectArchives } from './ProjectArchives';
 import type { GalleryTemplate } from '../../../shared/catalog';
@@ -1468,24 +1469,28 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
             </div>
           )}
           {showMobileNavigation && (
-            <Dialog.Root open={appSidebarDrawerOpen} onOpenChange={setAppSidebarDrawerOpen}>
-              <Dialog.Portal>
-                <Dialog.Backdrop className="hf-overlay-backdrop" />
-                <Dialog.Popup
-                  className="om-app-sidebar-drawer"
-                  aria-label={t('Application navigation')}
-                  onKeyDown={event => event.stopPropagation()}
-                >
-                  <AppSidebar
-                    {...sidebarProps}
-                    inDrawer
-                    showMediaShortcuts={isBrowseFullWidth}
-                    onCollapse={() => setAppSidebarDrawerOpen(false)}
-                    onAfterNavigate={() => setAppSidebarDrawerOpen(false)}
-                  />
-                </Dialog.Popup>
-              </Dialog.Portal>
-            </Dialog.Root>
+            <Modal
+              open={appSidebarDrawerOpen}
+              onOpenChange={setAppSidebarDrawerOpen}
+              title={t('Application navigation')}
+              labels={{ close: t('Dismiss') }}
+              footer={null}
+              className="om-od-modal-shell inset-0! top-0! left-0! translate-none! w-screen! h-dvh! max-w-none! max-h-none! pointer-events-none"
+            >
+              <div
+                className="om-app-sidebar-drawer pointer-events-auto"
+                aria-label={t('Application navigation')}
+                onKeyDown={event => { if (event.key !== 'Escape') event.stopPropagation(); }}
+              >
+                <AppSidebar
+                  {...sidebarProps}
+                  inDrawer
+                  showMediaShortcuts={isBrowseFullWidth}
+                  onCollapse={() => setAppSidebarDrawerOpen(false)}
+                  onAfterNavigate={() => setAppSidebarDrawerOpen(false)}
+                />
+              </div>
+            </Modal>
           )}
           <div className="om-app-stage">
             {cloudWeb && <AuthRecoveryNotice

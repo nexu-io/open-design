@@ -1,6 +1,6 @@
 import { Button } from 'open-design-ui/button';
 import type { ChannelPlatform, ChannelSummary } from '../../../../shared/channels';
-import { RemixIcon } from '../../icons/RemixIcons';
+import { RiAddLine, RiCheckLine, RiInformationLine, RiShieldCheckLine } from 'open-design-ui/icons';
 import { ChannelPlatformIcon } from '../ChannelPlatformIcon';
 import { CLOUD_PLATFORM_SPECS } from './channelSettingsConfig';
 import type { PairingDeepLink } from './useChannelPairingDeepLink';
@@ -57,11 +57,11 @@ export function ChannelPlatformCatalogGrid({
               </span>
               {isConnected ? (
                 <span className="om-channel-catalog-status" data-connected="true" aria-label={t('{count} connected', { count: existingCount })}>
-                  <RemixIcon name="check-line" size={14} />
+                  <RiCheckLine size={14} />
                   {existingCount > 1 && <span>{existingCount}</span>}
                 </span>
               ) : (
-                <RemixIcon name="add-line" size={16} className="om-channel-catalog-plus" />
+                <RiAddLine size={16} className="om-channel-catalog-plus" />
               )}
             </Button>
           </article>
@@ -89,7 +89,7 @@ export function ChannelPairingHandoffBanner({
       data-matched={matchedChannel ? 'true' : 'false'}
     >
       <div className="om-channel-feedback-lead">
-        <RemixIcon name={matchedChannel ? 'shield-check-line' : 'information-line'} size={16} />
+        {matchedChannel ? <RiShieldCheckLine size={16} /> : <RiInformationLine size={16} />}
         <p>
           {matchedChannel
             ? (deepLink.pairingCode

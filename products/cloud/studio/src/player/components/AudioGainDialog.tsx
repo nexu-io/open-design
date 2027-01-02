@@ -1,9 +1,9 @@
 import { Button } from "open-design-ui/button";
 import { InputNumber } from "open-design-ui/input-number";
+import { Modal } from "open-design-ui/modal";
 import { useI18n } from "../../i18n/I18n";
 import { getCachedCloudDisklessMode } from "../../utils/cloudRuntime";
 import { useLayoutEffect, useRef, useEffect, useMemo, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
 import { audioGainToDb } from "@hyperframes/core/audio-gain";
 import type { TimelineElement } from "../store/timelineElement";
 import { previewScriptWritePending, subscribePreviewScriptWrites } from "../previewReloading";
@@ -195,19 +195,20 @@ export function AudioGainDialog({
     );
   };
 
-  return createPortal(
-    <div
-      className="fixed inset-0 z-[300] flex items-center justify-center bg-black/50"
-      onPointerDown={(event) => event.target === event.currentTarget && onClose()}
+  return (
+    <Modal
+      open
+      title={t(AUDIO_GAIN_LABEL)}
+      footer={null}
+      className="om-od-modal-shell"
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
     >
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={t(AUDIO_GAIN_LABEL)}
-        className="w-[340px] rounded-md border border-neutral-700 bg-neutral-900 p-4 text-xs text-neutral-200 shadow-xl"
+        className="w-85 rounded-md border border-neutral-700 bg-neutral-900 p-4 text-xs text-neutral-200 shadow-xl"
         onKeyDown={(event) => {
-          event.stopPropagation();
-          if (event.key === "Escape") onClose();
+          if (event.key !== "Escape") event.stopPropagation();
           if (event.key !== "Enter") return;
           event.preventDefault();
           void apply();
@@ -239,7 +240,7 @@ export function AudioGainDialog({
         <div className="mt-4 flex justify-end gap-2">
           <Button variant="plain"
             type="button"
-            className="rounded px-3 py-1 text-neutral-300 hover:bg-neutral-800"
+            className="rounded-sm px-3 py-1 text-neutral-300 hover:bg-neutral-800"
             onClick={onClose}
           >
             {t("Cancel")}</Button>
@@ -247,15 +248,14 @@ export function AudioGainDialog({
             type="button"
             disabled={!canApply}
             autoFocus
-            className="rounded bg-blue-500 px-3 py-1 text-white disabled:opacity-40"
+            className="rounded-sm bg-blue-500 px-3 py-1 text-white disabled:opacity-40"
             onClick={() => void apply()}
           >
             {measuring ? t("measuring…") : t("OK")}
           </Button>
         </div>
       </div>
-    </div>,
-    document.body,
+    </Modal>
   );
 }
 
