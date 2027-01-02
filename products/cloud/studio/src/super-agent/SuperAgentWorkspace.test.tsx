@@ -6273,7 +6273,15 @@ it.each(['game route', 'pinned bookmark', 'reskin tile'] as const)('copies the o
   expect(chat.artifacts[0].projectId).toBe('second-trial-copy');
 });
 
-it('copies a cloud trial and sends AI hero drawing as the copy conversation\'s first turn', async () => {
+it.each([false, true])('copies a cloud trial and sends AI hero drawing as the copy conversation\'s first turn (lost response: %s)', async lost => {
+  const publish = (workspaceId: string) => {
+    bindChatAccount({ state: 'signed-in', userId: 'first', activeWorkspace: { id: workspaceId } } as Parameters<typeof bindChatAccount>[0]);
+    setPrivateSwrIdentity({ userId: 'first', workspaceId });
+  };
+  if (lost) {
+    publish('shared');
+    onTestFinished(() => setPrivateSwrIdentity(null));
+  }
   setCachedCloudDisklessMode(true);
   setCloudAuthHint('authenticated');
   onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
@@ -6307,14 +6315,15 @@ it('copies a cloud trial and sends AI hero drawing as the copy conversation\'s f
     if (url === `${SUPER_AGENT_API}/chats/${chat.id}`) return Response.json({ conversation: chat });
     if (url.endsWith('/turn') && init?.method === 'POST') {
       turns.push(JSON.parse(String(init.body)));
+      if (lost && turns.length === 1) throw new TypeError('Lost response');
       return Response.json({ conversation: chat });
     }
     return fallback(input, init);
   });
   onTestFinished(() => { globalThis.fetch = fallback; });
   // The route follows the conversation the workspace opens, as the app shell does.
-  function Routed() {
-    const [chatId, setChatId] = useState<string | null>(null);
+  function Routed({ initial = null }: { initial?: string | null }) {
+    const [chatId, setChatId] = useState<string | null>(initial);
     return (
       <SuperAgentWorkspace active chatId={chatId} requestedMode="game" requestedGameId={chatId ? undefined : card.id}
         onChatIdChange={id => setChatId(id)} onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
@@ -6331,7 +6340,9 @@ it('copies a cloud trial and sends AI hero drawing as the copy conversation\'s f
   });
   await act(async () => heroAi.click());
   await act(async () => document.querySelectorAll<HTMLButtonElement>('[data-testid="remix-hero-example"]')[0]!.click());
-  await submitTrialDrawing(document.querySelector<HTMLButtonElement>('[data-testid="remix-hero-generate"]')!);
+  const draw = document.querySelector<HTMLButtonElement>('[data-testid="remix-hero-generate"]')!;
+  if (lost) await act(async () => draw.click());
+  else await submitTrialDrawing(draw);
   await flush();
   await flush();
   await vi.waitFor(() => expect(turns).toHaveLength(1));
@@ -6339,6 +6350,15 @@ it('copies a cloud trial and sends AI hero drawing as the copy conversation\'s f
   expect(turns[0].attachments).toEqual([expect.objectContaining({ kind: 'game-project', id: copy.id })]);
   expectTrialSubmissionOwner(chat.id);
   expect(chat.artifacts[0].projectId).toBe(copy.id);
+  if (!lost) return;
+  await act(async () => publish('other'));
+  expect(container.textContent).not.toContain('Draw a new hero');
+  await act(async () => root.render(null));
+  publish('shared');
+  await act(async () => root.render(<I18nProvider initialLocale="en"><Routed initial={chat.id} /></I18nProvider>));
+  await vi.waitFor(() => expect(getComposerEditor().textContent).toContain('Draw a new hero'));
+  await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+  await vi.waitFor(() => expect(turns).toEqual([turns[0], turns[0]]));
 });
 
 it('sends a blank-template brief to the cloud Agent without creating a game first (OPEND-6489)', async () => {

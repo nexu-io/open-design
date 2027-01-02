@@ -451,6 +451,25 @@ describe('useScenarioRun', () => {
     expect(fetch.mock.calls.map(([, init]) => parsePhase1Call(init).command)).toEqual(['get', 'update_run', 'get']);
   });
 
+  it('keeps identical polls stable but shows job progress at the same revision', async () => {
+    const run = makeRun();
+    const job = { jobId: 'job-1', state: 'running', phase: 'preparing', modality: 'image', model: 'fixture' } as const;
+    run.steps['product-images'].iterations.push({
+      id: ITER_ID_1, number: 1, source: 'generated', createdAt: 0, inputs: [], outputs: [], job,
+    });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run }));
+    let latest!: UseScenarioRunResult;
+    renderHook({ scenarioId: 'black-friday', runId: run.id, active: false, locale: 'en',
+      t: msg => msg, onRunCreated: vi.fn(), onToast: vi.fn() }, value => { latest = value; });
+    await act(async () => {});
+    const initial = latest;
+    await act(async () => latest.refresh());
+    expect(latest).toBe(initial);
+    run.steps['product-images'].iterations[0].job = { ...job, phase: 'rendering' };
+    await act(async () => latest.refresh());
+    expect(latest.run?.steps['product-images'].iterations[0].job?.phase).toBe('rendering');
+  });
+
   it('surfaces a newly failed media job once without repeating the toast on refresh', async () => {
     let responseRun = makeRun();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => jsonResponse({ run: responseRun }));

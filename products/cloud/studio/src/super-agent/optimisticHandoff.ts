@@ -23,6 +23,7 @@ import {
   ownsHandoff,
   type PendingSuperAgentHandoffEntry,
 } from '../motion/superAgentHandoff';
+import type { TurnRetry } from './chatSend';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 
 export type SuperAgentPendingSubmission = {
@@ -44,7 +45,7 @@ type QueuedAutoSendHandoff = Omit<PendingSuperAgentHandoffEntry, 'id'> & {
   inFlight: boolean;
 };
 
-export type SuperAgentDraftSeed = {
+export type SuperAgentDraftSeed = TurnRetry & {
   restoreOnly?: boolean;
   attachments?: SuperAgentResourceAttachment[];
   submission?: SuperAgentHandoffPayload['submission'];
@@ -73,13 +74,18 @@ export function buildHandoffDraftSeed(
   id: number,
   payload: SuperAgentHandoffPayload,
   includeGameBrief = false,
+  turn?: SuperAgentTurnInput,
 ): SuperAgentDraftSeed {
   return {
     id,
     text: payload.prompt,
-    ...(payload.preserveExistingText ? { preserveExistingText: true } : {}),
+    ...(payload.preserveExistingText && !turn ? { preserveExistingText: true } : {}),
     submission: payload.submission,
     ...(payload.requestId ? { requestId: payload.requestId } : {}),
+    ...(turn && {
+      requestId: turn.requestId, retryTurn: turn,
+      retryCreate: { title: payload.title, initialArtifact: payload.initialArtifact },
+    }),
     ...(includeGameBrief && payload.gameBriefRequestId ? { gameBriefRequestId: payload.gameBriefRequestId } : {}),
     ...(payload.hiddenInstructions ? { hiddenInstructions: payload.hiddenInstructions } : {}),
     ...(payload.contextTags?.length ? { contextTags: payload.contextTags } : {}),
@@ -160,11 +166,15 @@ function handoffToPendingSubmission(entry: {
   };
 }
 
-export function recoverRejectedHandoff(route: string, entry: QueuedAutoSendHandoff, error: unknown) {
+export function recoverRejectedHandoff(route: string, entry: QueuedAutoSendHandoff, error: unknown, turn?: SuperAgentTurnInput) {
   const { payload, ownerEpoch } = entry;
   const target = workspaceHandoffTarget(error, payload.submission, ownerEpoch);
   if (!target && !accountMismatch(error) && ownsHandoff(entry)) return;
-  const draft = { ...buildHandoffDraftSeed(0, payload), attachments: payload.attachments };
+  const draft = {
+    ...buildHandoffDraftSeed(0, payload, false, target ? undefined : turn),
+    attachments: payload.attachments,
+    ...(target && { requestId: undefined }),
+  };
   const verified = holdRejectedDraft(route, draft, target);
   return verified ? { ...draft, submission: verified } : 'held';
 }

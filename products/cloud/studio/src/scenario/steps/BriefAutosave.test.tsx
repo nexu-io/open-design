@@ -5,6 +5,8 @@ import { ScenarioError, ScenarioRuns, scenarioOperation, type ScenarioHost } fro
 import type { ScenarioReceipt } from '../../../../src/contracts/scenario-store';
 import { useScenarioRun, type UseScenarioRunResult } from '../useScenarioRun';
 import { ScenarioStudioView } from '../ScenarioStudioView';
+import { ScenarioAgentModeView } from '../ScenarioAgentModeView';
+import { findUpstreamScript } from './mediaStepParams';
 import { BriefStep } from './BriefStep';
 import { createStepProps, mountStep, setFieldValue } from './stepTestHelpers';
 
@@ -19,7 +21,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function editor(studio = false) {
+async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influencer' = 'black-friday') {
   vi.useFakeTimers();
   const records = new Map<string, Record<string, unknown>>();
   const receipts = new Map<string, ScenarioReceipt>();
@@ -33,48 +35,67 @@ async function editor(studio = false) {
     bundles: {} as never,
   });
   const create = async (requestId: string) => (await runs.create({
-    requestId, scenarioId: 'black-friday', brief: { productName: 'Original' },
+    requestId, scenarioId, brief: scenarioId === 'black-friday' ? { productName: 'Original' } : {},
   })).run.id;
   const a = await create('first');
   const b = await create('second');
   let state = 'queued';
   const assets = vi.fn(async () => ({ job: { id: 'job', state } }));
-  const host = { assets } as ScenarioHost;
+  const host = {
+    assets,
+    resolveAsset: async () => ({ asset: { id: 'tote', modality: 'image' }, version: { id: 'v1' } }),
+  } as ScenarioHost;
   const calls: string[] = [];
-  const network = { delay: '', lose: false, release: Promise.withResolvers<void>() };
+  const network = { delay: '', lose: false as boolean | 'body', holdResponse: false, release: Promise.withResolvers<void>() };
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
     const request = JSON.parse(String(init.body)).arguments.scenario;
     calls.push(request.command);
     if (network.delay === request.command) await network.release.promise;
+    let response: Response;
     try {
-      const result = await scenarioOperation(runs, request, host);
-      if (network.lose) {
-        network.lose = false;
-        throw new TypeError('Response lost');
-      }
-      return Response.json(result);
+      response = Response.json(await scenarioOperation(runs, request, host));
     } catch (error) {
       if (!(error instanceof ScenarioError)) throw error;
-      return Response.json({ error: error.message }, { status: 400 });
+      response = Response.json({ error: error.message }, { status: 400 });
     }
+    if (network.lose) {
+      const lost = network.lose;
+      network.lose = false;
+      if (lost === 'body') return new Response(null);
+      if (network.holdResponse) await network.release.promise;
+      throw new TypeError('Response lost');
+    }
+    return response;
   });
-  const { props } = createStepProps('black-friday', 'brief');
+  const copy = vi.fn(async () => true);
   const onToast = vi.fn();
   let api!: UseScenarioRunResult;
-  function Editor({ runId }: { runId: string }) {
-    api = useScenarioRun({ scenarioId: 'black-friday', runId, active: true, locale: 'en',
+  function Editor({ runId, mode }: { runId: string; mode?: 'studio' | 'agent' }) {
+    api = useScenarioRun({ scenarioId, runId, active: true, locale: 'en',
       t: message => message, onRunCreated: vi.fn(), onToast });
     if (api.loading || api.run?.id !== runId) return null;
-    if (studio) return <ScenarioStudioView scenario={api.scenario} run={api.run} api={api} toast={props.toast}
+    const { props } = createStepProps(scenarioId, 'brief', { run: api.run });
+    if (mode === 'agent') return <ScenarioAgentModeView scenario={api.scenario} run={api.run} api={api} toast={props.toast}
+      activeStep={props.step} briefSaveRef={{ current: null }} integration={null} poolItems={[]} highlightedIds={new Set()}
+      onRefresh={api.refresh} onAddPoolItems={vi.fn()} onUpdatePoolItem={vi.fn()} onRemovePoolItem={vi.fn()}
+      onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onExportBundle={vi.fn()} exportingBundle={false}
+      onCopySummaryJson={vi.fn()} onCopyAgentPrompt={copy} onOpenMcp={vi.fn()} onOpenStep={vi.fn()} onSwitchToManual={vi.fn()} />;
+    if (studio || mode === 'studio') return <ScenarioStudioView scenario={api.scenario} run={api.run} api={api} toast={props.toast}
       poolItems={[]} onAddPoolItems={vi.fn()} onRemovePoolItem={vi.fn()} onOpenDesignProject={vi.fn()}
-      onOpenMotionProject={vi.fn()} onCopyAgentPrompt={vi.fn()} onExportBundle={vi.fn()} exportingBundle={false} onOpenMcp={vi.fn()} />;
+      onOpenMotionProject={vi.fn()} onCopyAgentPrompt={copy} onExportBundle={vi.fn()} exportingBundle={false} onOpenMcp={vi.fn()} />;
     return <BriefStep {...props} run={api.run} api={api} renderExportMenu={() => null} />;
   }
   const mounted = await mountStep(<Editor runId={a} />);
   const field = () => mounted.container.querySelector<HTMLInputElement>(studio ? '.om-studio-fields input' : '#brief-black-friday-productName')!;
   const stored = async () => (await runs.get(a)).run;
+  const click = (label: string) => act(async () => {
+    [...mounted.container.querySelectorAll('button')].find(button => button.textContent?.includes(label))!.click();
+  });
   return {
-    network, calls, field, stored, onToast, assets, unmount: mounted.unmount,
+    network, calls, click, field, stored, onToast, assets, copy, unmount: mounted.unmount,
+    container: mounted.container,
+    api: () => api,
+    mode: (mode: 'studio' | 'agent') => mounted.rerender(<Editor runId={a} mode={mode} />),
     visible: () => api.run?.brief.productName,
     busy: (intent: string) => api.busy.has(intent),
     async reopen() {
@@ -83,9 +104,7 @@ async function editor(studio = false) {
     },
     type: (text: string) => act(async () => { field().focus(); setFieldValue(field(), text); }),
     blur: () => act(async () => field().blur()),
-    version: () => act(async () => {
-      [...mounted.container.querySelectorAll('button')].find(button => button.textContent?.includes('Save version'))!.click();
-    }),
+    version: () => click('Save version'),
     advance: (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); }),
     change: async (brief: Record<string, string>) => runs.updateBrief({
       runId: a, expectedRevision: (await stored()).revision, brief, requestId: 'remote',
@@ -223,5 +242,218 @@ it.each(['refresh', 'server'])('keeps a competing edit until explicitly saved af
       await page.advance(850);
       expect((await page.stored()).brief.productName).toBe('Local again');
     }
+  } finally { await page.unmount(); }
+});
+
+for (const studio of [false, true]) {
+  it.each([
+    { length: 0, timing: 'after loss' },
+    { length: 1, timing: 'pending' },
+    { length: 70, timing: 'generation' },
+    { length: 4000, timing: 'lost body' },
+  ])(`persists a $length-character replacement in ${studio ? 'Studio' : 'BriefStep'} ($timing)`, async ({ length, timing }) => {
+    const page = await editor(studio);
+    try {
+      if (timing === 'generation') await act(async () => { await page.generate(); });
+      page.network.lose = timing === 'lost body' ? 'body' : true;
+      page.network.holdResponse = timing === 'pending';
+      await page.type('First');
+      await page.advance(850);
+      expect((await page.stored()).brief.productName).toBe('First');
+      const replacement = 'x'.repeat(length);
+      await page.type(replacement);
+      if (timing === 'generation') await page.sync('completed');
+      if (timing === 'pending') {
+        await page.refresh();
+        await page.advance(850);
+        await act(async () => page.network.release.resolve());
+      }
+      await page.advance(850);
+      expect((await page.stored()).brief.productName).toBe(replacement);
+      await page.blur();
+      await page.reopen();
+      expect(page.field().value).toBe(replacement);
+      expect(page.onToast).not.toHaveBeenCalled();
+    } finally { await page.unmount(); }
+  });
+}
+
+it('uses a confirmed autosave as the base if someone else restores the original text', async () => {
+  const page = await editor();
+  try {
+    page.network.lose = true;
+    await page.type('First');
+    await page.advance(850);
+    await page.type('Second');
+    await page.refresh();
+    await page.change({ productName: 'Original' });
+    await page.refresh();
+    await page.advance(850);
+    expect((await page.stored()).brief.productName).toBe('Original');
+    expect(page.field().value).toBe('Second');
+    expect(page.onToast).toHaveBeenCalledTimes(1);
+  } finally { await page.unmount(); }
+});
+
+it.each(['Second', 'Original'])('recognizes the first unanswered save even after submitting %s', async replacement => {
+  const page = await editor();
+  try {
+    for (const value of ['First', replacement]) {
+      page.network.lose = true;
+      await page.type(value);
+      await page.advance(850);
+    }
+    expect((await page.stored()).brief.productName).toBe('First');
+    await page.type('Third');
+    await page.advance(850);
+    expect((await page.stored()).brief.productName).toBe('Third');
+    expect(page.onToast).not.toHaveBeenCalled();
+  } finally { await page.unmount(); }
+});
+
+it('tracks unanswered autosaves per field and protects a competing edit', async () => {
+  const page = await editor();
+  try {
+    await page.click('All fields');
+    const fill = (values: Record<string, string>) => act(async () => {
+      for (const [key, value] of Object.entries(values)) {
+        setFieldValue(page.container.querySelector<HTMLInputElement>(`#brief-black-friday-${key}`)!, value);
+      }
+    });
+    page.network.lose = true;
+    await fill({ productName: 'First', promoCode: 'OLD', salePrice: '19' });
+    await page.advance(850);
+    await fill({ productName: 'Second', promoCode: 'SALE', salePrice: '15' });
+    await page.refresh();
+    page.network.lose = true;
+    await page.advance(850);
+    expect((await page.stored()).brief.productName).toBe('Second');
+    const latest = { productName: 'Third', promoCode: 'NEW', salePrice: '' };
+    await fill(latest);
+    await page.advance(850);
+    expect((await page.stored()).brief).toMatchObject(latest);
+    await fill({ productName: 'Fourth' });
+    await page.change({ productName: 'First' });
+    await page.advance(850);
+    expect((await page.stored()).brief.productName).toBe('First');
+    expect(page.onToast).toHaveBeenCalledTimes(1);
+  } finally { await page.unmount(); }
+});
+
+it.each(['Restore', 'Copy', 'Retry'])('%s handles an existing brief conflict', async action => {
+  const page = await editor();
+  try {
+    if (action === 'Restore') await page.version();
+    await page.type('Local');
+    await page.change({ productName: 'Remote' });
+    await page.blur();
+    expect(page.onToast).toHaveBeenCalledTimes(1);
+    if (action === 'Copy') {
+      await page.mode('agent');
+      await act(async () => page.container.querySelector<HTMLButtonElement>('.om-agent-copy-primary')!.click());
+      expect((await page.stored()).brief.productName).toBe('Remote');
+      expect(page.copy).not.toHaveBeenCalled();
+    } else {
+      if (action === 'Restore') await page.click('Restore');
+      await page.mode('studio');
+      if (action === 'Retry') await page.click('Retry');
+      expect((await page.stored()).brief.productName).toBe(action === 'Restore' ? 'Original' : 'Local');
+      expect(page.container.querySelector('[data-brief-save="error"]')).toBeNull();
+    }
+  } finally { await page.unmount(); }
+});
+
+it('keeps the handoff poll running across identical job snapshots', async () => {
+  const page = await editor(true);
+  try {
+    await act(async () => { await page.generate(); });
+    await page.click('make with Agent');
+    expect(page.copy).toHaveBeenCalledTimes(1);
+    const initial = page.api();
+    for (const ms of [2500, 2500, 2500, 500]) await page.advance(ms);
+    expect(page.calls.filter(command => command === 'sync')).toHaveLength(4);
+    expect(page.api().run).toBe(initial.run);
+    expect(page.api().busy).toBe(initial.busy);
+  } finally { await page.unmount(); }
+});
+
+it.each(['script', 'brief'])('supersedes a lost %s version only after another save', async kind => {
+  const script = kind === 'script';
+  const page = await editor(false, script ? 'ai-influencer' : 'black-friday');
+  try {
+    if (script) await page.click('Write or generate script');
+    const type = (value: string) => script ? act(async () => {
+      setFieldValue(page.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Episode script"]')!, value);
+    }) : page.type(value);
+    const save = () => page.click(script ? 'Save script version' : 'Save version');
+    await type('A');
+    await page.advance(850);
+    page.network.lose = true;
+    await save();
+    await page.refresh();
+    expect((await page.stored()).steps.brief.iterations).toHaveLength(1);
+    await type('B');
+    await save();
+    await type('A');
+    await save();
+    await page.reopen();
+    const run = await page.stored();
+    const { iterations, activeIterationId } = run.steps.brief;
+    expect(iterations).toHaveLength(3);
+    expect(activeIterationId).toBe(iterations[2].id);
+    expect(iterations[2].outputs[0]).toMatchObject(script ? { text: 'A' } : { values: { productName: 'A' } });
+    if (script) expect(findUpstreamScript(run)).toBe('A');
+  } finally { await page.unmount(); }
+});
+
+it('replays a lost version and a lost generation independently', async () => {
+  const page = await editor();
+  try {
+    page.network.lose = true;
+    await act(async () => { await expect(page.generate()).rejects.toThrow('Response lost'); });
+    await page.refresh();
+    page.network.lose = true;
+    await page.version();
+    await page.reopen();
+    await act(async () => {
+      await page.api().mutate('brief-revision', 'add_iteration', {
+        stepId: 'product-images', iteration: { source: 'manual', outputs: [] },
+      });
+    });
+    await page.version();
+    await act(async () => { await page.generate(); });
+    expect(page.assets).toHaveBeenCalledTimes(1);
+    expect((await page.stored()).steps.brief.iterations).toHaveLength(1);
+  } finally { await page.unmount(); }
+});
+
+it('imports a live asset after removing an import whose response was lost', async () => {
+  const page = await editor();
+  try {
+    const add = () => page.api().mutate<{ poolItemIds: string[] }>('add-pool', 'add_pool', {
+      items: [{ source: 'workspace', ref: { type: 'asset', assetId: 'tote', versionId: 'v1' } }],
+    });
+    page.network.lose = true;
+    await act(async () => { await expect(add()).rejects.toThrow('Response lost'); });
+    await page.refresh();
+    const removed = (await page.stored()).pool[0].id;
+    await act(async () => { await page.api().mutate('remove-pool', 'remove_pool', { poolItemId: removed }); });
+    await act(async () => {
+      const { poolItemIds } = await add();
+      expect(poolItemIds).toEqual((await page.stored()).pool.map(item => item.id));
+      expect(poolItemIds[0]).not.toBe(removed);
+    });
+  } finally { await page.unmount(); }
+});
+
+it('retries a committed setter without reporting a conflict', async () => {
+  const page = await editor();
+  try {
+    const rename = () => page.api().mutate('rename-run', 'update_run', { changes: { title: 'New' } });
+    page.network.lose = true;
+    await act(async () => { await expect(rename()).rejects.toThrow('Response lost'); });
+    await act(async () => { await rename(); });
+    expect(page.api().run?.title).toBe('New');
+    expect(page.onToast).not.toHaveBeenCalled();
   } finally { await page.unmount(); }
 });
