@@ -1,5 +1,6 @@
 import { withCommentFileDeletion, type CommentFileDeletion } from '../../collab/comment-file-deletion.js';
 import { injectMotionSourcePlayer, isMotionVideoComposition, markMotionHostedPreview, MOTION_PREVIEW_OUTPUT_HEADER } from '@open-design/contracts/runtime/motion-source-player';
+import { SNAPSHOT_IMAGE_INLINER } from '@open-design/contracts/runtime/snapshot-image-inliner';
 import { createHash, randomUUID } from 'node:crypto';
 import { trackedCommentFilePaths } from '../../collab/local-comment-files.js';
 import { CommentPreparationError, prepareCommentIdentity } from '../../services/comment-preparation.js';
@@ -1536,11 +1537,17 @@ const URL_PREVIEW_SNAPSHOT_BRIDGE = `<script data-od-url-snapshot-bridge>
     var originals = originalRoot.querySelectorAll('*');
     var clones = cloneRoot.querySelectorAll('*');
     var count = Math.min(originals.length, clones.length, 3500);
+    var images = [];
     for (var i = 0; i < count; i++){
       copyComputedStyle(originals[i], clones[i]);
       syncElementState(originals[i], clones[i]);
+      if (originals[i].localName === 'img' && originals[i].naturalWidth > 0 && originals[i].currentSrc) {
+        images.push({ url: originals[i].currentSrc, clone: clones[i] });
+      }
     }
+    return images;
   }
+  ${SNAPSHOT_IMAGE_INLINER}
   // Must run AFTER pruneHiddenSnapshotNodes: prune pairs originalRoot/cloneRoot
   // querySelectorAll('*') lists by index, so removing clone nodes (scripts,
   // links) before it shifts every later clone under the wrong original and the
@@ -1559,13 +1566,17 @@ const URL_PREVIEW_SNAPSHOT_BRIDGE = `<script data-od-url-snapshot-bridge>
     }
     // HTML tolerates attribute names XML rejects (@click, :href, {shorthand}).
     // One such attribute anywhere makes the whole foreignObject SVG unparseable,
-    // so drop any attribute whose name is not a valid XML Name.
+    // so drop invalid names and colon-prefixed HTML attributes without a
+    // namespace (e.g. Mailchimp's mc:edit). Keep namespaced SVG attributes.
     var XML_NAME = /^[A-Za-z_][A-Za-z0-9_.-]*(?::[A-Za-z_][A-Za-z0-9_.-]*)?$/;
     var all = cloneRoot.querySelectorAll('*');
     for (var e = 0; e < all.length; e++) {
       var attrs = all[e].attributes;
       for (var a = attrs.length - 1; a >= 0; a--) {
-        if (!XML_NAME.test(attrs[a].name)) all[e].removeAttribute(attrs[a].name);
+        var attr = attrs[a];
+        if (!XML_NAME.test(attr.name) || (!attr.namespaceURI && attr.name.includes(':'))) {
+          all[e].removeAttributeNode(attr);
+        }
       }
     }
   }
@@ -1640,7 +1651,7 @@ const URL_PREVIEW_SNAPSHOT_BRIDGE = `<script data-od-url-snapshot-bridge>
       return samples > 8;
     } catch (_) { return false; }
   }
-  function renderSnapshot(id){
+  async function renderSnapshot(id){
     var w = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
     var h = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
     var dpr = window.devicePixelRatio || 1;
@@ -1649,10 +1660,11 @@ const URL_PREVIEW_SNAPSHOT_BRIDGE = `<script data-od-url-snapshot-bridge>
     var docH = Math.max(h, document.documentElement.scrollHeight || 0, document.body ? document.body.scrollHeight : 0);
     var clone = document.documentElement.cloneNode(true);
     clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-    inlineSnapshotStyles(document.documentElement, clone);
+    var images = inlineSnapshotStyles(document.documentElement, clone);
     pruneHiddenSnapshotNodes(document.documentElement, clone);
     stripSnapshotResources(clone);
     var scroll = scrollOffset();
+    await inlineSnapshotImages(clone, images);
     var cloneBody = clone.querySelector('body');
     var rootStyle = clone.getAttribute('style') || '';
     var bodyStyle = cloneBody ? cloneBody.getAttribute('style') || '' : '';
@@ -1692,7 +1704,10 @@ const URL_PREVIEW_SNAPSHOT_BRIDGE = `<script data-od-url-snapshot-bridge>
   window.addEventListener('message', function(ev){
     var data = ev && ev.data;
     if (!data || data.type !== 'od:snapshot' || !data.id) return;
-    waitForImages().then(function(){ renderSnapshot(String(data.id)); });
+    var id = String(data.id);
+    waitForImages().then(function(){ return renderSnapshot(id); }).catch(function(err){
+      window.parent.postMessage({ type: 'od:snapshot:result', id: id, error: String(err && err.message || err) }, '*');
+    });
   });
 })();
 </script>`;

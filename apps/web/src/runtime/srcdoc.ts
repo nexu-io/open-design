@@ -1,5 +1,6 @@
 import { buildPreviewStorageBridge } from './preview-storage';
 import { injectMotionSourcePlayer, markMotionHostedPreview } from '@open-design/contracts/runtime/motion-source-player';
+import { SNAPSHOT_IMAGE_INLINER } from '@open-design/contracts/runtime/snapshot-image-inliner';
 /**
  * Wrap an artifact's HTML for a sandboxed iframe. Corresponds to
  * buildSrcdoc in packages/runtime/src/index.ts — the reference version also
@@ -714,11 +715,17 @@ function injectSnapshotBridge(doc: string): string {
     var originals = originalRoot.querySelectorAll('*');
     var clones = cloneRoot.querySelectorAll('*');
     var count = Math.min(originals.length, clones.length, 3500);
+    var images = [];
     for (var i = 0; i < count; i++){
       copyComputedStyle(originals[i], clones[i]);
       syncElementState(originals[i], clones[i]);
+      if (originals[i].localName === 'img' && originals[i].naturalWidth > 0 && originals[i].currentSrc) {
+        images.push({ url: originals[i].currentSrc, clone: clones[i] });
+      }
     }
+    return images;
   }
+  ${SNAPSHOT_IMAGE_INLINER}
   // Must run AFTER pruneHiddenSnapshotNodes: prune pairs originalRoot/cloneRoot
   // querySelectorAll('*') lists by index, so removing clone nodes (scripts,
   // links) before it shifts every later clone under the wrong original and the
@@ -737,13 +744,17 @@ function injectSnapshotBridge(doc: string): string {
     }
     // HTML tolerates attribute names XML rejects (@click, :href, {shorthand}).
     // One such attribute anywhere makes the whole foreignObject SVG unparseable,
-    // so drop any attribute whose name is not a valid XML Name.
+    // so drop invalid names and colon-prefixed HTML attributes without a
+    // namespace (e.g. Mailchimp's mc:edit). Keep namespaced SVG attributes.
     var XML_NAME = /^[A-Za-z_][A-Za-z0-9_.-]*(?::[A-Za-z_][A-Za-z0-9_.-]*)?$/;
     var all = cloneRoot.querySelectorAll('*');
     for (var e = 0; e < all.length; e++) {
       var attrs = all[e].attributes;
       for (var a = attrs.length - 1; a >= 0; a--) {
-        if (!XML_NAME.test(attrs[a].name)) all[e].removeAttribute(attrs[a].name);
+        var attr = attrs[a];
+        if (!XML_NAME.test(attr.name) || (!attr.namespaceURI && attr.name.includes(':'))) {
+          all[e].removeAttributeNode(attr);
+        }
       }
     }
   }
@@ -828,26 +839,26 @@ function injectSnapshotBridge(doc: string): string {
   // Rasterize the current view (or the whole document, when opts.full) via an
   // SVG <foreignObject>. Returns a Promise so it can be reused by both the
   // od:snapshot message handler AND the export-capture bridge (image export /
-  // PDF) — the foreignObject path is fast and never blocks on external
-  // image network loads the way a DOM-cloning rasterizer does.
-  function captureSnapshot(opts){
+  // PDF). Image fetches are best-effort and time-bounded.
+  async function captureSnapshot(opts){
     opts = opts || {};
+    var w = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
+    var h = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
+    var dpr = window.devicePixelRatio || 1;
+    var bgColor = snapshotBackgroundColor();
+    var docW = Math.max(w, document.documentElement.scrollWidth || 0, document.body ? document.body.scrollWidth : 0);
+    var docH = Math.max(h, document.documentElement.scrollHeight || 0, document.body ? document.body.scrollHeight : 0);
+    var full = !!opts.full;
+    var capW = full ? docW : w;
+    var capH = full ? docH : h;
+    var scroll = full ? { x: 0, y: 0 } : scrollOffset();
+    var clone = document.documentElement.cloneNode(true);
+    clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+    var images = inlineSnapshotStyles(document.documentElement, clone);
+    pruneHiddenSnapshotNodes(document.documentElement, clone);
+    stripSnapshotResources(clone);
+    await inlineSnapshotImages(clone, images);
     return new Promise(function(resolve, reject){
-      var w = Math.max(1, window.innerWidth || document.documentElement.clientWidth || 1);
-      var h = Math.max(1, window.innerHeight || document.documentElement.clientHeight || 1);
-      var dpr = window.devicePixelRatio || 1;
-      var bgColor = snapshotBackgroundColor();
-      var docW = Math.max(w, document.documentElement.scrollWidth || 0, document.body ? document.body.scrollWidth : 0);
-      var docH = Math.max(h, document.documentElement.scrollHeight || 0, document.body ? document.body.scrollHeight : 0);
-      var full = !!opts.full;
-      var capW = full ? docW : w;
-      var capH = full ? docH : h;
-      var clone = document.documentElement.cloneNode(true);
-      clone.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
-      inlineSnapshotStyles(document.documentElement, clone);
-      pruneHiddenSnapshotNodes(document.documentElement, clone);
-      stripSnapshotResources(clone);
-      var scroll = full ? { x: 0, y: 0 } : scrollOffset();
       var cloneBody = clone.querySelector('body');
       var rootStyle = clone.getAttribute('style') || '';
       var bodyStyle = cloneBody ? cloneBody.getAttribute('style') || '' : '';

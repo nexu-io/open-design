@@ -346,6 +346,51 @@ describe('buildSrcdoc', () => {
     expect(srcdoc).not.toContain('snapshot too large');
   });
 
+  it('produces valid snapshot SVG with responsive images and email-template attributes', async () => {
+    const selectedImage = 'https://preview.example/detail.png';
+    const markup = `<main mc:edit="image">
+      <picture><source srcset="/detail.png"><img src="/fallback.png" srcset="/detail.png 2x"></picture>
+      <svg><defs><path id="icon" d="M 0 0 H 10"/></defs><use xlink:href="#icon"/></svg>
+    </main>`;
+    const dom = new JSDOM(buildSrcdoc(markup), { runScripts: 'dangerously', pretendToBeVisual: true });
+    try {
+      const { window } = dom;
+      const image = window.document.querySelector('img')!;
+      Object.defineProperties(image, {
+        complete: { value: true },
+        currentSrc: { value: selectedImage },
+        naturalWidth: { value: 120 },
+      });
+      window.fetch = vi.fn(async () => ({
+        ok: true,
+        blob: async () => new window.Blob(['image bytes'], { type: 'image/png' }),
+      } as Response));
+      const svg = new Promise<string>((resolve) => {
+        Object.defineProperty(window.HTMLImageElement.prototype, 'src', {
+          set(url: string) {
+            resolve(decodeURIComponent(url.slice(url.indexOf(',') + 1)));
+          },
+        });
+      });
+
+      window.dispatchEvent(new window.MessageEvent('message', {
+        data: { type: 'od:snapshot', id: 'picture-snapshot' },
+      }));
+
+      const markupInSnapshot = await svg;
+      const snapshot = new window.DOMParser().parseFromString(markupInSnapshot, 'image/svg+xml');
+      expect(snapshot.querySelector('parsererror')?.textContent).toBeUndefined();
+      expect(snapshot.querySelector('use')?.getAttributeNS('http://www.w3.org/1999/xlink', 'href')).toBe('#icon');
+      expect(window.fetch).toHaveBeenCalledWith(selectedImage, expect.anything());
+      expect(markupInSnapshot).toContain('src="data:image/png;base64,aW1hZ2UgYnl0ZXM="');
+      expect(markupInSnapshot).not.toContain('srcset=');
+      expect(image.getAttribute('src')).toBe('/fallback.png');
+      expect(window.document.querySelector('main')?.hasAttribute('mc:edit')).toBe(true);
+    } finally {
+      dom.window.close();
+    }
+  });
+
   it('crops snapshots with an XHTML wrapper instead of moving foreignObject offscreen', () => {
     const srcdoc = buildSrcdoc('<main style="color:red">Hero</main>');
 

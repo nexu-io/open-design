@@ -78,6 +78,10 @@
       "types": "./dist/runtime/preview-guards.d.ts",
       "default": "./dist/runtime/preview-guards.mjs"
     },
+    "./runtime/snapshot-image-inliner": {
+      "types": "./dist/runtime/snapshot-image-inliner.d.ts",
+      "default": "./dist/runtime/snapshot-image-inliner.mjs"
+    },
     "./design-systems/components-manifest": {
       "types": "./dist/design-systems/components-manifest.d.ts",
       "default": "./dist/design-systems/components-manifest.mjs"
