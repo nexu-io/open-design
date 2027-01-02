@@ -2,6 +2,7 @@ import { parseCommentFileState } from '../collab/comment-file-facts.js';
 import { createHash } from 'node:crypto';
 import { fingerprintSharePayload } from '../collab/share-content-fingerprint.js';
 import { resolveOptionalLocalWorkspaceRequestAuthority } from '../collab/workspace-resource-mutation.js';
+import { validateLocalDaemonRequest } from '../http/local-daemon-request.js';
 import type { Express, Request, Response } from 'express';
 import { currentFileSharePublication, UnboundFileShareIdentityError, type ReadProjectShareState } from '../collab/vela-project-share-state.js';
 import { publishReservedVelaShareVersion } from '../collab/vela-share-publish.js';
@@ -258,6 +259,7 @@ export interface RegisterCollabSyncRoutesDeps {
   publicFilePublicationStore?: PublicFilePublicationStore;
   shareContentFingerprints?: ShareContentFingerprints;
   readProjectShareState?: ReadProjectShareState;
+  canConfirmUnboundProjectDelete?: (projectId: string) => boolean;
   /** Durable local author proof for a not-yet-catalogued project. Never inferred from the requester. */
   resolveLocalPublicShareOwner?: (projectId: string, workspaceId: string) => string | null;
   /** Explicit-share adoption only; the context must be freshly verified. */
@@ -1801,9 +1803,17 @@ export function registerCollabSyncRoutes(
     if (!verification.ok) return res.status(verification.status).json({ error: verification.code });
     const context = verification.context;
     const principal = publicFilePrincipal(context);
-    if (!context || !principal) return res.status(409).json(workspaceIdentityRequiredBody());
-    if (!deps.readProjectShareState) return res.status(503).json({ error: 'SHARE_STATE_UNAVAILABLE' });
     try {
+      if (!context || !principal) {
+        if (context || !validateLocalDaemonRequest(req).ok || !deps.canConfirmUnboundProjectDelete?.(projectId)) {
+          return res.status(409).json(workspaceIdentityRequiredBody());
+        }
+        const history: import('@open-design/contracts').ProjectShareHistoryResponse = {
+          projectId, bindingExists: false, hasEverShared: false, publications: [],
+        };
+        return res.json(history);
+      }
+      if (!deps.readProjectShareState) return res.status(503).json({ error: 'SHARE_STATE_UNAVAILABLE' });
       const state = await deps.readProjectShareState({ projectId, resourceTeamId: principal.teamId, ownerMemberId: principal.memberId });
       // The history DTO names lifecycle only; addresses go through the file read.
       const response: import('@open-design/contracts').ProjectShareHistoryResponse = {

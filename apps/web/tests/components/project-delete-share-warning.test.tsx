@@ -9,8 +9,8 @@ const context: WorkspaceCollabContext = { workspaceId: 'ws', workspaceType: 'per
 const project: Project = { id: 'project', name: 'Example', skillId: null, designSystemId: null, createdAt: 1, updatedAt: 1 };
 const request = vi.fn<typeof fetch>();
 const remove = vi.fn(async () => true);
-function Harness() {
-  const flow = useProjectDeleteFlow({ onDelete: remove, analyticsPage: 'home', workspaceContext: context });
+function Harness({ workspaceContext = context }: { workspaceContext?: WorkspaceCollabContext | null }) {
+  const flow = useProjectDeleteFlow({ onDelete: remove, analyticsPage: 'home', workspaceContext });
   return <><button onClick={() => flow.request(project)}>Request delete</button><button onClick={() => void flow.commit()}>Invoke commit directly</button>{flow.target ? <ProjectDeleteConfirmDialog projectName={flow.target.name} activeShareCount={flow.activeShareCount} shareReadStatus={flow.shareReadStatus} pending={flow.pending} failed={flow.failed} onCancel={flow.cancel} onConfirm={() => void flow.commit()} /> : null}</>;
 }
 beforeEach(() => { request.mockReset(); remove.mockClear(); vi.stubGlobal('fetch', request); });
@@ -49,6 +49,15 @@ it('does not fabricate a count from an unavailable read', async () => {
   await act(async () => { await Promise.resolve(); });
   expect(screen.queryByText(/pages being shared/)).toBeNull();
   expect(remove).not.toHaveBeenCalled();
+});
+it('lets Local AI delete a project once the daemon confirms it is unshared', async () => {
+  request.mockImplementation(async () => history([]));
+  render(<Harness workspaceContext={null} />);
+  fireEvent.click(screen.getByText('Request delete'));
+  expect(await screen.findByText('Delete "Example"?')).toBeVisible();
+  expect(request).toHaveBeenCalledWith('/api/projects/project/share-state', expect.not.objectContaining({ headers: expect.anything() }));
+  fireEvent.click(screen.getByTestId('project-delete-confirm-accept'));
+  await waitFor(() => expect(remove).toHaveBeenCalledExactlyOnceWith('project'));
 });
 it('blocks both the button and direct commit until active links are known', async () => {
   let finish!: (response: Response) => void;

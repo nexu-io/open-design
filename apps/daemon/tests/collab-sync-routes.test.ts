@@ -1905,6 +1905,22 @@ describe('collab sync routes', () => {
     }
   });
 
+  it('returns empty history without workspace headers only for a confirmed unbound local project', async () => {
+    const read = vi.fn();
+    const api = await startSyncServer(undefined, {
+      readProjectShareState: read,
+      canConfirmUnboundProjectDelete: projectId => projectId === 'local',
+    });
+    const options = { workspaceScope: false as const };
+    expect(await api.json('/api/projects/local/share-state', options)).toEqual({
+      status: 200,
+      body: { projectId: 'local', bindingExists: false, hasEverShared: false, publications: [] },
+    });
+    expect((await api.json('/api/projects/p1/share-state', options)).status).toBe(409);
+    expect((await api.json('/api/projects/local/share-state', { ...options, headers: { origin: 'https://example.org' } })).status).toBe(409);
+    expect(read).not.toHaveBeenCalled();
+  });
+
   it.each(['none', 'active', 'stopped', 'unavailable'] as const)('reads authoritative project/file state without any local publication: %s', async state => {
     const history = { projectId: 'p1', bindingExists: state !== 'none', hasEverShared: state !== 'none',
       publications: state === 'none' || state === 'unavailable' ? [] : [{ sourceFilePath: 'index.html', slug: fixtureSlug, status: state }] };
