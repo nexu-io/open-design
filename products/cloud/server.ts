@@ -38,7 +38,10 @@ import { superAgentConversations } from './gateway/super-agent.ts';
 import { CatalogUnavailableError, searchModels } from './gateway/model-catalog.ts';
 import { collectWorkspaceResources } from './gateway/super-agent-resources.ts';
 import { pipeline } from 'node:stream/promises';
-import { GAME_FILES_UNAVAILABLE, listTaskWorkspaceEntries, openTaskWorkspaceFile, resolveAuthorizedWorkspaceRoots, superAgentFileRootsFor, workspaceFileMetadata, workspaceFileRange } from './gateway/super-agent-workspace.ts';
+import {
+  GAME_FILES_UNAVAILABLE, listTaskWorkspaceEntries, listTaskWorkspaceFilesPage, openTaskWorkspaceFile,
+  resolveAuthorizedWorkspaceRoots, superAgentFileRootsFor, workspaceFileMetadata, workspaceFileRange,
+} from './gateway/super-agent-workspace.ts';
 import { assetHttp } from './gateway/asset-http.ts';
 import { capabilityDiscover, capabilityRun, loadCapabilityCatalog, syncCapabilityRemoteConfig } from './gateway/capability-center.ts';
 import { extractRequestReferenceMeta, isMediaTelemetryModality, recordPreGatewayRejection, spatialKindForCapability } from './gateway/media-telemetry.ts';
@@ -613,6 +616,25 @@ const sideEffectingGet = [/^\/api\/settings\/account$/, /^\/api\/models$/, /^\/a
   /^\/api\/design\/(?:projects\/[^/]+\/)?exports\/[^/]+$/,
   /^\/api\/super-agent\/files$/,
   /^\/api\/super-agent\/file-content$/];
+
+function workspaceFilesRequest(params: URLSearchParams) {
+  const scopes = params.getAll('scope');
+  if (scopes.length > 1 || (scopes[0] && scopes[0] !== 'workspace')) throw new Error('INVALID_SCOPE');
+  if (!scopes[0]) return null;
+  for (const key of ['chatId', 'offset', 'limit', 'revision', 'rootId', 'workingDir', 'query']) {
+    if (params.getAll(key).length > 1) throw new Error('DUPLICATE_PARAMETER');
+  }
+  const chatId = params.get('chatId')?.trim();
+  if (!chatId || params.getAll('rootId').some(Boolean) || params.getAll('workingDir').some(Boolean)) throw new Error('INVALID_FILE_ROOT');
+  if (params.getAll('query').some(Boolean)) throw new Error('INVALID_QUERY');
+  const offset = params.get('offset') ?? '0';
+  const limit = params.get('limit') ?? '200';
+  if (!/^\d+$/.test(offset) || !Number.isSafeInteger(Number(offset))) throw new Error('INVALID_OFFSET');
+  if (!/^\d+$/.test(limit) || Number(limit) < 1 || Number(limit) > 200) throw new Error('INVALID_LIMIT');
+  const revision = params.get('revision');
+  if (revision === '' || (Number(offset) > 0 && revision === null)) throw new Error('WORKSPACE_REVISION_REQUIRED');
+  return { chatId, offset: Number(offset), limit: Number(limit), revision };
+}
 
 function requestOriginContext(req: IncomingMessage, host: string | undefined) {
   const protoHeader = Array.isArray(req.headers['x-forwarded-proto']) ? req.headers['x-forwarded-proto'][0] : req.headers['x-forwarded-proto'];
@@ -1284,15 +1306,11 @@ export async function handler(req: IncomingMessage, res: ServerResponse, store =
         });
       }
       if (url.pathname === '/api/super-agent/files' && req.method === 'GET') {
+        const page = workspaceFilesRequest(url.searchParams);
         const authorityDir = (store.workspaceStore ?? store).directory;
-        const chatId = url.searchParams.get('chatId')?.trim() || undefined;
+        const chatId = page?.chatId || url.searchParams.get('chatId')?.trim() || undefined;
         const rootId = url.searchParams.get('rootId')?.trim() || undefined;
         const workingDir = url.searchParams.get('workingDir')?.trim() || undefined;
-        const query = url.searchParams.get('query') ?? undefined;
-        const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : undefined;
-        const effectiveLimit = Number.isFinite(Number(limit))
-          ? Math.max(1, Math.min(200, Math.floor(Number(limit))))
-          : 80;
         const chat = chatId ? await superAgent.get(chatId).catch(() => null) : null;
         const { roots } = await resolveAuthorizedWorkspaceRoots({
           storeDir: authorityDir,
@@ -1301,8 +1319,31 @@ export async function handler(req: IncomingMessage, res: ServerResponse, store =
           rootId,
           workingDir,
           registry: superAgentFileRootsFor(authorityDir),
-          requireScope: false,
+          requireScope: Boolean(page),
+          workspaceOnly: Boolean(page),
         });
+        if (page) {
+          const controller = new AbortController();
+          res.once('close', () => { if (!res.writableEnded) controller.abort(); });
+          if (res.destroyed) controller.abort();
+          const result = await listTaskWorkspaceFilesPage(roots, {
+            storeDir: authorityDir, ...page, signal: controller.signal,
+          }).catch(error => {
+            if (controller.signal.aborted || error?.name === 'AbortError') {
+              throw new Error(GAME_FILES_UNAVAILABLE, { cause: error });
+            }
+            throw error;
+          });
+          if (page.revision !== null && page.revision !== result.revision) {
+            return json(res, 409, { error: 'WORKSPACE_REVISION_MISMATCH', revision: result.revision });
+          }
+          return json(res, 200, result);
+        }
+        const query = url.searchParams.get('query') ?? undefined;
+        const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : undefined;
+        const effectiveLimit = Number.isFinite(Number(limit))
+          ? Math.max(1, Math.min(200, Math.floor(Number(limit))))
+          : 80;
         const [uploadedItems, workspaceItems] = await Promise.all([
           chatId && chat ? superAgent.listUploadedFiles(chatId, { query, limit: effectiveLimit, chat }) : Promise.resolve([]),
           roots.length ? listTaskWorkspaceEntries(roots, { query, limit: effectiveLimit, storeDir: authorityDir }) : Promise.resolve([]),

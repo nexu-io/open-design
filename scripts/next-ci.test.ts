@@ -76,8 +76,13 @@ it("passes next-gate only for successful desktop checks or a proven product-only
   assert.deepEqual(passed, ["success/true/skipped", "success/false/success"]);
 });
 
+const cloudCi = readFileSync(join(import.meta.dirname, "../.github/workflows/opengame-checks.yml"), "utf8");
+
+it("runs the Super Agent workspace file tests in the root cloud workflow", () => {
+  assert.match(cloudCi, /^ +run: node --test tests\/super-agent-workspace-files\.test\.ts$/m);
+});
+
 it("wires cloud design checks and odui-lint into opengame-checks", () => {
-  const cloudCi = readFileSync(join(import.meta.dirname, "../.github/workflows/opengame-checks.yml"), "utf8");
   assert.match(cloudCi, /\n  design:\n/);
   assert.match(cloudCi, /npm run design:check/);
   assert.match(cloudCi, /node --test tests\/ui-metrics\.test\.ts/);

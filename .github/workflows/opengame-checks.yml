@@ -68,6 +68,8 @@ jobs:
           node --test tests/template-library.test.ts tests/game-template-sdk.test.ts tests/ci-scope.test.mjs tests/internal-sdk-policy.test.mjs tests/opentv-architecture-boundary.test.ts tests/workflow-apps-architecture-boundary.test.ts tests/daily-policy.test.mjs
           node --test tests/publish-template-catalog.test.mjs tests/publish-source-update.test.mjs
           node --test --test-skip-pattern="^the scanner opens the nested application" tests/release-scan.test.mjs
+      - name: Test Super Agent workspace file pagination
+        run: node --test tests/super-agent-workspace-files.test.ts
       - name: Check changed READMEs and the SDK docs site
         run: |
           changed() { git diff --relative --name-only --no-renames "$BASE_SHA" HEAD -- "$@"; }
