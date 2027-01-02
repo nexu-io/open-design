@@ -7,6 +7,7 @@
  */
 
 import { VISUAL_OUTLINE_ATTR } from '../edit-mode/cloud-visual-engine';
+import { preserveViewport } from '../runtime/preview-viewport';
 import { designApiPrefix } from '../platform/hosted-runtime';
 import type {
   DesignCloudClient,
@@ -75,6 +76,7 @@ export interface CloudCommentBatchSendResult {
 
 export type CloudCommentBatchSendHandler = (
   handoff: DesignCommentBatchHandoff,
+  sendImmediately?: boolean,
 ) => Promise<CloudCommentBatchSendResult | void> | CloudCommentBatchSendResult | void;
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -506,7 +508,7 @@ function drawAnnotationOverlay(
  */
 export async function captureCloudPreviewPng(
   iframe: HTMLIFrameElement | null,
-  highlight?: { box?: CloudCommentBox; marks?: CloudCommentPenMark[]; scroll?: { x: number; y: number } },
+  highlight?: { clip?: CloudCommentBox; box?: CloudCommentBox; marks?: CloudCommentPenMark[]; scroll?: { x: number; y: number } },
   timeoutMs = 2500,
 ): Promise<string | undefined> {
   if (typeof document === 'undefined' || typeof XMLSerializer === 'undefined') return undefined;
@@ -521,6 +523,7 @@ export async function captureCloudPreviewPng(
   try {
     // Import into an inert document so cloning cannot initiate subresource loads.
     const clone = document.implementation.createHTMLDocument().importNode(doc.documentElement, true);
+    if (highlight?.clip) preserveViewport(doc, clone);
     inlineCaptureStyles(doc, clone);
     clone.querySelectorAll(
       `script, template, iframe, object, embed, link, base, meta[http-equiv], video, audio, source, image, animate, set, animateTransform, animateMotion, ` +
@@ -570,10 +573,11 @@ export async function captureCloudPreviewPng(
     });
     if (!img) return undefined;
 
+    const clip = highlight?.clip ?? { x: 0, y: 0, width: vw, height: vh };
     for (const [maxW, maxH] of [[880, 640], [560, 420]] as const) {
-      const scale = Math.min(1, maxW / vw, maxH / vh);
-      const outW = Math.max(1, Math.round(vw * scale));
-      const outH = Math.max(1, Math.round(vh * scale));
+      const scale = Math.min(1, maxW / clip.width, maxH / clip.height);
+      const outW = Math.max(1, Math.round(clip.width * scale));
+      const outH = Math.max(1, Math.round(clip.height * scale));
       const canvas = document.createElement('canvas');
       canvas.width = outW;
       canvas.height = outH;
@@ -581,7 +585,7 @@ export async function captureCloudPreviewPng(
       if (!ctx) return undefined;
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, outW, outH);
-      ctx.drawImage(img, 0, 0, outW, outH);
+      ctx.drawImage(img, clip.x, clip.y, clip.width, clip.height, 0, 0, outW, outH);
       drawAnnotationOverlay(ctx, outW, outH, outW / vw, outH / vh, highlight);
       const dataUrl = canvas.toDataURL('image/png');
       if (estimatePngDataUrlBytes(dataUrl) <= MAX_CLOUD_COMMENT_PREVIEW_BYTES) {

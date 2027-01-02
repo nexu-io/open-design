@@ -10,6 +10,7 @@ import { applyFullDraftSeed, applyPreservedDraftSeed, buildSocialTemplateHiddenD
 import { SessionActions } from '../contexts/SessionActions';
 import { buildResendTurnOptions, resolveFallbackCloudModel, type TurnRecoveryMode } from './pilotFallbackModel';
 import { ComposerAttachmentChip } from './ComposerAttachmentChip';
+import { ImageAttachmentChip, isImageAttachment } from './ImageAttachmentChip';
 import { resolveCreationModeEntry, keepLatestDesignTemplate, gameStarterOptions, canPreScaffoldForEngine } from './composerCreation';
 export { resolveCreationModeEntry, canPreScaffoldForEngine } from './composerCreation';
 import { buildMarketingKitExpandPrompt, DIRECT_KEEP_ATTACHMENTS_OPTS } from './marketingKitExpand';
@@ -1547,7 +1548,8 @@ export function ConversationStream({
   const hasMotionMedia = (motionTabs && localMotionFiles.length > 0)
     || ((isHomeComposer || motionTabs) && attachments.some(isMotionMedia));
   const hasSocialTemplate = attachments.some(att => att.kind === 'social-template');
-  const hasDraft = Boolean(text.trim() || cloneUrl || hasMotionMedia || hasSocialTemplate) || inlineMentions.length > 0 || hasBrowserAnnotation || hasGameStudioBrief;
+  const hasDraft = Boolean(text.trim() || cloneUrl || hasMotionMedia || hasSocialTemplate) || inlineMentions.length > 0
+    || hasBrowserAnnotation || hasGameStudioBrief || attachments.some(isImageAttachment);
   useUnsentContent(() => uploading || activeChoiceCardDraftRef.current?.isDirty === true || hasBrowserAnnotation || localMotionFiles.length > 0
     || hasUnsentDraft(captureComposerDraft({ text, segments, mentions: inlineMentions }, attachments))
     || parkedDrafts().length > 0
@@ -2748,7 +2750,7 @@ export function ConversationStream({
         || annotationSummary || cloneUrl || templatePrompt || (submitMode?.id === 'game' ? submitGameBrief : '')
         || (selectedSocialTemplate ? t('Create a video using the “{title}” template.', { title: selectedSocialTemplate.title }) : '')
         || snap.mentions.map(item => `@${item.title}`).join(' ')
-        || (hasMotionMedia ? cappedAttachments.filter(isMotionMedia).map(item => `@${item.title}`).join(' ') : '');
+        || cappedAttachments.filter(hasMotionMedia ? isMotionMedia : isImageAttachment).map(item => `@${item.title}`).join(' ');
       const bodySegments = outgoingSegments && communityRemix
         ? [...outgoingSegments, { type: 'text' as const, text: `\n\n${communityRemix}` }]
         : outgoingSegments;
@@ -3124,7 +3126,7 @@ export function ConversationStream({
         id, chatId: activeUploadChatIdRef.current, signal: controller.signal, t,
         insert: attachment => {
           // Uploaded media lives in the thumbnail tray. Explicit @ mentions stay in the prompt.
-          if (showUploadTile && isMotionMedia(attachment)) return;
+          if (isImageAttachment(attachment) || (showUploadTile && isMotionMedia(attachment))) return;
           composerRef.current?.insertMention(attachment, { replaceTrigger: false, handoffUpload: source === 'handoff' });
         },
       });
@@ -4331,6 +4333,16 @@ export function ConversationStream({
                 {trayTemplate}
                 {trayAttachments.map(att => {
                   const key = resourceKey(att);
+                  if (isImageAttachment(att)) {
+                    return (
+                      <ImageAttachmentChip
+                        key={key}
+                        item={att}
+                        onPreview={onPreviewAttachment}
+                        onRemove={() => updatePickedResources(attachmentsRef.current.filter(item => resourceKey(item) !== key))}
+                      />
+                    );
+                  }
                   const isBrowserAnnotation = att.kind === 'browser-annotation';
                   const chipTitle = isBrowserAnnotation
                     ? (att.annotation?.comment || att.title)

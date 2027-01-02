@@ -122,6 +122,8 @@ import {
   type BrowserAnnotationSubmitPayload,
 } from './BrowserAnnotationOverlay';
 import { compressAnnotationPngDataUrl } from './annotationImageCompression';
+import { queueDesignScreenshotFlight } from './designScreenshotFlight';
+import { trackDesignScreenshotUpload } from './designScreenshotUpload';
 import { fileAttachmentIcon, resourceIcon } from './ResourcePickerDialog';
 import { GamePublishPanel } from './gamePublish/GamePublishPanel';
 import { buildGamePublishOpenInput, isTrialGameArtifact, resolveGameCloudTarget, resolvePublishableGameId, resolvePublishCoverUrl } from './gamePublish/gamePublishEntry';
@@ -2944,7 +2946,7 @@ export function ArtifactBrowserPane({
     attachment: SuperAgentResourceAttachment,
     sendImmediately?: boolean,
     sourceChatId?: string | null,
-  ) => void;
+  ) => boolean | void;
   onActiveDesignProjectAccessChange?: (access: ActiveDesignProjectAccess | null) => void;
   onNotify?: (message: string, tone?: 'info' | 'error') => void;
   onOpenInDesignStudio: (projectId: string) => void;
@@ -3994,35 +3996,26 @@ export function ArtifactBrowserPane({
       onClosePaneRef.current();
     }
   }, []);
-  const handleEmbeddedDesignAttach = useCallback((items: SuperAgentResourceAttachment[]) => {
+  const handleEmbeddedDesignAttach = useCallback((items: SuperAgentResourceAttachment[], sendImmediately = false) => {
     const attach = onAttachBrowserAnnotationRef.current;
     if (!attach) return false;
     const sourceChatId = embeddedDesignChatIdRef.current ?? undefined;
+    if (sendImmediately) {
+      const item = items[0];
+      if (!item || items.length !== 1 || item.annotation?.mode !== 'design-comment') return false;
+      return attach(item, true, sourceChatId) !== false;
+    }
     for (const item of items) {
       attach(item, false, sourceChatId);
     }
     return true;
   }, []);
-  const handleEmbeddedDesignScreenshot = useCallback(async (screenshot: CompanionScreenshotPayload) => {
+  const handleEmbeddedDesignScreenshot = useCallback((screenshot: CompanionScreenshotPayload) => {
     const attach = onAttachBrowserAnnotationRef.current;
     if (!attach) return false;
     const sourceChatId = embeddedDesignChatIdRef.current;
-    let screenshotUrl = screenshot.dataUrl;
-    let screenshotPath: string | undefined;
-    try {
-      const uploadDataUrl = await compressAnnotationPngDataUrl(screenshot.dataUrl);
-      const uploaded = await uploadSuperAgentAnnotationImage(
-        sourceChatId,
-        uploadDataUrl,
-        effectivePreviewBrowserSessionId,
-      );
-      if (uploaded.screenshotUrl) screenshotUrl = uploaded.screenshotUrl;
-      screenshotPath = uploaded.screenshotPath;
-    } catch {
-      // Fall back to inline data URL preview if upload fails.
-    }
-    if (embeddedDesignChatIdRef.current !== sourceChatId) return false;
-    attach({
+    const screenshotUrl = screenshot.dataUrl;
+    const attachment: SuperAgentResourceAttachment = {
       id: `design-shot-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       kind: 'browser-annotation',
       title: screenshot.title || t('Page screenshot'),
@@ -4035,13 +4028,17 @@ export function ArtifactBrowserPane({
         filePath: screenshot.filePath,
         viewport: screenshot.viewport,
         screenshotUrl,
-        ...(screenshotPath ? { screenshotPath } : {}),
         artifactId: activeArtifact?.id || `design:${screenshot.projectId}`,
         artifactKind: 'design-project',
         projectId: screenshot.projectId,
         revision: screenshot.revision,
       },
-    }, false, sourceChatId ?? undefined);
+    };
+    queueDesignScreenshotFlight(attachment, screenshot);
+    if (attach(attachment, false, sourceChatId ?? undefined) === false) return false;
+    trackDesignScreenshotUpload(attachment, tryUploadSuperAgentAnnotationScreenshot(
+      sourceChatId, async () => screenshotUrl, effectivePreviewBrowserSessionId,
+    ));
     return true;
   }, [activeArtifact?.id, effectivePreviewBrowserSessionId, t]);
   // Respect the explicit desired fullscreen boolean instead of blindly toggling `expanded`,
@@ -5160,7 +5157,7 @@ export function ArtifactBrowserPane({
         />
       ) : (
         <>
-          <div className="om-sa-viewer-tabs-bar">
+          <div className="om-sa-viewer-tabs-bar" data-studio-toolbar={isOpenDesignCloudArtifact ? '' : undefined}>
             <div className="om-sa-viewer-tabs-group">
               <div ref={tabStripRef} className="om-sa-viewer-tabs" role="tablist" aria-label={t('Viewer tabs')}>
                 {openTabs.map(tab => {
@@ -5174,20 +5171,23 @@ export function ArtifactBrowserPane({
                       : tab.kind === 'web'
                         ? (webTabTitles[tab.id] || tab.title)
                         : [tab.title, tab.animation].filter(Boolean).join(' · ');
+                  const tabButton = (
+                    <Button
+                      variant="plain"
+                      type="button"
+                      role="tab"
+                      aria-selected={isActive}
+                      title={isOpenDesignCloudArtifact ? undefined : tabTitle}
+                      className="om-sa-viewer-tab-btn"
+                      onClick={() => onSelectTab(tab.id)}
+                    >
+                      <RemixIcon name={isTvTab ? 'clapperboard-line' : artifactTabIcon(tab.kind, tab.filePath || tab.title, tab.mimeType)} size={13} />
+                      <span>{tabTitle}</span>
+                    </Button>
+                  );
                   return (
                     <div key={tab.id} className="om-sa-viewer-tab" data-active={isActive || undefined}>
-                      <Button
-                        variant="plain"
-                        type="button"
-                        role="tab"
-                        aria-selected={isActive}
-                        title={tabTitle}
-                        className="om-sa-viewer-tab-btn"
-                        onClick={() => onSelectTab(tab.id)}
-                      >
-                        <RemixIcon name={isTvTab ? 'clapperboard-line' : artifactTabIcon(tab.kind, tab.filePath || tab.title, tab.mimeType)} size={13} />
-                        <span>{tabTitle}</span>
-                      </Button>
+                      {isOpenDesignCloudArtifact ? <Tooltip label={tabTitle} wrap>{tabButton}</Tooltip> : tabButton}
                       <Button
                         variant="plain"
                         className="om-sa-viewer-tab-close"
@@ -5258,7 +5258,7 @@ export function ArtifactBrowserPane({
               )}
             </div>
 
-            <div className="om-sa-viewer-win-actions">
+            <div className="om-sa-viewer-win-actions" data-studio-toolbar="">
               <Tooltip label={expandLabel}>
                 <Button size="xs"
                   variant="ghost"

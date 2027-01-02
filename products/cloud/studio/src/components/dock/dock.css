@@ -26,7 +26,7 @@
   --dv-separator-border: transparent;
   --dv-paneview-header-border-color: transparent;
   --dv-sash-color: transparent;
-  --dv-active-sash-color: var(--color-panel-accent);
+  --dv-active-sash-color: var(--motion-neutral-n0);
   --dv-drag-over-background-color: color-mix(in srgb, var(--color-panel-accent) 12%, transparent);
   --dv-drag-over-border-color: var(--color-panel-accent);
   --dv-tab-font-size: 12.5px;

@@ -253,10 +253,10 @@ export type MediaPreviewLightboxProps = {
   onOpenChange: (open: boolean) => void;
   artifact: SuperAgentArtifact;
   gallery?: SuperAgentArtifact[];
-  formatSubtitle: (artifact: SuperAgentArtifact) => string;
-  resolveDownloadUrl: (artifact: SuperAgentArtifact) => string | undefined;
+  formatSubtitle?: (artifact: SuperAgentArtifact) => string;
+  resolveDownloadUrl?: (artifact: SuperAgentArtifact) => string | undefined;
   downloadBusy?: boolean;
-  onDownload: (artifact: SuperAgentArtifact) => void;
+  onDownload?: (artifact: SuperAgentArtifact) => void;
   onOpenInAssets?: (assetId: string, versionId?: string) => void;
   onOpenArtifactId: (artifactId: string) => void;
 };
@@ -312,8 +312,8 @@ export function MediaPreviewLightbox({
   const isImage = activeItem.kind === 'asset-image';
   const isVideo = activeItem.kind === 'asset-video';
   const hasGalleryNav = items.length > 1;
-  const subtitle = formatSubtitle(activeItem);
-  const downloadUrl = resolveDownloadUrl(activeItem);
+  const subtitle = formatSubtitle?.(activeItem);
+  const downloadUrl = resolveDownloadUrl?.(activeItem);
 
   useEffect(() => {
     setZoom(1);
@@ -472,7 +472,7 @@ export function MediaPreviewLightbox({
                 </div>
               )}
 
-              {downloadUrl && (
+              {downloadUrl && onDownload && (
                 <Button
                   variant="plain"
                   type="button"

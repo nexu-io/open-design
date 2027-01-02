@@ -47,6 +47,34 @@ export function CloudVisualFontFamilyField({
   );
 }
 
+export function CloudVisualTextStyleButtons({
+  selected, copy, disabled, onApplyPatch,
+}: Pick<ExtraFieldsProps, 'selected' | 'copy' | 'disabled' | 'onApplyPatch'>) {
+  const isItalic = selected.styles.fontStyle === 'italic' || selected.styles.fontStyle === 'oblique';
+  const isUnderline = selected.styles.textDecoration.includes('underline');
+
+  return (
+    <>
+      <CloudToolbarButton
+        icon={<RiItalic />}
+        label={copy.italic}
+        type="button"
+        aria-pressed={isItalic}
+        disabled={disabled}
+        onClick={() => onApplyPatch({ fontStyle: isItalic ? 'normal' : 'italic' })}
+      />
+      <CloudToolbarButton
+        icon={<RiUnderline />}
+        label={copy.underline}
+        type="button"
+        aria-pressed={isUnderline}
+        disabled={disabled}
+        onClick={() => onApplyPatch({ textDecoration: isUnderline ? 'none' : 'underline' })}
+      />
+    </>
+  );
+}
+
 export function CloudVisualTypographyExtras({
   selected,
   syncVersion,
@@ -65,9 +93,6 @@ export function CloudVisualTypographyExtras({
   }
 
   const signedPixels = /^(-?\d*\.?\d*)px$/.exec(spacingDraft);
-  const isItalic = selected.styles.fontStyle === 'italic' || selected.styles.fontStyle === 'oblique';
-  const isUnderline = selected.styles.textDecoration.includes('underline');
-
   return (
     <>
       <label className={styles.visualField}>
@@ -114,22 +139,7 @@ export function CloudVisualTypographyExtras({
       <div className={styles.visualField}>
         <span>{copy.textStyle}</span>
         <div className={styles.alignment} role="group" aria-label={copy.textStyle}>
-          <CloudToolbarButton
-            icon={<RiItalic />}
-            label={copy.italic}
-            type="button"
-            aria-pressed={isItalic}
-            disabled={disabled}
-            onClick={() => onApplyPatch({ fontStyle: isItalic ? 'normal' : 'italic' })}
-          />
-          <CloudToolbarButton
-            icon={<RiUnderline />}
-            label={copy.underline}
-            type="button"
-            aria-pressed={isUnderline}
-            disabled={disabled}
-            onClick={() => onApplyPatch({ textDecoration: isUnderline ? 'none' : 'underline' })}
-          />
+          <CloudVisualTextStyleButtons selected={selected} copy={copy} disabled={disabled} onApplyPatch={onApplyPatch} />
         </div>
       </div>
     </>

@@ -12,6 +12,7 @@ export interface CloudForkProps {
   sourceVersionId?: string | null;
   canFork: boolean;
   canWrite: boolean;
+  showLabel?: boolean;
   onForkSuccess: (project: DesignProjectDetail) => void;
 }
 
@@ -21,6 +22,7 @@ export function CloudForkAction({
   sourceVersionId,
   canFork,
   canWrite,
+  showLabel,
   onForkSuccess,
 }: CloudForkProps) {
   const { locale } = useI18n();
@@ -71,7 +73,7 @@ export function CloudForkAction({
         onClick={fork}
         loading={pending}
       >
-        {!canWrite && 'Fork'}
+        {showLabel ? cloudLabels[locale][0] : !canWrite && 'Fork'}
       </CloudToolbarButton>
       {error && (
         <span className={styles.error} role="alert">

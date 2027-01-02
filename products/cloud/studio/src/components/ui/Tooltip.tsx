@@ -27,6 +27,8 @@ import {
 } from "open-design-ui/tooltip";
 import {
   cloneElement,
+  createContext,
+  useContext,
   useCallback,
   useEffect,
   useId,
@@ -39,6 +41,9 @@ import {
 } from "react";
 import { cn } from "./cn";
 import { floatingMotion, POPUP_LAYER } from "./floatingSurface";
+
+// A scope follows React portals, including nested menus rendered outside the editor DOM.
+export const CompactTooltipContext = createContext(false);
 
 interface TooltipProps {
   label?: string;
@@ -86,6 +91,7 @@ export function Tooltip({
   withinDialog = true,
   portalContainer,
 }: TooltipProps) {
+  const compact = useContext(CompactTooltipContext);
   const defaultPortal = useStudioPortalContainer();
   const [open, setOpen] = useState(false);
   const [everOpened, setEverOpened] = useState(false);
@@ -123,7 +129,8 @@ export function Tooltip({
 
   let portal: ReactNode = null;
   if (mountPortal) {
-    const resolvedSide = side ?? (boxRef.current?.closest(".om-app-header") ? "bottom" : "top");
+    const toolbar = compact || Boolean(boxRef.current?.closest("[data-studio-toolbar]"));
+    const resolvedSide = side ?? (toolbar || boxRef.current?.closest(".om-app-header") ? "bottom" : "top");
     const container = portalContainer
       ?? (withinDialog ? boxRef.current?.closest("dialog") : null)
       ?? (document.fullscreenElement?.contains(boxRef.current) ? document.fullscreenElement as HTMLElement : defaultPortal);
@@ -174,6 +181,7 @@ export function Tooltip({
           positionerClassName={POSITIONER_CLASS}
           className={cn(
             "studio-tooltip",
+            toolbar && "studio-toolbar-tooltip",
             lines || wrap
               ? cn(POPUP_WRAP_CLASS, "min-h-0 rounded-md py-1 leading-normal")
               : POPUP_SINGLE_LINE_CLASS,

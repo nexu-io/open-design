@@ -2753,17 +2753,17 @@ button.otv-recent-project:disabled {
 .otv-workspace-splitter[data-dragging='true']::before {
   opacity: 1;
   width: var(--od-space-2);
-  background: var(--otv-focus);
+  background: var(--od-neutral-n0);
 }
 
 .otv-workspace-splitter[data-dragging='true'] .otv-workspace-splitter-pill {
   opacity: 1;
   height: var(--od-space-40);
-  background: var(--otv-focus);
+  background: var(--od-neutral-n0);
 }
 
 .otv-workspace-splitter:focus-visible .otv-workspace-splitter-pill {
-  background: var(--otv-focus);
+  background: var(--od-neutral-n0);
 }
 
 .otv-workspace[data-resizing='true'] .otv-canvas-stage {

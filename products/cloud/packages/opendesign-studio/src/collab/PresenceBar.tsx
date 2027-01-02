@@ -1,3 +1,4 @@
+import { CloudTooltip } from '../components/cloud/CloudTooltip';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from 'open-design-ui/popover';
@@ -243,30 +244,33 @@ export function PresenceBar({
             />
           }
         >
-          {shown.map((member) => {
+          {shown.map((member, index) => {
             const isSelf = resolvedSelf?.memberId === member.memberId;
             return (
-              <span
-                key={member.memberId}
-                className={styles.avatar}
-                data-role={member.role ?? 'member'}
-                data-self={isSelf ? 'true' : undefined}
-                title={displayName(member)}
-              >
-                <PresenceOrb
-                  seed={displayName(member) || member.memberId}
-                  label={displayName(member)}
-                  src={member.avatarUrl}
-                  size={24}
-                  isSelf={isSelf}
-                />
-              </span>
+              <CloudTooltip key={member.memberId} label={displayName(member)}>
+                <span
+                  data-first={index === 0 || undefined}
+                  className={styles.avatar}
+                  data-role={member.role ?? 'member'}
+                  data-self={isSelf ? 'true' : undefined}
+                >
+                  <PresenceOrb
+                    seed={displayName(member) || member.memberId}
+                    label={displayName(member)}
+                    src={member.avatarUrl}
+                    size={24}
+                    isSelf={isSelf}
+                  />
+                </span>
+              </CloudTooltip>
             );
           })}
           {overflow > 0 && (
-            <span className={styles.overflow} title={t('collabPresence.moreOnline', { count: overflow })}>
-              +{overflow}
-            </span>
+            <CloudTooltip label={t('collabPresence.moreOnline', { count: overflow })}>
+              <span className={styles.overflow}>
+                +{overflow}
+              </span>
+            </CloudTooltip>
           )}
         </PopoverTrigger>
         <PopoverContent

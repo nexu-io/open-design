@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type {
   DesignCloudClient,
   DesignCommentRecord,
-  DesignCommentStatus,
 } from '../providers/design-cloud-client';
 import type { PreviewComment, PreviewCommentTarget } from '../types';
 import {
@@ -37,8 +36,12 @@ export type CloudCommentMutationAction =
   | 'save'
   | 'resolve'
   | 'reopen'
-  | 'pending_review'
   | 'delete';
+
+// Older servers and saved projects can still return pending_review.
+function normalizeComment(row: DesignCommentRecord): DesignCommentRecord {
+  return row.status === 'pending_review' ? { ...row, status: 'open' } : row;
+}
 
 type SignedPreview = PreviewComment & {
   cloudCanManage: boolean;
@@ -71,7 +74,7 @@ export function signedPreview(row: DesignCommentRecord, conversationId: string):
     ...(typeof slideIndex === 'number' && { slideIndex }),
     authorDisplayName: row.authorDisplayName, authorMemberId: row.authorMemberId,
     cloudCanManage: row.canManage === true, note: row.body,
-    status: row.status === 'pending_review' ? 'needs_review' : row.status,
+    status: row.status === 'resolved' ? 'resolved' : 'open',
     createdAt: Date.parse(row.createdAt) || 0, updatedAt: Date.parse(row.updatedAt) || 0,
     ...(row.hasPreview !== undefined && { hasPreview: row.hasPreview }),
     ...(row.previewUrl !== undefined && { previewUrl: row.previewUrl }),
@@ -108,7 +111,7 @@ export function useCloudComments(scope: CloudCommentScope | undefined, conversat
     const request = ++sequence.current;
     try {
       const rows = await client.listComments(projectId);
-      if (request === sequence.current) setState({ identity, comments: rows });
+      if (request === sequence.current) setState({ identity, comments: rows.map(normalizeComment) });
     } catch (cause) {
       if (request === sequence.current) {
         setState(previous => ({
@@ -211,14 +214,15 @@ export function useCloudComments(scope: CloudCommentScope | undefined, conversat
       } else if (action === 'delete') {
         await activeClient.deleteComment(activeProjectId, row.commentId);
         saved = row;
-      } else if (action === 'resolve' || action === 'reopen' || action === 'pending_review') {
-        const nextStatus: DesignCommentStatus =
-          action === 'resolve' ? 'resolved' : action === 'reopen' ? 'open' : 'pending_review';
-        saved = await activeClient.updateComment(activeProjectId, row.commentId, { status: nextStatus });
+      } else if (action === 'resolve' || action === 'reopen') {
+        saved = await activeClient.updateComment(activeProjectId, row.commentId, {
+          status: action === 'resolve' ? 'resolved' : 'open',
+        });
       } else {
         saved = await activeClient.updateComment(activeProjectId, row.commentId, { body });
       }
       if (request !== sequence.current) return null;
+      saved = normalizeComment(saved);
       setState(prev => {
         const base = prev.identity === activeIdentity && prev.comments ? prev.comments : activeComments;
         const next = !row
@@ -245,7 +249,7 @@ export function useCloudComments(scope: CloudCommentScope | undefined, conversat
 
   async function batchSetStatus(
     commentIds: string[],
-    status: DesignCommentStatus,
+    status: PreviewComment['status'],
   ): Promise<DesignCommentRecord[] | null> {
     const snap = latestRef.current;
     const activeClient = snap.identity.client;
@@ -283,6 +287,7 @@ export function useCloudComments(scope: CloudCommentScope | undefined, conversat
         }
       }
       if (request !== sequence.current) return null;
+      updatedRows = updatedRows.map(normalizeComment);
       const byId = new Map(updatedRows.map(item => [item.commentId, item]));
       setState(prev => {
         const base = prev.identity === activeIdentity && prev.comments ? prev.comments : activeComments;

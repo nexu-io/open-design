@@ -9,7 +9,7 @@ import { MenuPanel } from '../components/ui/MenuPanel';
 import { Popover } from '../components/ui/Popover';
 import { Select } from '../components/ui/Select';
 import { Toggle } from '../components/ui/Toggle';
-import { Tooltip } from '../components/ui/Tooltip';
+import { CompactTooltipContext, Tooltip } from '../components/ui/Tooltip';
 import { CloudCodeEditor } from './CloudCodeEditor';
 import { preloadableComponent } from '../utils/preloadableComponent';
 
@@ -44,7 +44,7 @@ export function OpenDesignToolbarProvider({ children }: { children: ReactNode })
   }), [showToast]);
   return (
     <CloudToolbarProvider value={controls}>
-      {children}
+      <CompactTooltipContext.Provider value>{children}</CompactTooltipContext.Provider>
       <StudioToastViewport toasts={toasts} dismissToast={dismissToast} />
     </CloudToolbarProvider>
   );

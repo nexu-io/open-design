@@ -16,14 +16,12 @@ export interface CloudCommentStreamStrings {
   filterResolved: string;
   selectAllOpen: string;
   selectedCount: (count: number) => string;
-  sendOne: string;
-  sendToAi: (count: number) => string;
+  sendToAgent: string;
   sendingToAi: string;
+  notSentToAi: string;
   handoffReadyTitle: (count: number) => string;
   copyPrompt: string;
   copiedPrompt: string;
-  markPendingReview: string;
-  pendingReview: string;
   staleAnchorHint: string;
   reopen: string;
   resolve: string;
@@ -55,14 +53,12 @@ const en: CloudCommentStreamStrings = {
   filterResolved: 'Resolved',
   selectAllOpen: 'Select all open',
   selectedCount: n => `${n} selected`,
-  sendOne: 'Send to AI',
-  sendToAi: n => `Send to AI (${n})`,
-  sendingToAi: 'Sending to AI…',
+  sendToAgent: 'Send to agent',
+  sendingToAi: 'Sending to agent…',
+  notSentToAi: 'Comment saved, but could not send it to the agent.',
   handoffReadyTitle: n => `${n} ready to copy`,
   copyPrompt: 'Copy prompt',
   copiedPrompt: 'Copied',
-  markPendingReview: 'Mark pending review',
-  pendingReview: 'Pending review',
   staleAnchorHint: 'Original element deleted or changed',
   reopen: 'Reopen',
   resolve: 'Resolve',
@@ -94,14 +90,12 @@ const zhCN: CloudCommentStreamStrings = {
   filterResolved: '已解决',
   selectAllOpen: '全选未解决',
   selectedCount: n => `已选 ${n} 条`,
-  sendOne: '交给 AI 修改',
-  sendToAi: n => `交给 AI 修改 (${n})`,
-  sendingToAi: '正在发送给 AI…',
+  sendToAgent: '发送给agent',
+  sendingToAi: '正在发送给agent…',
+  notSentToAi: '评论已保存，但未能发送给agent。',
   handoffReadyTitle: n => `已整理 ${n} 条评论`,
   copyPrompt: '复制指令',
   copiedPrompt: '已复制',
-  markPendingReview: '标记为待复核',
-  pendingReview: '待复核',
   staleAnchorHint: '原元素已删除或变更',
   reopen: '重新打开',
   resolve: '标为已解决',
@@ -133,14 +127,12 @@ const zhTW: CloudCommentStreamStrings = {
   filterResolved: '已解決',
   selectAllOpen: '全選未解決',
   selectedCount: n => `已選 ${n} 則`,
-  sendOne: '交給 AI 修改',
-  sendToAi: n => `交給 AI 修改 (${n})`,
-  sendingToAi: '正在傳送給 AI…',
+  sendToAgent: '傳送給agent',
+  sendingToAi: '正在傳送給agent…',
+  notSentToAi: '評論已儲存，但未能傳送給agent。',
   handoffReadyTitle: n => `已整理 ${n} 則批註`,
   copyPrompt: '複製指令',
   copiedPrompt: '已複製',
-  markPendingReview: '標記為待覆核',
-  pendingReview: '待覆核',
   staleAnchorHint: '原元素已刪除或變更',
   reopen: '重新開啟',
   resolve: '標為已解決',

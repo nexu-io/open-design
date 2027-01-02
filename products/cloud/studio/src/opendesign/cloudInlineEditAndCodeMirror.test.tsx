@@ -150,15 +150,11 @@ describe('B2 + B3: Design canvas inline text editing, extended styles, and CodeM
             syncVersion={1}
             writable
             dirty
-            canUndo
-            canRedo={false}
             saving={false}
             conflict={false}
-            busy={false}
+            saveFailed={false}
             onApplyPatch={onApplyPatch}
             onUploadImage={async () => null}
-            onUndo={vi.fn()}
-            onRedo={vi.fn()}
             onSave={vi.fn()}
             onDiscard={vi.fn()}
             onClose={vi.fn()}

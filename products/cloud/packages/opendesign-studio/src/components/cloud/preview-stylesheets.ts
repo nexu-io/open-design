@@ -2,6 +2,7 @@ import { parse, type DefaultTreeAdapterMap } from 'parse5';
 import { findRealTagOffset, HTML_TAG_PATTERNS } from '../../runtime/html-injection-points';
 import { PREVIEW_SLIDE_SELECTORS } from '../../runtime/speaker-notes';
 import { resolveRelativeAssetPath, rootRelativeProjectAssetPath } from '../file-viewer-preview-assets';
+import { PREVIEW_SCREENSHOT_SCRIPT } from './preview-screenshot';
 import type { PreviewDataFile } from './usePreviewAssets';
 
 export const STATIC_PREVIEW_STYLE_ATTR = 'data-od-preview-static';
@@ -898,6 +899,7 @@ function injectPreviewStyleAndSingleCsp(
     const styleTag = `<style ${STATIC_PREVIEW_STYLE_ATTR}="1">${STATIC_PREVIEW_FALLBACK_CSS}</style>`;
     patchedBody = neutralizeStaticPreviewScripts(injectBeforeClose(sanitized, styleTag));
   } else {
+    headPrefix += PREVIEW_SCREENSHOT_SCRIPT;
     // Keyboard events in the opaque preview cannot bubble to the editor.
     headPrefix += `<script>addEventListener('keydown', event => {
       if (event.key === 'Escape' && !event.isComposing) parent.postMessage({ type: 'od:preview-escape' }, '*');

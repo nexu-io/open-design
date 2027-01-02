@@ -869,15 +869,21 @@ describe('ConversationStream upload session isolation (OPEND-6427)', () => {
       .mockImplementationOnce(() => uploadFirst.promise)
       .mockImplementationOnce(() => uploadSecond.promise);
     const onSend = vi.fn(async () => true);
+    const screenshot: SuperAgentResourceAttachment = {
+      id: 'shot', kind: 'browser-annotation', title: 'Preview', previewUrl: '/shot.png',
+      annotation: { mode: 'screenshot', pageUrl: '/test', screenshotUrl: '/shot.png' },
+    };
+    const draftSeed = { id: 1, text: 'Compare both images' };
 
     function Harness() {
-      const [attachments, setAttachments] = useState<SuperAgentResourceAttachment[]>([]);
+      const [attachments, setAttachments] = useState<SuperAgentResourceAttachment[]>([screenshot]);
       return (
         <I18nProvider initialLocale="en">
           <ConversationStream
             active
             chat={makeChat('chat-uploading', 'Uploading')}
             routedChatId="chat-uploading"
+            draftSeed={draftSeed}
             loading={false}
             loadFailed={false}
             sending={false}
@@ -937,6 +943,15 @@ describe('ConversationStream upload session isolation (OPEND-6427)', () => {
     await flush();
 
     expect(sendBtn.disabled).toBe(false);
+    const chips = container!.querySelectorAll('[data-image-attachment]');
+    expect(Array.from(chips, chip => chip.textContent)).toEqual(['Preview', 'a.png', 'b.png']);
+    await act(async () => { chips[1]!.querySelector<HTMLButtonElement>('.om-sa-chip-remove')!.click(); });
+    await flush();
+    await act(async () => { sendBtn.click(); });
+    await flush();
+    expect(onSend).toHaveBeenCalledWith(draftSeed.text, expect.objectContaining({
+      overrideAttachments: [screenshot, makeAttachment('att-b', 'b.png')],
+    }));
   });
 
   it('does not restore a failed send draft into another conversation after switching chats (OPEND-6676)', async () => {
@@ -1015,8 +1030,10 @@ describe('ConversationStream upload session isolation (OPEND-6427)', () => {
   });
 
   it('retains already-uploaded attachments from the live composer batch when a later file fails (OPEND-6676)', async () => {
+    const image = { ...makeAttachment('att-ok', 'first.png'), previewUrl: '/uploads/first.png' };
+    const onSend = vi.fn(async () => true);
     uploadSuperAgentFile
-      .mockResolvedValueOnce(makeAttachment('att-ok', 'first.png'))
+      .mockResolvedValueOnce(image)
       .mockRejectedValueOnce(new Error('Second file too large'));
     const onNotify = vi.fn();
     let latestAttachments: SuperAgentResourceAttachment[] = [];
@@ -1046,7 +1063,7 @@ describe('ConversationStream upload session isolation (OPEND-6427)', () => {
             onRenameChat={vi.fn()}
             onChangeSelection={vi.fn()}
             onChangePermissionMode={vi.fn()}
-            onSend={vi.fn(async () => true)}
+            onSend={onSend}
             onStop={vi.fn()}
             onApprove={vi.fn()}
             onAttachmentsChange={setAttachments}
@@ -1078,13 +1095,20 @@ describe('ConversationStream upload session isolation (OPEND-6427)', () => {
 
     // The successful file stays attached; the failed file is reported in the status list & toast instead of being attached.
     expect(latestAttachments.map(item => item.title)).toEqual(['first.png']);
-    const inlineMentions = [...container!.querySelectorAll('.om-sa-inline-mention')].map(el => el.textContent?.trim());
-    expect(inlineMentions).toEqual(['first.png']);
+    expect(container!.querySelector('.om-sa-composer .om-sa-inline-mention')).toBeNull();
+    const chip = container!.querySelector('.om-sa-composer-chips [data-image-attachment]')!;
+    expect(chip.textContent).toBe(image.title);
+    expect(chip.querySelector('img')?.getAttribute('src')).toBe(image.previewUrl);
+    expect(chip.querySelector('.om-sa-chip-remove')).toBeTruthy();
     const failedStatusRows = [...container!.querySelectorAll('.om-sa-upload-status-item[data-status="failed"]')];
     expect(failedStatusRows.map(el => el.textContent)).toEqual([expect.stringContaining('second.png')]);
     expect(onNotify).toHaveBeenCalledTimes(1);
     expect(onNotify).toHaveBeenCalledWith(expect.stringContaining('second.png'), 'error');
     expect(container!.querySelector<HTMLButtonElement>('[data-mention-trigger="plus"]')!.disabled).toBe(false);
+    const send = container!.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+    expect(send.disabled).toBe(false);
+    await act(async () => send.click());
+    expect(onSend).toHaveBeenCalledWith('@first.png', expect.objectContaining({ overrideAttachments: [image] }));
   });
 
   it('retains already-uploaded items in ResourcePickerPanel when a later file fails (OPEND-6676)', async () => {

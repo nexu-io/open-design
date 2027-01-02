@@ -34,7 +34,6 @@ import {
   type CloudViewportPreset,
   type CloudZoomPreset,
 } from './cloud/CloudStudio';
-import { useCloudToolbar } from './cloud/CloudToolbarButton';
 import { DeleteImportedCopy } from './cloud/DeleteImportedCopy';
 import { isSketchJsonFileName } from './sketch-model';
 import { editorCopy } from './cloud/editor-copy';
@@ -138,12 +137,20 @@ export function CloudFileViewer(props: CloudEditorProps) {
   } = props;
   const { projectId, workspaceId, capabilities, currentVersionId, headRevision, filesManifest } = project;
   const { t, locale } = useI18n();
-  const toolbar = useCloudToolbar();
   const archived = project.projectMode === 'archived';
   const copy = migrationCopy[locale];
   const [conflict, busy, purged, discard, , , accessRevokedDraft] = editorCopy[locale];
   const revoked = Boolean(state.accessDenied);
   const host = workbenchHost();
+  const sendCommentBatch: CloudCommentBatchSendHandler | undefined = host?.onSendToSuperAgent
+    ? (batch, sendImmediately) => {
+        const attachments = designAttachments(batch, host.apiPrefix);
+        const result = sendImmediately
+          ? host.onSendToSuperAgent?.(attachments, true)
+          : host.onSendToSuperAgent?.(attachments);
+        return { handled: result !== false };
+      }
+    : onSendBatchToAi;
   const companion = isCompanion(host);
   const [snapshotTheme, setSnapshotTheme] = useState(() =>
     companion && !host?.theme ? host?.snapshot?.().theme : undefined,
@@ -157,6 +164,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
   const browserFullscreen = useBrowserFullscreen(editorRef, true);
   const [panel, setPanel] = useState<CloudPanel | undefined>(commentsOpen ? 'comments' : undefined);
   const [canvasCommentHost, setCanvasCommentHost] = useState<HTMLElement | null>(null);
+  const [visualHistoryHost, setVisualHistoryHost] = useState<HTMLDivElement | null>(null);
   const [focusedCommentId, setFocusedCommentId] = useState<string | null>(null);
   const [brokenAnchorIds, setBrokenAnchorIds] = useState<Set<string>>(() => new Set());
   const [locateRequest, setLocateRequest] = useState<CloudLocateRequest | null>(null);
@@ -335,16 +343,10 @@ export function CloudFileViewer(props: CloudEditorProps) {
         dataUrl: shot.dataUrl,
         viewport: shot.viewport,
       };
-      const handled = hostRef.current?.onCompanionEvent?.({ type: 'screenshot', screenshot: payload });
+      // The composer confirms the attachment after the asynchronous handoff.
+      hostRef.current?.onCompanionEvent?.({ type: 'screenshot', screenshot: { ...payload, origin: shot.origin } });
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('od:design-preview-screenshot', { detail: payload }));
-      }
-      if (handled !== false) {
-        toolbar?.showToast(
-          isZh ? '截图已发送到对话输入框' : 'Screenshot sent to chat input',
-          'info',
-          'feedback',
-        );
       }
     } finally {
       setCapturingScreenshot(false);
@@ -381,6 +383,13 @@ export function CloudFileViewer(props: CloudEditorProps) {
     if (event.target instanceof Element && event.target !== document.body && !editor.contains(event.target)) return;
     if (editor.querySelector('[aria-haspopup][aria-expanded="true"], [role="dialog"], [role="listbox"], [role="menu"]')) return;
     event.preventDefault();
+    const collapseProperties = editor.querySelector<HTMLButtonElement>('[data-visual-collapse]');
+    if (panel === 'inspect' && collapseProperties) {
+      const note = collapseProperties.form?.querySelector('textarea')?.value.trim();
+      if (note && !window.confirm(discard)) return;
+      collapseProperties.click();
+      return;
+    }
     if (panel === 'comments') {
       const drafts = editor.querySelectorAll<HTMLTextAreaElement>(
         `.${editorStyles.annotateComposer} textarea, .${editorStyles.commentComposer} textarea`,
@@ -534,11 +543,31 @@ export function CloudFileViewer(props: CloudEditorProps) {
     return () => hostRef.current?.onToggleFullscreen?.(false);
   }, [companion, fullscreen]);
 
+  const renderFiles = (openFromDrawer?: (path: string) => void) => (
+    <CloudDesignFilesView
+      client={client}
+      controller={controller}
+      project={project}
+      manifest={manifest}
+      activePath={path}
+      versionId={versionId}
+      canExport={!revoked && capabilities.canExport}
+      canDelete={canWriteFile && !props.cloud.workspaceReadOnly && !revoked}
+      busy={pending || agentBusy}
+      drawer={!!openFromDrawer}
+      navigationDisabled={revoked || pending}
+      onOpenFile={openFromDrawer ?? handleOpenDesignFile}
+      beforeDelete={openFromDrawer ? canLeaveDocument : undefined}
+      onDeleteFiles={handleDeleteDesignFiles}
+    />
+  );
+
   return (
     <CloudStudio
       {...props}
       onSourceChange={handleSourceChange}
       editorRef={editorRef}
+      visualHistoryRef={setVisualHistoryHost}
       onFilesOpenChange={setFileDrawer}
       embedded={embedded}
       companion={companion}
@@ -551,6 +580,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
       manifest={manifest}
       panel={panel}
       toggle={toggle}
+      renderDrawer={renderFiles}
       filesView={filesView}
       onFilesViewChange={open => {
         if (open && !canLeaveDocument()) return false;
@@ -716,21 +746,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
         </>
       }
     >
-      {filesView ? (
-        <CloudDesignFilesView
-          client={client}
-          controller={controller}
-          project={project}
-          manifest={manifest}
-          activePath={path}
-          versionId={versionId}
-          canExport={!revoked && capabilities.canExport}
-          canDelete={canWriteFile && !props.cloud.workspaceReadOnly && !revoked}
-          busy={pending || agentBusy}
-          onOpenFile={handleOpenDesignFile}
-          onDeleteFiles={handleDeleteDesignFiles}
-        />
-      ) : version && !path ? (
+      {filesView ? renderFiles() : version && !path ? (
         <div className={editorStyles.notice} role="alert">{t('fileViewer.versions.previewFailed')}</div>
       ) : path && (
         <CloudDocument
@@ -741,6 +757,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
           versionId={versionId}
           historical={!!version}
           inspect={!archived && panel === 'inspect'}
+          visualHistoryHost={visualHistoryHost}
           onModeEscape={event => {
             onModeEscape(event);
             // Static previews keep Escape inside their iframe, so the window fallback cannot hear it.
@@ -778,6 +795,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
             setFocusedCommentId(null);
             setLocateRequest(null);
           }}
+          onSendBatchToAi={sendCommentBatch}
           onPinClick={commentId => {
             setLocateRequest(null);
             setFocusedCommentId(commentId);
@@ -802,15 +820,7 @@ export function CloudFileViewer(props: CloudEditorProps) {
             setFocusedCommentId(id);
             if (!id) setLocateRequest(null);
           }}
-          onSendBatchToAi={
-            host?.onSendToSuperAgent
-              ? batch => {
-                  const attachments = designAttachments(batch, host.apiPrefix);
-                  const handled = host.onSendToSuperAgent?.(attachments) !== false;
-                  return { handled };
-                }
-              : onSendBatchToAi
-          }
+          onSendBatchToAi={sendCommentBatch}
           onLocateComment={row => {
             const targetFilePath = row.filePath || path;
             if (targetFilePath && !selectFile(targetFilePath)) return;

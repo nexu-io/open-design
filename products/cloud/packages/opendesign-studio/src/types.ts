@@ -29,7 +29,7 @@ export interface PreviewComment {
   position?: { x: number; y: number; width: number; height: number };
   note: string;
   body?: string;
-  status: 'open' | 'needs_review' | 'resolved';
+  status: 'open' | 'resolved';
   createdAt: number;
   updatedAt: number;
   authorMemberId?: string;

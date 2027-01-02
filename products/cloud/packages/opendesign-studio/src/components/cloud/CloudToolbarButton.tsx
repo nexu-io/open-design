@@ -13,6 +13,7 @@ export interface CloudToolbarMenuProps {
 
 export interface CloudToolbarPopoverProps extends CloudToolbarMenuProps {
   open: boolean;
+  keepMounted?: boolean;
   tooltip?: string;
 }
 
@@ -55,6 +56,7 @@ const ToolbarControls = createContext<{
     value: string;
     disabled?: boolean;
     allowCssValue?: boolean;
+    layout?: 'row' | 'trigger';
     onPreview?: (value: string) => void;
     onCommit: (value: string) => void | Promise<unknown>;
   }>;

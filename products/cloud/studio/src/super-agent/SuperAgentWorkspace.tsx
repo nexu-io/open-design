@@ -3,6 +3,7 @@ import { DraftRecoveryContext } from '../../../packages/opendesign-studio/src/co
 import { Checkbox } from 'open-design-ui/checkbox';
 import { useDesignDraftRecovery } from '../opendesign/useDesignDraftRecovery';
 import type { ComposerSendMeta } from './composerDraftTypes';
+import { MAX_TURN_ATTACHMENTS } from './composerUploads';
 import { artifactKindFromContentType } from './artifactContentType';
 import { mergeSocialHandoffAttachments } from './socialTemplateComposer';
 import { SessionActionsInViewer } from '../contexts/SessionActions';
@@ -33,6 +34,7 @@ import { selectedGameRevision } from '../../../shared/taptap-publish';
 import { modeChatIntent, assetKindForModality, isMediaArtifact, mediaArtifactAttachment, presentChatArtifacts, presentedAssetIds } from './assetPresentation';
 import { createCompanionOpenGuard, resolveExternalSelectionOutcome } from './companionOpenGuard';
 import { isVisualMediaArtifact } from './imagePreviewReadiness';
+import { pendingDesignScreenshots } from './designScreenshotUpload';
 import {
   buildArtifactSnapshotTracking,
   EMPTY_ARTIFACT_TRACKING_STATE,
@@ -454,7 +456,7 @@ const ArtifactBrowserPane = preloadableLazyWithChunkReload(() =>
 
 export const preloadArtifactBrowserPane = ArtifactBrowserPane.preload;
 
-const MIN_CENTER_WIDTH = 400;
+const MIN_CENTER_WIDTH = 320;
 const DEFAULT_VIEWER_RATIO = 0.65;
 const VIEWER_RATIO_KEY = 'motion.super-agent.viewer-ratio.v1';
 const MIN_VIEWER_WIDTH = 320;
@@ -2080,6 +2082,21 @@ export function SuperAgentWorkspace({
     return conversation;
   }, [selection.runtimeId, selection.engine, turnModel, effectivePermissionMode, applyChatSnapshot, upsertGlobalConversation, setConversations]);
 
+  const notifyDesignScreenshot = useCallback((
+    item: SuperAgentResourceAttachment,
+    previous: readonly SuperAgentResourceAttachment[],
+    next: readonly SuperAgentResourceAttachment[],
+  ) => {
+    if (item.annotation?.mode !== 'screenshot' || item.annotation.artifactKind !== 'design-project') return false;
+    if (previous.some(att => resourceKey(att) === resourceKey(item))) return true;
+    if (next.includes(item)) {
+      showToast(t('Screenshot added to chat input'), 'info', 'feedback');
+    } else {
+      showToast(t('Limit of {max} files reached', { max: MAX_TURN_ATTACHMENTS }), 'error', 'feedback');
+    }
+    return true;
+  }, [showToast, t]);
+
   const applyPendingHandoff = useCallback(() => {
     if (!active || handoffDeferred) return;
     const entry = consumeSuperAgentHandoffEntry();
@@ -2109,7 +2126,7 @@ export function SuperAgentWorkspace({
       }
       return;
     }
-    const mergedAttachments = mergeSocialHandoffAttachments(attachments, payload.attachments, payload.newChat === false, resourceKey).slice(0, 30);
+    const mergedAttachments = mergeSocialHandoffAttachments(attachments, payload.attachments, payload.newChat === false, resourceKey).slice(0, MAX_TURN_ATTACHMENTS);
 
     const mountOptimisticTvArtifact = (artifact?: Partial<SuperAgentArtifact>) => {
       if (!isTvStudioArtifact(artifact)) return false;
@@ -2190,9 +2207,10 @@ export function SuperAgentWorkspace({
     }
 
     if (!payload.gameBriefRequestId && (payload.prompt.trim() || payload.mode || mergedAttachments.length > 0 || payload.initialArtifact)) {
+      if (payload.attachments?.length === 1 && notifyDesignScreenshot(payload.attachments[0], attachments, mergedAttachments)) return;
       showToast(t('Loaded into Super Agent'), 'info', 'feedback');
     }
-  }, [active, handoffDeferred, chatId, composerScopeKey, attachments, requestedDesignProjectId, requestedTvCanvas, opentvCloudEnabled, selection.runtimeId, selection.engine, selection.model, effectivePermissionMode, applyChatSnapshot, cancelPendingVisualPreviewProbe, createChat, showToast, t]);
+  }, [active, handoffDeferred, chatId, composerScopeKey, attachments, requestedDesignProjectId, requestedTvCanvas, opentvCloudEnabled, selection.runtimeId, selection.engine, selection.model, effectivePermissionMode, applyChatSnapshot, cancelPendingVisualPreviewProbe, createChat, notifyDesignScreenshot, showToast, t]);
 
   // `/agent?prompt=…` (from an external Agent or a share page): queue it as a
   // new-chat handoff, prefilled but not sent, and drop it from the address bar.
@@ -2406,7 +2424,10 @@ export function SuperAgentWorkspace({
       const requestId = meta?.requestId ?? meta?.turnRequestId ?? (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `sa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
-      const outgoingAttachments = meta?.overrideAttachments ?? attachmentsRef.current;
+      const draftAttachments = meta?.overrideAttachments ?? attachmentsRef.current;
+      const pendingShots = pendingDesignScreenshots(draftAttachments);
+      const outgoingAttachments = pendingShots ? await pendingShots : draftAttachments;
+      if (!scopeStillOwned()) return true;
       const turnPayload: SuperAgentTurnInput = {
         requestId,
         text,
@@ -3751,15 +3772,22 @@ export function SuperAgentWorkspace({
     sourceChatId?: string | null,
   ) => {
     if (sourceChatId !== undefined && sourceChatId !== (routedChatIdRef.current ?? null)) {
-      return;
+      return false;
+    }
+    const waitingApproval = activeChat?.state === 'waiting' || Boolean(activeChat?.approvals?.length);
+    if (sendImmediately && attachment.annotation?.mode === 'design-comment') {
+      const text = attachment.annotation.comment?.trim();
+      if (!text || waitingApproval || sending) return false;
+      // A one-click review request must not send or clear the user's composer draft.
+      void handleSend(text, { overrideAttachments: [attachment], keepDraftAttachments: true });
+      return true;
     }
     const currentAttachments = attachmentsRef.current;
     const nextAttachments = currentAttachments.some(existing => resourceKey(existing) === resourceKey(attachment))
       ? currentAttachments
-      : [...currentAttachments, attachment].slice(0, 30);
+      : [...currentAttachments, attachment].slice(0, MAX_TURN_ATTACHMENTS);
     attachmentsRef.current = nextAttachments;
     setAttachments(nextAttachments);
-    const waitingApproval = activeChat?.state === 'waiting' || Boolean(activeChat?.approvals?.length);
     if (sendImmediately && !waitingApproval && !sending) {
       const fallbackPrompt =
         attachment.annotation?.artifactKind === 'motion-project' || attachment.annotation?.mode === 'motion-selection'
@@ -3771,7 +3799,10 @@ export function SuperAgentWorkspace({
       void handleSend(promptText, { overrideAttachments: nextAttachments });
       return;
     }
-    showToast(t('Attached "{title}" to prompt', { title: attachment.title }), 'info', 'feedback');
+    if (!notifyDesignScreenshot(attachment, currentAttachments, nextAttachments)) {
+      showToast(t('Attached "{title}" to prompt', { title: attachment.title }), 'info', 'feedback');
+    }
+    return nextAttachments.includes(attachment);
   };
 
   const playingGameId = useMemo(() => {

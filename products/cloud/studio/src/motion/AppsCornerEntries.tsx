@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Menu, MenuItem } from '../components/ui/Menu';
 import { useI18n } from '../i18n/I18n';
@@ -83,11 +83,20 @@ export function StageTopRightBar({
   );
 }
 
+function helpOffset(value: number, size: number) {
+  return `clamp(var(--motion-space-8), ${Math.round(value)}px, calc(100% - ${size}px - var(--motion-space-8)))`;
+}
+
 /** Bottom-left permanent sidebar utility button, inline header trigger, or floating corner menu. */
 export function HelpMenu({ inDrawer = false, inline = false }: { inDrawer?: boolean; inline?: boolean }) {
   const { locale, t } = useI18n();
   const community = useCommunityLink();
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [floatingOpen, setFloatingOpen] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const [position, setPosition] = useState<CSSProperties>();
+  const drag = useRef<{ id: number; x: number; y: number; rect: DOMRect } | null>(null);
+  const moved = useRef(false);
 
   const helpHref = openDesignLocalizedUrl(locale, '/help/');
   const hasLiveChat = typeof window !== 'undefined'
@@ -98,7 +107,8 @@ export function HelpMenu({ inDrawer = false, inline = false }: { inDrawer?: bool
   const menu = (
     <>
       <Menu
-        tooltip={inDrawer ? undefined : t('Help')}
+        {...(!inDrawer && !inline && { open: floatingOpen, onOpenChange: setFloatingOpen })}
+        tooltip={inDrawer ? undefined : dragging ? '' : t('Help')}
         modal={false}
         side={inline ? 'bottom' : 'top'}
         align={inDrawer ? 'start' : 'end'}
@@ -124,6 +134,43 @@ export function HelpMenu({ inDrawer = false, inline = false }: { inDrawer?: bool
             className={styles.floatingHelpFab}
             aria-label={t('Help')}
             icon={<RiQuestionLine size={18} />}
+            onPointerDownCapture={event => {
+              if (!event.isPrimary || event.button !== 0) return;
+              // Let the menu handle click instead of opening on the initial mouse press.
+              event.stopPropagation();
+              event.preventDefault();
+              moved.current = false;
+              const rect = event.currentTarget.getBoundingClientRect();
+              drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, rect };
+              event.currentTarget.setPointerCapture(event.pointerId);
+            }}
+            onPointerMove={event => {
+              const start = drag.current;
+              if (!start || start.id !== event.pointerId) return;
+              const dx = event.clientX - start.x;
+              const dy = event.clientY - start.y;
+              if (!moved.current) {
+                if (Math.hypot(dx, dy) < 5) return;
+                moved.current = true;
+                setDragging(true);
+                setFloatingOpen(false);
+              }
+              setPosition({
+                right: 'auto', bottom: 'auto',
+                left: helpOffset(start.rect.left + dx, start.rect.width),
+                top: helpOffset(start.rect.top + dy, start.rect.height),
+              });
+            }}
+            onLostPointerCapture={event => {
+              if (drag.current?.id !== event.pointerId) return;
+              drag.current = null;
+              setDragging(false);
+            }}
+            onClickCapture={event => {
+              if (!moved.current || event.detail === 0) return;
+              event.preventDefault();
+              event.stopPropagation();
+            }}
           />
         )}
       >
@@ -177,6 +224,6 @@ export function HelpMenu({ inDrawer = false, inline = false }: { inDrawer?: bool
     </>
   );
   return inDrawer || inline ? menu : (
-    <div className={styles.floatingHelpRoot} data-testid="floating-help-widget">{menu}</div>
+    <div className={styles.floatingHelpRoot} style={position} data-testid="floating-help-widget">{menu}</div>
   );
 }

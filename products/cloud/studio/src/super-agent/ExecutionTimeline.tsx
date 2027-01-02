@@ -67,6 +67,7 @@ import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { computeMotionExportVersionMeta, dedupeTurnProjectArtifacts, partitionTurnDeliverables, presentedAssetIds, resolveMotionExportTurnOwnership } from './assetPresentation';
 import { FilesChangedCard, UnifiedDiffView } from './ChangedFilesTree';
 import { InlineMentionChip } from './MentionNode';
+import { ImageAttachmentChip, isImageAttachment } from './ImageAttachmentChip';
 import { ResourceThumbImage, resourceIcon, resourceImagePreviewUrl, resourceKey } from './ResourcePickerDialog';
 import { ApprovalCard } from './ApprovalCard';
 import { ReasoningStepRow } from './ReasoningStepRow';
@@ -2770,6 +2771,9 @@ export function ExecutionTimeline({
                     {visibleAttachments.length > 0 && (
                       <div className="om-sa-msg-attachments">
                         {visibleAttachments.map(att => {
+                          if (isImageAttachment(att)) {
+                            return <ImageAttachmentChip key={resourceKey(att)} item={att} onPreview={onPreviewAttachment} />;
+                          }
                           const isBrowserAnnotation = att.kind === 'browser-annotation';
                           const chipTitle = isBrowserAnnotation
                             ? (att.annotation?.comment || att.title)

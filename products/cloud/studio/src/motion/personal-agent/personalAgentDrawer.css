@@ -548,12 +548,9 @@
   background: color-mix(in srgb, var(--motion-text) 20%, transparent);
 }
 
-.om-pa-drawer-resizer[data-resizing='true'] {
-  background: var(--motion-border-strong);
-}
-
+.om-pa-drawer-resizer[data-resizing='true'],
 .om-pa-drawer-resizer:focus-visible {
-  background: var(--motion-focus);
+  background: var(--motion-neutral-n0);
 }
 
 .om-pa-drawer-backdrop {

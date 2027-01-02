@@ -37,13 +37,14 @@ function besideSelection(panel: HTMLElement, rect?: CloudVisualSelectedElement['
   };
 }
 
-export function useVisualPanelPosition(selected: CloudVisualSelectedElement | null) {
+export function useVisualPanelPosition(selected: CloudVisualSelectedElement | null, expanded = true) {
   const panelRef = useRef<HTMLElement>(null);
   const moved = useRef<Point | null>(null);
   const drag = useRef<{ id: number; offset: Point } | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
+    if (!expanded) return;
     const panel = panelRef.current!;
     const bounds = panel.parentElement!;
     // Keep the anchor stable while typing changes the element's dimensions.
@@ -55,7 +56,7 @@ export function useVisualPanelPosition(selected: CloudVisualSelectedElement | nu
     observer.observe(bounds);
     observer.observe(panel);
     return () => observer.disconnect();
-  }, [selected?.elementId, selected?.selector]);
+  }, [expanded, selected?.elementId, selected?.selector]);
 
   function move(point: Point) {
     moved.current = place(panelRef.current!, point);

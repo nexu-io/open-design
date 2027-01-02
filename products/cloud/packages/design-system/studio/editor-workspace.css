@@ -126,7 +126,7 @@
 :root[data-motion-ui] .hf-dock .hf-dock-side-rail-header { display: grid; place-items: center; flex: none; width: 100%; height: var(--dv-tabs-and-actions-container-height); }
 :root[data-motion-ui] .hf-dock .hf-dock-side-rail-items { padding-block: var(--motion-space-6); }
 :root[data-motion-ui] .hf-dock .dv-sash::after { background: var(--motion-editor-divider); }
-:root[data-motion-ui] .hf-dock .dv-sash:is(:hover, :active, :focus-visible)::after { background: var(--motion-accent); }
+:root[data-motion-ui] .hf-dock .dv-sash:is(:hover, :active, :focus-visible)::after { background: var(--motion-neutral-n0); }
 
 .motion-layout-menu-option { display: flex; align-items: center; gap: var(--motion-space-8); }
 .motion-layout-menu-option > svg { flex: none; color: var(--motion-muted); }

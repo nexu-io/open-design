@@ -493,6 +493,7 @@
   "No console messages or failed requests yet.": "Nenhuma mensagem do console ou requisição com falha.",
   "Draw annotation": "Desenho",
   "Page screenshot": "Captura da página",
+  "Screenshot added to chat input": "Captura de tela adicionada à mensagem",
   "Could not capture screenshot": "Não foi possível capturar a tela",
   "{count} console errors": "{count} erros no console",
   "Browser command failed": "Falha no comando do navegador",

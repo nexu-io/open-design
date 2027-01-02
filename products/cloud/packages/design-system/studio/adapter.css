@@ -21,6 +21,14 @@
   --color-border-input: var(--motion-gallery-border);
 }
 
+/* open-design-ui 0.4.1 forwards data attributes to the input. Replace this
+   adapter with Checkbox variant="white" once the library release is adopted. */
+[data-odui-component="checkbox"] > input[data-variant="white"]:is(:checked, :indeterminate, [aria-checked="mixed"]) + [aria-hidden="true"] {
+  background-color: var(--od-neutral-n0);
+  border-color: var(--od-strong);
+  color: var(--od-neutral-n11);
+}
+
 /* Media fills one rounded clip. A translucent inner edge stays quiet on both
    bright posters and dark video frames without adding a second outer border. */
 :root[data-motion-ui] .motion-gallery-card-cover {
@@ -52,6 +60,17 @@
 /* Header actions share one softly rounded rectangle, including neutral links. */
 :root[data-motion-ui][data-motion-studio] :is(.motion-studio-header-compact, .om-app-header) :is(button, a) {
   border-radius: var(--motion-radius-md);
+}
+
+/* Toolbar hints share a compact shape across buttons, menus and popovers. */
+:root[data-motion-ui] .studio-tooltip.studio-toolbar-tooltip {
+  background: var(--motion-neutral-n10);
+  color: var(--motion-neutral-n0);
+  border-color: var(--motion-neutral-n10);
+  border-radius: 6px;
+  min-height: 0;
+  padding: 4px 8px;
+  line-height: 18px;
 }
 
 /* One tooltip surface across navigation, editor controls and modal dialogs. */

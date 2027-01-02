@@ -493,6 +493,7 @@
   "No console messages or failed requests yet.": "아직 콘솔 메시지나 실패한 요청이 없습니다.",
   "Draw annotation": "그리기 주석",
   "Page screenshot": "페이지 스크린샷",
+  "Screenshot added to chat input": "입력창에 스크린샷을 추가했습니다",
   "Could not capture screenshot": "스크린샷을 캡처할 수 없습니다",
   "{count} console errors": "콘솔 오류 {count}개",
   "Browser command failed": "브라우저 명령에 실패했습니다",

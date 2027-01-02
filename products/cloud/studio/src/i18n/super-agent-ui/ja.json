@@ -493,6 +493,7 @@
   "No console messages or failed requests yet.": "コンソールログや失敗したリクエストはありません。",
   "Draw annotation": "手描き注釈",
   "Page screenshot": "ページスクリーンショット",
+  "Screenshot added to chat input": "入力欄にスクリーンショットを追加しました",
   "Could not capture screenshot": "スクリーンショットを取得できませんでした",
   "{count} console errors": "{count} 件のコンソールエラー",
   "Browser command failed": "ブラウザー操作に失敗しました",

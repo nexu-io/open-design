@@ -1769,7 +1769,7 @@
 .om-scenario-workbench-resizer[data-dragging="true"]::after,
 .om-scenario-workbench-resizer:focus-visible::after {
   height: 52px;
-  background: color-mix(in srgb, var(--motion-accent) 65%, var(--motion-border-strong));
+  background: var(--motion-neutral-n0);
 }
 
 .om-scenario-pool-resizer[hidden] {
@@ -5548,14 +5548,14 @@ div.om-studio-output:hover {
 .om-studio-resizer:hover::before,
 .om-studio-resizer[data-dragging="true"]::before,
 .om-studio-resizer:focus-visible::before {
-  background: var(--motion-accent);
+  background: var(--motion-neutral-n0);
 }
 
 .om-studio-resizer:hover .om-studio-resizer-grip,
 .om-studio-resizer[data-dragging="true"] .om-studio-resizer-grip,
 .om-studio-resizer:focus-visible .om-studio-resizer-grip {
   height: 64px;
-  border-color: var(--motion-accent);
+  border-color: var(--motion-neutral-n0);
   background-color: var(--motion-hover);
 }
 

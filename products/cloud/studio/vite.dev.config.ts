@@ -1,3 +1,6 @@
+import { createServer } from 'node:http';
+import { DESIGN_RUNNER_PATH } from '../shared/design-preview-runner.ts';
+import { designPreviewRunner } from '../src/routes/design-preview-runner.ts';
 import { defineConfig, mergeConfig, type Plugin, type ProxyOptions, type UserConfig } from 'vite';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ClientRequest, IncomingMessage, ServerResponse } from 'node:http';
@@ -171,6 +174,7 @@ function buildStudioDevProxy(
 
 function openmotionStudioDevBackendPlugin(): Plugin {
   let cloudProxyMode = false;
+  let designPreviewOrigin = '';
   // Vite's HTML transform has no request object. Carry only the session hint
   // along the current middleware chain, never credentials or a shared flag.
   const sessionHint = new AsyncLocalStorage<boolean>();
@@ -214,7 +218,31 @@ function openmotionStudioDevBackendPlugin(): Plugin {
   return {
     name: 'openmotion-studio-dev-backend',
     apply: 'serve',
-    configureServer(server) {
+    async configureServer(server) {
+      // Cloud runners trust only deployed Studio origins. Keep local project scripts
+      // on a separate loopback host with the same sandbox and parent checks.
+      if (cloudProxyMode && server.httpServer) {
+        const studio = server.httpServer;
+        const runner = createServer(async (req, res) => {
+          const address = studio.address();
+          if (!address || typeof address === 'string' || req.url !== DESIGN_RUNNER_PATH ||
+              'http://' + req.headers.host !== designPreviewOrigin ||
+              (req.method !== 'GET' && req.method !== 'HEAD')) {
+            res.writeHead(404).end();
+            return;
+          }
+          const response = designPreviewRunner(['http://127.0.0.1:' + address.port], req.method === 'HEAD');
+          res.writeHead(response.status, Object.fromEntries(response.headers));
+          res.end(await response.text());
+        });
+        await new Promise<void>((resolve, reject) => {
+          runner.once('error', reject);
+          runner.listen(0, '127.0.0.1', resolve);
+        });
+        const address = runner.address();
+        if (address && typeof address !== 'string') designPreviewOrigin = 'http://localhost:' + address.port;
+        studio.once('close', () => { runner.close(); });
+      }
       server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next) => {
         const { pathname, searchParams } = new URL(req.url || '/', 'http://127.0.0.1');
 
@@ -439,7 +467,9 @@ function openmotionStudioDevBackendPlugin(): Plugin {
         if (!cloudProxyMode) return html;
         const baseTags = await loadCloudShellTags();
         const hasAuth = sessionHint.getStore() === true;
-        const injected = applyRemoteAuthState(markRemotePreviewOrigin(baseTags), hasAuth).join('\n    ');
+        const tags = [...applyRemoteAuthState(markRemotePreviewOrigin(baseTags), hasAuth)];
+        if (designPreviewOrigin) tags.push(`<meta name="dev-design-preview-origin" content="${designPreviewOrigin}">`);
+        const injected = tags.join('\n    ');
         return html.replace('</head>', () => `    ${injected}\n  </head>`);
       },
     },
