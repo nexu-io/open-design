@@ -344,6 +344,13 @@
       "when": 1799740800000,
       "tag": "0048_media_threads",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1799827200000,
+      "tag": "0049_project_upload_reservations",
+      "breakpoints": true
     }
   ]
 }

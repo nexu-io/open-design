@@ -15,7 +15,7 @@ import { runMigrations } from '../../src/db/migrate.ts';
 
 const migrations = fileURLToPath(new URL('../../src/db/migrations', import.meta.url));
 
-async function setup(t: TestContext, base: string) {
+async function setup(t: TestContext, base: string, initialEntryCount = 30) {
   const admin = createDbPool({ connectionString: base, max: 1 });
   const name = 'quota_' + randomUUID().replaceAll('-', '');
   const url = new URL(base);
@@ -38,8 +38,7 @@ async function setup(t: TestContext, base: string) {
   const original = await readFile(meta, 'utf8');
   const journal = JSON.parse(original);
   const expectedEntries = [...journal.entries];
-  const initialEntryCount = 30;
-  journal.entries.length = 30;
+  journal.entries.length = initialEntryCount;
   await writeFile(meta, JSON.stringify(journal));
   await runMigrations({ connectionString, migrationsFolder: folder });
   await writeFile(meta, original);
@@ -53,6 +52,31 @@ async function setup(t: TestContext, base: string) {
 }
 
 export function registerQuotaMigrationTests(base: string | undefined) {
+  test('upgrading from 0048 releases failed and expired project holds but protects pending copies', { skip: !base }, async t => {
+    const { pool, connectionString, history, expectedEntries } = await setup(t, base!, 49);
+    const original = await history();
+    const ids = [randomUUID(), randomUUID(), randomUUID()];
+    await pool.query(`INSERT INTO upload_tickets(id,workspace_id,purpose,filename,max_bytes,s3_staging_key,expires_at)
+      SELECT ticket, w.id, 'project_asset', 'a.png', 42, ticket::text, now() + interval '1 hour'
+      FROM workspaces w CROSS JOIN unnest($1::uuid[]) AS ids(ticket)`, [ids]);
+    await pool.query(`INSERT INTO library_quota_reservations(workspace_id,request_id,reserved_bytes,expires_at)
+      SELECT workspace_id, 'project-upload:' || id, max_bytes, expires_at FROM upload_tickets`);
+    await pool.query("UPDATE upload_tickets SET state='committed' WHERE id=$1", [ids[2]]);
+
+    await runMigrations({ connectionString });
+    const migrated = await history();
+    assert.deepEqual(migrated.slice(0, original.length), original);
+    assert.deepEqual(migrated.map(row => Number(row.created_at)), expectedEntries.map(entry => entry.when));
+    await runMigrations({ connectionString });
+    assert.deepEqual(await history(), migrated);
+
+    // A stale cancellation from an older client can arrive after the project file committed.
+    await pool.query("UPDATE upload_tickets SET state=CASE WHEN id=$1 THEN 'failed' ELSE 'expired' END", [ids[0]]);
+    const { rows } = await pool.query(`SELECT state FROM library_quota_reservations
+      ORDER BY array_position($1::text[], request_id)`, [ids.map(id => 'project-upload:' + id)]);
+    assert.deepEqual(rows.map(row => row.state), ['released', 'released', 'active']);
+  });
+
   test('a blocked quota migration rolls back the entire batch and releases the startup lock for retry', { skip: !base }, async t => {
     const { pool, connectionString, history, expectedEntries, initialEntryCount } = await setup(t, base!);
     const writer = await pool.connect();

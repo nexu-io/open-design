@@ -4,6 +4,7 @@ import { Redis } from 'ioredis';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import { parseConfig } from '../../src/infra/config.ts';
 import { createLogger } from '../../src/infra/logger.ts';
+import { workspaceBlobKey } from '../../src/infra/storage.ts';
 import { AssetLibraryService } from '../../src/services/asset-library-service.ts';
 import { handleUploadCommitJob } from '../../src/workers/media-ingest.ts';
 import { libraryStorageLimit } from '../../src/services/shelf-asset-store.ts';
@@ -418,9 +419,8 @@ async function directUploads(t: TestContext, enabled = true, freeBytes = 100) {
   const libraryQuota = createLibraryQuotaGuard({ db, config, gateway });
   const library = new FakeLibraryFileStore();
   const storage = new InMemoryStorage();
-  const service = new AssetLibraryService({
-    db, library, storage, libraryQuota, queues: { enqueueMediaIngest: async () => ({} as never) },
-  });
+  const queues = { enqueueMediaIngest: async () => ({} as never) };
+  const service = new AssetLibraryService({ db, library, storage, libraryQuota, queues });
   const prepare = async (byte: number) => {
     const { uploadId, s3StagingKey } = await service.createUploadTicket(auth, {
       filename: 'a.jpg', mimeType: 'image/jpeg', sizeBytes: 100,
@@ -447,7 +447,41 @@ async function directUploads(t: TestContext, enabled = true, freeBytes = 100) {
     return { run, uploadId, jobId, assertFile, key: 'upload:' + uploadId };
   };
   const usage = () => getLibraryUsage(db, workspaceId, 'free', libraryQuota.settings);
-  return { prepare, usage, pool, library, billing };
+  return { prepare, usage, pool, library, billing, service, storage, queues, auth };
+}
+
+for (const outcome of ['non-media', 'queue failure', 'ticket failure', 'pending copy']) {
+  test(`instant project upload reservation with ${outcome}`, { skip: !connectionString }, async t => {
+    const { pool, service, auth, storage, queues, billing, usage } = await directUploads(t);
+    const projectId = randomUUID();
+    const sessionId = randomUUID();
+    const sha = 'a'.repeat(64);
+    const key = workspaceBlobKey(auth.workspaceId, sha);
+    const mime = outcome === 'non-media' ? 'application/pdf' : 'audio/mpeg';
+    await pool.query("INSERT INTO sessions(id,workspace_id,title) VALUES ($1,$2,'test')", [sessionId, auth.workspaceId]);
+    await pool.query(`INSERT INTO projects(id,workspace_id,session_id,title,revision)
+      VALUES ($1,$2,$3,'test',repeat('0',64))`, [projectId, auth.workspaceId, sessionId]);
+    await pool.query(`INSERT INTO workspace_blobs(workspace_id,sha256,size_bytes,s3_key,mime_type,ref_count)
+      VALUES ($1,$2,100,$3,$4,1)`, [auth.workspaceId, sha, key, mime]);
+    await storage.putObject(key, Buffer.alloc(100), mime);
+    const copy = t.mock.method(queues, 'enqueueMediaIngest', async () => {
+      if (outcome === 'queue failure') throw new Error('Queue unavailable');
+    });
+    // A missing user makes the ticket FK fail at the end of the instant commit transaction.
+    const caller = outcome === 'ticket failure' ? { ...auth, userId: randomUUID() } : auth;
+    const ticket = service.createUploadTicket(caller, {
+      purpose: 'project_asset', targetProjectId: projectId, targetPath: 'assets/a.mp3',
+      filename: 'a.mp3', mimeType: 'image/png', sizeBytes: 100, expectedSha256: sha, allowInstantCommit: true,
+    });
+    if (outcome === 'ticket failure') {
+      await assert.rejects(ticket, { code: '23503', constraint: 'upload_tickets_user_id_users_id_fk' });
+    } else {
+      assert.equal((await ticket).instantCommitted, true);
+    }
+    assert.equal(billing.calls, outcome === 'non-media' ? 0 : 1);
+    assert.equal(copy.mock.callCount(), outcome === 'queue failure' || outcome === 'pending copy' ? 1 : 0);
+    assert.equal((await usage()).reservedBytes, outcome === 'pending copy' ? 100 : 0);
+  });
 }
 
 for (const state of ['expired', 'released', 'missing']) {
