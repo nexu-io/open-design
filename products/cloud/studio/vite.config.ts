@@ -264,10 +264,24 @@ function openmotionPreloadMainPlugin() {
         odi: buildRouteSpec([['ChannelSettings', '/studio/src/motion/ChannelSettings.tsx']], []),
         assets: buildRouteSpec([['AssetsPage', '/studio/src/motion/AssetsPage.tsx']], []),
         mcp: buildRouteSpec([['McpConnectionPage', '/studio/src/motion/McpConnectionPage.tsx']], []),
-        ads: buildRouteSpec([['ScenarioHub', '/studio/src/scenario/ScenarioHub.tsx']], []),
+        ads: buildRouteSpec(
+          [
+            ['ScenarioHub', '/studio/src/scenario/ScenarioHub.tsx'],
+            ['StudioLauncherModelPicker', '/studio/src/super-agent/StudioLauncherModelPicker.tsx'],
+          ],
+          [],
+        ),
         tv: buildRouteSpec([['TvStudioPage', '/studio/src/motion/TvStudioPage.tsx']], []),
         motion: buildRouteSpec([['MotionStudioPage', '/studio/src/motion/MotionStudioPage.tsx'], topNavChunk], []),
         create: buildRouteSpec([['CreativeWorkspace', '/studio/src/motion/CreativeWorkspace.tsx'], topNavChunk], []),
+        sound: buildRouteSpec(
+          [
+            ['CreativeWorkspace', '/studio/src/motion/CreativeWorkspace.tsx'],
+            ['SoundStudioWorkspace', '/studio/src/motion/SoundStudioWorkspace.tsx'],
+            topNavChunk,
+          ],
+          [],
+        ),
         ...(Object.keys(locales).length > 0 ? { locales } : {}),
       };
 

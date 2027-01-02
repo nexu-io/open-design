@@ -1,4 +1,6 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { act, Component, Suspense, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -148,5 +150,92 @@ describe('AssetsPage lazy sub-surfaces recovery & Last-frame impression gating',
     });
 
     expect(onLastFrameActionVisible).toHaveBeenCalledOnce();
+  });
+
+  it('keeps community showcases on createRetryableSubsurface and recovers in-place on chunk failure (OPEND-10331)', async () => {
+    const source = readFileSync(resolve(import.meta.dirname, 'AssetsPage.tsx'), 'utf8');
+    expect(source).not.toMatch(/const Lazy(?:Video|Image)CommunityShowcase\s*=\s*lazy\(/);
+    expect(source).toContain('videoCommunityShowcaseSubsurface = createRetryableSubsurface(');
+    expect(source).toContain('imageCommunityShowcaseSubsurface = createRetryableSubsurface(');
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let attempts = 0;
+    const communitySubsurface = createRetryableSubsurface(
+      async () => {
+        attempts += 1;
+        if (attempts === 1) throw new TypeError('Failed to fetch dynamically imported module: catalog.json');
+        return { default: () => <div data-testid="community-recovered">306 cards</div> };
+      },
+      { viteOnly: true },
+    );
+
+    let caught: Error | null = null;
+    await act(async () => {
+      root.render(
+        <CaptureBoundary key="fail" onError={err => { caught = err; }}>
+          <Suspense fallback={<div data-testid="loading" />}>
+            <communitySubsurface.Component />
+          </Suspense>
+        </CaptureBoundary>,
+      );
+    });
+    expect(attempts).toBe(1);
+    expect(caught?.message).toMatch(/dynamically imported module/);
+
+    resetFailedImport(caught);
+    await act(async () => {
+      root.render(
+        <CaptureBoundary key="retry" onError={() => {}}>
+          <Suspense fallback={<div data-testid="loading" />}>
+            <communitySubsurface.Component />
+          </Suspense>
+        </CaptureBoundary>,
+      );
+    });
+    expect(attempts).toBe(2);
+    expect(host.querySelector('[data-testid="community-recovered"]')?.textContent).toBe('306 cards');
+  });
+
+  it('keeps stylesheet preload failures on the recovery screen so in-place Retry cannot mount an unstyled workspace', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let attempts = 0;
+    const cssSubsurface = createRetryableSubsurface(
+      async () => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('Unable to preload CSS for /editor-assets/StudioCommunityShowcase-test.css');
+        return { default: () => <div data-testid="css-recovered">css ok</div> };
+      },
+      { viteOnly: true },
+    );
+
+    let caught: Error | null = null;
+    await act(async () => {
+      root.render(
+        <CaptureBoundary key="css-fail" onError={err => { caught = err; }}>
+          <Suspense fallback={<div data-testid="loading" />}>
+            <cssSubsurface.Component />
+          </Suspense>
+        </CaptureBoundary>,
+      );
+    });
+    expect(attempts).toBe(1);
+    expect(caught?.message).toContain('Unable to preload CSS');
+
+    // Stylesheet failures are excluded from in-place React.lazy reset because Vite's
+    // preload cache will not re-request a spent <link>; full page reload restores CSS.
+    resetFailedImport(caught);
+    let retriedError: Error | null = null;
+    await act(async () => {
+      root.render(
+        <CaptureBoundary key="css-retry" onError={err => { retriedError = err; }}>
+          <Suspense fallback={<div data-testid="loading" />}>
+            <cssSubsurface.Component />
+          </Suspense>
+        </CaptureBoundary>,
+      );
+    });
+    expect(attempts).toBe(1);
+    expect(retriedError?.message).toContain('Unable to preload CSS');
+    expect(host.querySelector('[data-testid="css-recovered"]')).toBeNull();
   });
 });

@@ -113,14 +113,22 @@ describe('AdsHeroKitStage media loading & poster guardrails', () => {
   it('declares dns-prefetch and preconnect for r.open-design.ai in studio/index.html', () => {
     const html = readFileSync(resolve(process.cwd(), 'studio/index.html'), 'utf8');
     expect(html).toContain('<link rel="dns-prefetch" href="https://r.open-design.ai" />');
-    expect(html).toContain('<link rel="preconnect" href="https://r.open-design.ai" crossorigin />');
+    expect(html).toMatch(/<link rel="preconnect" href="https:\/\/r\.open-design\.ai" crossorigin\s*\/?>/);
   });
 
-  it('keeps expanded hero kit cards free of heavy dark shadow bleed and persistent filter layers', () => {
+  it('keeps expanded hero kit cards free of heavy dark shadow bleed, persistent filter layers, and width-driven CLS (OPEND-10332)', () => {
     const css = readFileSync(resolve(process.cwd(), 'studio/src/scenario/scenarioSumeHub.css'), 'utf8');
     expect(css).toContain('.om-kit-stage[data-phase="expanded"] .om-kit-media-box');
     expect(css).not.toMatch(/\.om-kit-stage\[data-phase="expanded"\][^{]*\{[^}]*filter:\s*brightness\(1\)/);
     expect(css).not.toMatch(/\.om-kit-media-box[^{]*\{[^}]*0 28px 60px -22px/);
+    expect(css).not.toMatch(/will-change:\s*width/);
+    expect(css).toMatch(/\.om-kit-stage\s*\{[^}]*width:\s*912px/);
+    expect(css).toContain('.om-kit-stage::before');
+    expect(css).toContain('.om-kit-stage::after');
+
+    const composerSrc = readFileSync(resolve(process.cwd(), 'studio/src/scenario/AdsHeroComposer.tsx'), 'utf8');
+    expect(composerSrc).not.toContain('<Suspense fallback={null}>');
+    expect(composerSrc).toContain('om-sume-model-picker-placeholder');
   });
 
   it('renders ScenarioHub with a hero video poster and lazy below-the-fold template images', async () => {

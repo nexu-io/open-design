@@ -16,7 +16,7 @@ import * as tracking from './pageTracking';
 import { trackV2ElementClicked, trackV2ElementViewed, trackV2SearchFinished } from './trackingV2';
 import { newTrackingId } from './reporting';
 import { destinationTarget, reportCreativePageView, reportHubClick } from './exploreTracking';
-import { type ComponentProps, type ComponentType, createElement, type CSSProperties, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type ComponentProps, type ComponentType, createElement, type CSSProperties, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Skeleton } from '../components/ui/Skeleton';
 import { ensureActiveLocaleNamespaces } from '../i18n/messages';
 import { assetMediaUrl, assetVersion, type AssetReferenceRole, type LibraryAsset } from '../../../shared/asset-library';
@@ -120,7 +120,10 @@ import { RiFolderOpenLine, RiLoginBoxLine } from 'open-design-ui/icons';
 // Split mutually-exclusive AssetsPage sub-surfaces so /studio/assets, /create/*, and /sound
 // only download the workspace UI they actually render. Failures clear the pending cache and
 // route through lazyWithChunkReload so RouteErrorBoundary retries recover cleanly.
-export function createRetryableSubsurface<T extends ComponentType<any>>(importer: () => Promise<{ default: T }>) {
+export function createRetryableSubsurface<T extends ComponentType<any>>(
+  importer: () => Promise<{ default: T }>,
+  options?: { viteOnly?: boolean },
+) {
   let ready: T | undefined;
   let pending: Promise<{ default: T }> | null = null;
   const load = () => {
@@ -135,7 +138,7 @@ export function createRetryableSubsurface<T extends ComponentType<any>>(importer
       });
     return pending;
   };
-  const Lazy = lazyWithChunkReload(load);
+  const Lazy = lazyWithChunkReload(load, options);
   function Component(props: ComponentProps<T>) {
     // Keep the same component type for the lifetime of a mounted sub-surface so
     // a subsequent render after preload completes never remounts active state.
@@ -186,18 +189,26 @@ export function preloadAssetsPageSubsurfaces(): Promise<void> {
   ]).then(() => {});
 }
 
-const LazyVideoCommunityShowcase = lazy(() => Promise.all([
-  import('./StudioCommunityShowcase'),
-  ensureActiveLocaleNamespaces(['model-hub']),
-]).then(([mod]) => ({ default: mod.StudioCommunityShowcase })));
+const videoCommunityShowcaseSubsurface = createRetryableSubsurface(
+  () => Promise.all([
+    import('./StudioCommunityShowcase'),
+    ensureActiveLocaleNamespaces(['model-hub']),
+  ]).then(([mod]) => ({ default: mod.StudioCommunityShowcase })),
+  { viteOnly: true },
+);
+const LazyVideoCommunityShowcase = videoCommunityShowcaseSubsurface.Component;
 
-const LazyImageCommunityShowcase = lazy(() => Promise.all([
-  import('./StudioCommunityShowcase').then(async mod => {
-    await mod.loadNanoCatalog();
-    return mod;
-  }),
-  ensureActiveLocaleNamespaces(['model-hub']),
-]).then(([mod]) => ({ default: mod.StudioCommunityShowcase })));
+const imageCommunityShowcaseSubsurface = createRetryableSubsurface(
+  () => Promise.all([
+    import('./StudioCommunityShowcase').then(async mod => {
+      await mod.loadNanoCatalog();
+      return mod;
+    }),
+    ensureActiveLocaleNamespaces(['model-hub']),
+  ]).then(([mod]) => ({ default: mod.StudioCommunityShowcase })),
+  { viteOnly: true },
+);
+const LazyImageCommunityShowcase = imageCommunityShowcaseSubsurface.Component;
 export type LibraryAssetTab = AssetKind | 'games' | 'tv';
 
 export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false, studio, routeId, routeVersion, onAssetRoute, onOpenStudio, backLabel, onBackToSource, requestedTab, onOpenBrandKit }: { routeId?: string | null; routeVersion?: string | null; onAssetRoute?: (id: string | null, version: string | null) => void; onOpenStudio?: (studio: StudioDestination, seed?: string | AssetDraft) => void; backLabel?: string; onBackToSource?: () => void; active: boolean; onKeepAliveStateChange?: (retained: boolean) => void; hasProject?: boolean; studio?: StudioCreation; requestedTab?: { kind: LibraryAssetTab; epoch: number } | null; onOpenBrandKit?: (kitId?: string | null) => void }) {
@@ -1666,7 +1677,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       onDownload={() => { tracking.reportAssetsClick('asset_detail', 'download_asset', { modality: selected.modality }); toast.showToast(t('Download started'), 'info'); }}
       onCopyImage={selected.modality === 'image' ? () => { void copySelectedImage(); } : undefined}
       onCopyUrl={() => { void copySelectedUrl(); }}
-      onQuickStudioAction={!workspaceReadOnly && selected.modality === 'image' && onOpenStudio ? handleQuickStudioAction : undefined} /></Suspense> : soundWorkbench && studio ? <Suspense fallback={null}><SoundStudioWorkspaceView
+      onQuickStudioAction={!workspaceReadOnly && selected.modality === 'image' && onOpenStudio ? handleQuickStudioAction : undefined} /></Suspense> : soundWorkbench && studio ? <Suspense fallback={<div className="om-sound-studio" aria-busy="true" />}><SoundStudioWorkspaceView
         active={active}
         readOnly={workspaceReadOnly}
         studio={studio}

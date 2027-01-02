@@ -6,7 +6,7 @@ import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { consumeExternalCheckoutPending, subscribeEntitlementModal } from './entitlementModalBus';
 import { I18nProvider, ensureLocaleNamespaces, useI18n } from '../i18n/I18n';
 import * as tracking from './exploreTracking';
-import { StudioCommunityShowcase } from './StudioCommunityShowcase';
+import { StudioCommunityShowcase, loadNanoCatalog, resetNanoCatalogForTest } from './StudioCommunityShowcase';
 import { guestMediaCatalog } from './guestMediaCatalog';
 
 let account: { signupGrantUsage?: import('../../../shared/signup-grant').SignupGrantUsage; state: string; authMode: string; plan?: string; appUserId?: string; activeWorkspace?: { externalWorkspaceId: string } };
@@ -101,6 +101,7 @@ it('keeps a selected category and its tracking key when changing languages', asy
     return <button data-switch-locale onClick={() => setLocale('zh-CN')}>Switch language</button>;
   }
   await ensureLocaleNamespaces('zh-CN', ['model-hub']);
+  await loadNanoCatalog();
   await act(async () => root.render(<I18nProvider initialLocale="en"><SwitchLocale />
     <StudioCommunityShowcase modality="image" selectedHubId="nano-banana-3" onSelectHub={() => {}} onRemix={() => {}} />
   </I18nProvider>));
@@ -292,5 +293,42 @@ it('omits the empty gift notice for a runnable cloud Go flagship without promisi
     ));
     expect(host.textContent).not.toContain('Upgrade for the flagship model');
     expect(host.textContent?.includes('No active signup gift remains.')).toBe(entitledModelIds.length === 0);
+  }
+});
+
+it('clears a failed Nano Banana 3 catalog import so a subsequent retry succeeds (OPEND-10331)', async () => {
+  let attempts = 0;
+  const mockCatalog = {
+    aestheticCategories: [{ id: 'portrait', en: 'Portrait' }],
+    aestheticTemplates: [{
+      id: 'nb3-retry-1',
+      titleEn: 'Recovered Template',
+      titleZh: '恢复模板',
+      category: 'portrait',
+      imageUrl: 'https://r.open-design.ai/files/example',
+      aspectRatio: 1,
+      prompt: 'Studio portrait',
+    }],
+  } as unknown as Awaited<ReturnType<typeof loadNanoCatalog>>;
+
+  resetNanoCatalogForTest(async () => {
+    attempts += 1;
+    if (attempts === 1) throw new TypeError('Failed to fetch dynamically imported module: catalog.json');
+    return { default: mockCatalog };
+  });
+
+  try {
+    await expect(loadNanoCatalog()).rejects.toThrow(/dynamically imported module/);
+    expect(attempts).toBe(1);
+
+    const loaded = await loadNanoCatalog();
+    expect(attempts).toBe(2);
+    expect(loaded).toBe(mockCatalog);
+
+    // Subsequent calls reuse the resolved catalog without re-fetching.
+    expect(await loadNanoCatalog()).toBe(mockCatalog);
+    expect(attempts).toBe(2);
+  } finally {
+    resetNanoCatalogForTest();
   }
 });
