@@ -1,12 +1,15 @@
 // @vitest-environment happy-dom
+// @vitest-environment-options {"url":"https://open-design.ai/studio"}
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { assetDownloadUrl } from '../../../shared/asset-library';
 import { PILOT_SAVE_UNCONFIRMED_MESSAGE } from '../../../shared/pilot-errors';
+import { renderPublicBaseMeta, resetPublicBaseCache } from '../../../shared/public-base';
 import type { SuperAgentChat } from '../../../shared/super-agent';
 import { I18nProvider } from '../i18n/I18n';
 import { ensureLocaleLoaded } from '../i18n/messages';
+import { installPublicBaseRouting } from '../utils/publicBase';
 import { ExecutionTimeline } from './ExecutionTimeline';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -110,28 +113,71 @@ it.each(['en', 'zh-CN'] as const)('separates unconfirmed overwrites and missing 
   }
 });
 
-it('opens the second confirmed save when a failed third save retains the first version ID', async () => {
+async function previousVersionLink(downloadUrl: string, latestStatus = 200) {
   const container = document.createElement('div');
   const root = createRoot(container);
   const chat = {
     ...failedChat,
     artifacts: [{
       ...failedChat.artifacts[0],
-      downloadUrl: assetDownloadUrl('old', 'v2', 'old.png'),
+      downloadUrl,
     }],
   };
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { headers: { 'Content-Type': 'image/png' } })));
+  const fetch = vi.fn(async (url: string) => new Response(null, {
+    status: String(url).includes('/versions/v2/file') ? latestStatus : 200,
+    headers: { 'Content-Type': 'image/png' },
+  }));
+  vi.stubGlobal('fetch', fetch);
+  const uninstall = installPublicBaseRouting();
   try {
     await act(async () => root.render(
       <I18nProvider initialLocale="en">
         <ExecutionTimeline {...timelineCallbacks} chat={chat} busy={false} sending={false} />
       </I18nProvider>,
     ));
-    expect(container.querySelector('.om-sa-unconfirmed-result a')?.getAttribute('href')).toContain('/old/versions/v2/file');
+    const card = container.querySelector('.om-sa-unconfirmed-result');
+    expect(card).toBeTruthy();
+    return { href: card?.querySelector('a')?.getAttribute('href'), fetch };
   } finally {
+    uninstall();
     vi.unstubAllGlobals();
     await act(async () => root.unmount());
   }
+}
+
+it('opens the second confirmed save when a failed third save retains the first version ID', async () => {
+  const { href } = await previousVersionLink(assetDownloadUrl('old', 'v2', 'old.png'));
+  expect(href).toContain('/old/versions/v2/file');
+});
+
+const latestPath = '/motion-api/assets/old/versions/v2/file';
+const publicPath = '/studio' + latestPath;
+
+it.each([
+  [latestPath, publicPath],
+  [publicPath, publicPath],
+  ['https://open-design.ai' + publicPath, 'https://open-design.ai' + publicPath],
+  ['https://open-design.ai.example.org' + publicPath, '/studio/motion-api/assets/old/versions/v1/file'],
+  ['/other' + publicPath, '/studio/motion-api/assets/old/versions/v1/file'],
+])('only uses a local version file on the merged host (%s)', async (downloadUrl, expected) => {
+  document.head.insertAdjacentHTML('beforeend', renderPublicBaseMeta({
+    origin: 'https://open-design.ai', pagePrefix: '/studio', apiPrefix: '/studio', authPrefix: '/studio', assetPrefix: '/studio',
+  }));
+  resetPublicBaseCache();
+  try {
+    const { href, fetch } = await previousVersionLink(downloadUrl);
+    expect(href).toBe(expected);
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([expected]);
+  } finally {
+    document.head.querySelector('meta[name="od-public-base"]')?.remove();
+    resetPublicBaseCache();
+  }
+});
+
+it('does not offer the first save when the second returns 503', async () => {
+  const { href, fetch } = await previousVersionLink(latestPath, 503);
+  expect(fetch.mock.calls[0][0]).toBe(latestPath);
+  expect(href).toBeUndefined();
 });
 
 it('replaces a warning on a late revision and leaves ordinary turns alone', async () => {

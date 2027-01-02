@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { assetMediaUrl } from '../../../shared/asset-library';
+import { readPublicBase } from '../../../shared/public-base';
 import type { SuperAgentArtifact } from '../../../shared/super-agent';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
@@ -7,14 +8,23 @@ import { isMediaArtifact } from './assetPresentation';
 import { probeMediaPreviewAvailability } from './imagePreviewReadiness';
 import { normalizeMediaUrl } from './MediaPreviewLightbox';
 
+function versionFileUrl(raw?: string): string | null {
+  const url = normalizeMediaUrl(raw)?.split(/[?#]/, 1)[0];
+  if (!url) return null;
+  const base = readPublicBase();
+  let path = url;
+  if (base && path.startsWith(base.origin + '/')) path = path.slice(base.origin.length);
+  if (base && path.startsWith(base.apiPrefix + '/')) path = path.slice(base.apiPrefix.length);
+  return /^\/(?:motion-api|cloud-api)\/assets\/[\w-]+\/versions\/[\w-]+\/file$/.test(path) ? url : null;
+}
+
 export function UnconfirmedResultCard({ artifact }: { artifact: SuperAgentArtifact }) {
   const { t } = useI18n();
   const { assetId, versionId, kind } = artifact;
-  const archived = assetId && versionId ? normalizeMediaUrl(assetMediaUrl(assetId, versionId)) : null;
   const file = normalizeMediaUrl(artifact.url || artifact.previewUrl);
-  const download = normalizeMediaUrl(artifact.downloadUrl)?.split(/[?#]/, 1)[0];
-  const latest = download && /^\/(?:motion-api|cloud-api)\/assets\/[\w-]+\/versions\/[\w-]+\/file$/.test(download)
-    ? download : null;
+  // A repeated save can update the download URL while retaining the first library IDs.
+  const archive = versionFileUrl(artifact.downloadUrl)
+    ?? (assetId && versionId ? normalizeMediaUrl(assetMediaUrl(assetId, versionId)) : null);
   const [previous, setPrevious] = useState<string | null>();
 
   useEffect(() => {
@@ -23,13 +33,11 @@ export function UnconfirmedResultCard({ artifact }: { artifact: SuperAgentArtifa
     setPrevious(undefined);
     const check = async () => {
       if (!isMediaArtifact(kind)) return;
-      // A repeated save can update the download URL while retaining the first library IDs.
-      for (const url of new Set([latest, archived])) {
-        if (!url) continue;
-        const status = await probeMediaPreviewAvailability(url, kind, signal);
+      if (archive) {
+        const status = await probeMediaPreviewAvailability(archive, kind, signal);
         if (signal.aborted) return;
         if (status === 'ready') {
-          setPrevious(url);
+          setPrevious(archive);
           return;
         }
       }
@@ -40,7 +48,7 @@ export function UnconfirmedResultCard({ artifact }: { artifact: SuperAgentArtifa
     };
     void check();
     return () => controller.abort();
-  }, [archived, latest, file, kind]);
+  }, [archive, file, kind]);
 
   return (
     <div className="om-sa-interrupted-card om-sa-unconfirmed-result" role="status">
