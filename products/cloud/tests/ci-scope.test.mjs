@@ -953,7 +953,7 @@ const unscheduledSuites = [
   'release-notes.test.mjs', 'release-workflows.test.mjs', 'shared-editor.test.ts', 'slacking-and-fruit-gym.test.ts',
   'source-native-runtime.test.ts',
   'stable-release.test.mjs', 'studio-csp-previews-browser.test.mjs', 'studio-history-availability.test.ts',
-  'template-metadata.test.ts', 'template-playback.test.ts', 'template-registry-consumer.test.mjs',
+  'template-cards-build.test.ts', 'template-metadata.test.ts', 'template-playback.test.ts', 'template-registry-consumer.test.mjs',
   'templates.test.ts', 'test-package.test.ts', 'tracking-task-ledger.test.ts',
   'verify-export.test.ts', 'video-compare.test.ts', 'vision-runtime-native.test.mjs', 'vision-runtime.test.mjs',
   'welcome-template.test.ts', 'work-generation.test.ts', 'workflow-layering.test.ts',

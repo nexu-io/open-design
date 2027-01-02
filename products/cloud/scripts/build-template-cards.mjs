@@ -3,21 +3,32 @@ import { readFile, writeFile, lstat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { onboardingTemplateIds } from '../shared/onboarding-templates.ts';
 
 const applicationRoot = fileURLToPath(new URL('../', import.meta.url));
 const directory = path.join(applicationRoot, 'mcp-ui/template-recommendations');
-const sourceInputs = [
+const cardScripts = [
   'mcp-ui/template-recommendations/app.ts',
   'mcp-ui/template-recommendations/native.ts',
+  'packages/design-system/inline-feedback.ts',
+];
+const sourceInputs = [
+  ...cardScripts,
   'mcp-ui/template-recommendations/i18n.ts',
+  'mcp-ui/template-recommendations/inline.fragment.html',
+  'mcp-ui/template-recommendations/manifest.json',
+  'mcp-ui/template-recommendations/project-previews/manifest.json',
+  ...onboardingTemplateIds.flatMap(id => ['jpg', 'webm'].map(ext =>
+    `mcp-ui/template-recommendations/project-previews/${id}.${ext}`)),
   'mcp-ui/template-recommendations/app.css',
   'mcp-ui/template-recommendations/types.ts',
   'mcp-ui/tsconfig.json',
   'scripts/build-template-cards.mjs',
   'shared/onboarding-templates.ts',
+  'shared/inline-onboarding-renderer.ts',
+  'shared/mcp-template-recommendations.ts',
   'shared/template-prompts.ts',
   'shared/template-locale.ts',
-  'packages/design-system/inline-feedback.ts',
   'packages/design-system/tokens.css',
   'packages/design-system/studio/feedback.css',
   'packages/design-system/studio/template-cards.css',
@@ -64,6 +75,53 @@ export async function checkTemplateCardsBuild(root = applicationRoot) {
   }
 }
 
+export async function pruneTemplateCardTokens(tokens, css, scripts) {
+  const { parse } = await import('postcss');
+  const root = parse(tokens);
+  const references = value => Array.from(value.matchAll(/var\(\s*(--[\w-]+)/g), match => match[1]);
+  const used = new Set([...references(css), ...(scripts.match(/--[\w-]+/g) ?? [])]);
+  const dependencies = new Map();
+  root.walkDecls(decl => {
+    const refs = references(decl.value);
+    if (!decl.prop.startsWith('--')) {
+      for (const ref of refs) used.add(ref);
+      return;
+    }
+    // A token may depend on different variables in each theme.
+    dependencies.set(decl.prop, [...(dependencies.get(decl.prop) ?? []), ...refs]);
+  });
+  // Set iteration visits newly added dependencies once, even for cycles.
+  for (const name of used) {
+    for (const ref of dependencies.get(name) ?? []) used.add(ref);
+  }
+  root.walkDecls(/^--/, decl => {
+    if (!used.has(decl.prop)) decl.remove();
+  });
+  return root.toString();
+}
+
+export async function checkInlineOnboardingBudget(presentation, assets) {
+  const { renderInlineOnboardingDocument, SUPPORTED_ONBOARDING_LANGUAGES } = await import('../shared/inline-onboarding-renderer.ts');
+  const { showTemplateRecommendations, loadInlineProjectPreviews } = await import('../shared/mcp-template-recommendations.ts');
+  const { inlineDescriptionPrefixes } = await import('../mcp-ui/template-recommendations/i18n.ts');
+  for (const omitted of onboardingTemplateIds) {
+    const templateIds = onboardingTemplateIds.filter(id => id !== omitted);
+    const previews = loadInlineProjectPreviews(templateIds);
+    for (const language of SUPPORTED_ONBOARDING_LANGUAGES) {
+      const recommendation = showTemplateRecommendations(presentation, { templateIds, language, onboarding: true });
+      try {
+        const result = await renderInlineOnboardingDocument({
+          directory, language, templateIds, presentation, recommendation, inlineDescriptionPrefixes,
+          loadProjectPreviews: () => previews, loadStaticAssets: async () => assets,
+        });
+        assert.equal(result.status, 'prepared');
+      } catch (cause) {
+        throw new Error(`Inline onboarding (${language}, omitting ${omitted}): ${cause.message}`, { cause });
+      }
+    }
+  }
+}
+
 // Source builds produce a self-contained browser bundle. Installed runtimes
 // read these frozen assets and never import Vite or the MCP Apps package.
 export async function buildTemplateCards() {
@@ -97,17 +155,23 @@ export async function buildTemplateCards() {
       minify: 'esbuild', sourcemap: false, cssCodeSplit: false,
     },
   });
-  const styles = await Promise.all(['packages/design-system/tokens.css', 'packages/design-system/studio/feedback.css',
-    'packages/design-system/studio/template-cards.css',
-    'mcp-ui/template-recommendations/app.css'].map(file => readFile(path.join(applicationRoot, file), 'utf8')));
-  await writeFile(path.join(directory, 'build/app.css'), styles.join('\n'));
-  await writeFile(path.join(applicationRoot, identityPath), JSON.stringify(await buildIdentity(applicationRoot), null, 2) + '\n');
-  await checkTemplateCardsBuild();
+  const read = file => readFile(path.join(applicationRoot, file), 'utf8');
+  const [tokens, ...styles] = await Promise.all(['packages/design-system/tokens.css', 'packages/design-system/studio/feedback.css',
+    'packages/design-system/studio/template-cards.css', 'mcp-ui/template-recommendations/app.css'].map(read));
+  const scripts = await Promise.all(cardScripts.map(read));
+  const css = styles.join('\n');
+  const pruned = await pruneTemplateCardTokens(tokens, css, scripts.join('\n'));
+  await writeFile(path.join(directory, 'build/app.css'), pruned + '\n' + css);
 
   // Validate the same bytes and final JSON envelope that production will serve,
   // including source fingerprints, media identities, metadata and the budget.
   const { loadTemplatePresentation } = await import('../shared/mcp-template-recommendations.ts');
   const presentation = loadTemplatePresentation({ directory, applicationRoot });
+  const { loadInlineOnboardingStaticAssets } = await import('../shared/inline-onboarding-renderer.ts');
+  await checkInlineOnboardingBudget(presentation, await loadInlineOnboardingStaticAssets(directory));
+  await writeFile(path.join(applicationRoot, identityPath), JSON.stringify(await buildIdentity(applicationRoot), null, 2) + '\n');
+  await checkTemplateCardsBuild();
+
   const bytes = Buffer.byteLength(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { contents: [presentation.content] } }));
   console.log(`Template cards: ${bytes} UTF-8 response bytes, resource ${presentation.resourceVersion}`);
   return { bytes, resourceVersion: presentation.resourceVersion, uri: presentation.uri };
