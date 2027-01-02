@@ -1,5 +1,4 @@
-import { captureChatSubmission } from '../motion/chatOwner';
-import { captureGenerationScope } from '../motion/generationOwner';
+import { captureScenarioUpload } from './scenarioUpload';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
@@ -18,10 +17,10 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { designClient } from '../design/designClient';
 import type { useToast } from '../hooks/useToast';
 import { assetUploadFormatsHint, assetUploadMessage, recordAssetUploadFailure, type AssetUploadSummary } from '../i18n/assetUploadMessages';
+import { isVerifyingPrivateOwner } from '../motion/swrCache';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { AssetPicker } from '../motion/AssetBrowser';
-import { uploadLibraryAsset } from '../motion/assetClient';
 import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
 import { downloadText } from './scenarioClient';
 import { PoolItemPreviewDialog, PoolThumb, resolvePoolTextContent } from './PoolItemPreview';
@@ -49,7 +48,6 @@ export type AssetPoolPanelProps = {
   run: ScenarioRun | null;
   currentStep: ScenarioStepDefinition;
   items: PoolItem[];
-  labelDrafts?: Map<string, string>;
   highlightedIds: ReadonlySet<string>;
   open: boolean;
   onOpenChange(open: boolean): void;
@@ -144,7 +142,6 @@ export function AssetPoolPanel({
   run,
   currentStep,
   items,
-  labelDrafts,
   highlightedIds,
   open,
   onOpenChange,
@@ -192,8 +189,6 @@ export function AssetPoolPanel({
   const previewItem = items.find(item => item.id === previewItemId) ?? null;
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
-  const localLabels = useRef(new Map<string, string>());
-  const labels = labelDrafts ?? localLabels.current;
   const [draftPickIds, setDraftPickIds] = useState<string[]>([]);
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedExportIds, setSelectedExportIds] = useState<string[]>([]);
@@ -364,12 +359,11 @@ export function AssetPoolPanel({
       const toAdd: { ref: PoolRef; label: string; stepId: null; source: 'upload' }[] = [];
       const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
 
-      const submission = captureChatSubmission();
-      const scope = captureGenerationScope(submission);
+      const scope = captureScenarioUpload();
       for (const file of files) {
-        if (!scope.isCurrent()) return;
         try {
-          const uploaded = await uploadLibraryAsset(file, { submission });
+          const uploaded = await scope.upload(file);
+          if (!uploaded) return;
           toAdd.push({
             ref: {
               type: 'asset',
@@ -629,7 +623,7 @@ export function AssetPoolPanel({
   const beginRename = (item: PoolItem) => {
     skipRenameBlurRef.current = false;
     setRenamingId(item.id);
-    setRenameDraft(labels.get(item.id) ?? item.label);
+    setRenameDraft(item.label);
   };
 
   const commitRename = async (item: PoolItem) => {
@@ -637,15 +631,12 @@ export function AssetPoolPanel({
       skipRenameBlurRef.current = false;
       return;
     }
+    if (isVerifyingPrivateOwner()) return;
     const trimmed = renameDraft.trim();
     setRenamingId(null);
-    if (!trimmed || trimmed === item.label) {
-      labels.delete(item.id);
-      return;
-    }
+    if (!trimmed || trimmed === item.label) return;
     try {
       await onUpdateItem(item.id, { label: trimmed });
-      if (labels.get(item.id) === renameDraft) labels.delete(item.id);
     } catch (err) {
       if (!isScenarioConflictError(err)) {
         toast.showToast(
@@ -1405,10 +1396,7 @@ export function AssetPoolPanel({
                           aria-label={t('Rename asset')}
                           value={renameDraft}
                           maxLength={200}
-                          onChange={event => {
-                            labels.set(item.id, event.target.value);
-                            setRenameDraft(event.target.value);
-                          }}
+                          onChange={event => setRenameDraft(event.target.value)}
                           onBlur={() => void commitRename(item)}
                           onKeyDown={event => {
                             if (event.key === 'Enter') {
@@ -1416,7 +1404,6 @@ export function AssetPoolPanel({
                               void commitRename(item);
                             } else if (event.key === 'Escape') {
                               event.preventDefault();
-                              labels.delete(item.id);
                               skipRenameBlurRef.current = true;
                               setRenamingId(null);
                             }

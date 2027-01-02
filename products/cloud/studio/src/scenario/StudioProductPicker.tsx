@@ -1,5 +1,4 @@
-import { captureChatSubmission } from '../motion/chatOwner';
-import { captureGenerationScope } from '../motion/generationOwner';
+import { captureScenarioUpload } from './scenarioUpload';
 import { Button } from 'open-design-ui/button';
 import { Modal } from 'open-design-ui/modal';
 import { useEffect, useRef, useState, useSyncExternalStore, type ChangeEvent, type DragEvent } from 'react';
@@ -8,7 +7,6 @@ import { FieldInput, FieldTextarea } from '../components/ui/FormField';
 import type { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, subscribePrivateStorageInvalidation } from '../motion/swrCache';
-import { uploadLibraryAsset } from '../motion/assetClient';
 import { MAX_PRODUCT_IMAGES, type StudioProduct, type StudioProductImage } from './productLibrary';
 import { currentStudioProducts, refreshStudioProducts, saveStudioProduct, subscribeStudioProducts } from './productStore';
 import { RiAddLine, RiArrowLeftLine, RiBox3Line, RiCloseLine, RiUpload2Line } from 'open-design-ui/icons';
@@ -68,12 +66,11 @@ function ProductPicker({ selected, onSelect, toast }: StudioProductPickerProps) 
     setUploading(true);
     try {
       const added: StudioProductImage[] = [];
-      const submission = captureChatSubmission();
-      const scope = captureGenerationScope(submission);
+      const scope = captureScenarioUpload();
       for (const file of images.slice(0, Math.max(0, room))) {
-        if (!scope.isCurrent()) return;
         try {
-          const asset = await uploadLibraryAsset(file, { submission });
+          const asset = await scope.upload(file);
+          if (!asset) return;
           added.push({ assetId: asset.id, versionId: asset.currentVersionId, name: asset.name || file.name });
         } catch {
           toast.showToast(t('Could not upload {name}', { name: file.name }), 'error', 'feedback');

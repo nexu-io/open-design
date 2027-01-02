@@ -10,8 +10,6 @@ import type { ScenarioRun, ScenarioStepState, StepIteration } from '../../../../
 import { supportsScene, type StudioScene } from '../../motion/creativeStudios';
 import type { loadGateway } from '../../motion/gatewayClient';
 import { providerRank } from '../../motion/imageMenuModels';
-import type { Translate } from '../../i18n/I18n';
-import type { StepProps } from '../stepContract';
 import { ScenarioApiError } from '../scenarioClient';
 
 export const POOL_DRAG_MIME = 'application/x-om-pool-item';
@@ -88,18 +86,6 @@ export function jobStateLabel(state: NonNullable<StepIteration['job']>['state'])
     case 'failed': return 'Failed';
     case 'cancelled': return 'Cancelled';
   }
-}
-
-export function showGenerationResult(
-  job: StepIteration['job'],
-  toast: StepProps['toast'],
-  t: Translate,
-  started = t('Generation started'),
-) {
-  if (job?.state === 'failed') toast.showToast(job.error || t('Generation failed'), 'error', 'feedback');
-  else if (job?.state === 'cancelled') toast.showToast(t('Generation cancelled'), 'info', 'feedback');
-  else if (job?.state === 'completed') toast.showToast(t('Completed'), 'info', 'feedback');
-  else toast.showToast(started, 'info', 'feedback');
 }
 
 export function isScenarioConflictError(error: unknown): boolean {

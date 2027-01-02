@@ -25,9 +25,7 @@ import {
   pickDefaultScenarioModelId,
   poolKindIcon,
   selectScenarioModels,
-  showGenerationResult,
 } from './stepUtils';
-import { useStepEdits } from './useStepEdits';
 import { RiCloseLine, RiImageLine, RiLoader4Line, RiMovieLine, RiMusic2Line, RiPlugLine, RiRefreshLine, RiRobotLine, RiSparklingLine } from 'open-design-ui/icons';
 
 export function StepMediaOutputs({
@@ -112,14 +110,13 @@ export function StepCapabilityBar({
   compact = false,
   onAfterSync,
 }: StepCapabilityBarProps) {
-  const edits = useStepEdits(api, step.id);
   const { t, locale } = useI18n();
   const { info: integration } = useIntegrationInfo();
 
   const [quickOpen, setQuickOpen] = useState(false);
   const [modality, setModality] = useState<'image' | 'video' | 'audio'>(defaultModality);
   const [refIds, setRefIds] = useState<string[]>([]);
-  const [promptTouched, setPromptTouched] = useState(edits.quickPrompt !== undefined);
+  const [promptTouched, setPromptTouched] = useState(false);
   const [providerUnavailable, setProviderUnavailable] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [copyingMcp, setCopyingMcp] = useState(false);
@@ -140,7 +137,7 @@ export function StepCapabilityBar({
       .join(' — ');
   }, [run?.brief, stepPrompt]);
 
-  const [quickPrompt, setQuickPrompt] = useState(edits.quickPrompt ?? fallbackPrompt);
+  const [quickPrompt, setQuickPrompt] = useState(fallbackPrompt);
 
   const userSelectedModelRef = useRef(false);
 
@@ -290,7 +287,7 @@ export function StepCapabilityBar({
       ? (selectedModel.mode === 'text-to-speech' ? 'text-to-speech' : 'text-to-audio')
       : undefined;
     try {
-      const { iteration: generated } = await api.mutate<{ iteration: StepIteration }>(`quick-gen:${step.id}:${modality}`, 'generate', {
+      await api.mutate(`quick-gen:${step.id}:${modality}`, 'generate', {
         stepId: step.id,
         modality,
         model: selectedModel.id,
@@ -298,8 +295,11 @@ export function StepCapabilityBar({
         prompt: trimmed,
         ...(modality !== 'audio' && activeRefIds.length ? { referencePoolItemIds: activeRefIds } : {}),
       });
-      if (edits.quickPrompt === quickPrompt) delete edits.quickPrompt;
-      showGenerationResult(generated?.job, toast, t, t('Generation started. New outputs will appear in Assets.'));
+      toast.showToast(
+        t('Generation started. New outputs will appear in Assets.'),
+        'info',
+        'feedback',
+      );
     } catch (error) {
       if (error instanceof ScenarioApiError && error.code === 'PROVIDER_UNAVAILABLE') {
         setProviderUnavailable(true);
@@ -444,7 +444,6 @@ export function StepCapabilityBar({
                     : t('Describe the music or voiceover to generate')
               }
               onChange={e => {
-                edits.quickPrompt = e.target.value;
                 setPromptTouched(true);
                 setQuickPrompt(e.target.value);
               }}

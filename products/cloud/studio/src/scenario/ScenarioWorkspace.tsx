@@ -31,6 +31,7 @@ import { StudioToastViewport } from '../components/StudioToastViewport';
 import { useToast } from '../hooks/useToast';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
+import { isVerifyingPrivateOwner, subscribePrivateSwrIdentity } from '../motion/swrCache';
 import { useIntegrationInfo } from '../motion/useIntegrationInfo';
 import { FirstExportUpsellBar } from '../motion/monetization/FirstExportUpsellBar';
 import { handleScenarioRetryGateError } from './steps/MediaStepMonetization';
@@ -56,7 +57,7 @@ import { ScenarioStepper } from './ScenarioStepper';
 import type { BriefSaveRef, ScenarioWorkspaceProps, StepOutputPanelMeta, StepProps } from './stepContract';
 import { resolveStepPrompt } from './StepExportMenu';
 import { StepRouter } from './steps/StepRouter';
-import { isScenarioConflictError, showGenerationResult } from './steps/stepUtils';
+import { isScenarioConflictError } from './steps/stepUtils';
 import { useScenarioBundleExport } from './useScenarioBundleExport';
 import { countStepPendingJobs, emptyStepState, useScenarioRun } from './useScenarioRun';
 import {
@@ -343,9 +344,7 @@ export function ScenarioWorkspace({
     resumeLatest: !designEntry && !seededEntry,
   });
 
-  const { scenario, run, loading, deferred, error, busy, draftRunId, edits, isSelected, ensureRun, mutate, refresh, startNewRun, reload } = runState;
-
-  const editorKey = run?.id === draftRunId ? 'blank' : run?.id ?? 'blank';
+  const { scenario, run, loading, deferred, error, busy, ensureRun, mutate, refresh, startNewRun, reload } = runState;
 
   const activeStep = useMemo(
     () =>
@@ -389,12 +388,12 @@ export function ScenarioWorkspace({
       const leavingBrief = activeMode === 'manual' && activeStep.type === 'brief' && nextStepId !== activeStep.id;
       try {
         const savedRunId = leavingBrief && scenario.id === 'motion-full-chain' ? await briefSaveRef.current?.() : undefined;
-        if (isSelected()) onRoute({ run: savedRunId ?? run?.id ?? runId, step: nextStepId }, false);
+        onRoute({ run: savedRunId ?? run?.id ?? runId, step: nextStepId }, false);
       } catch (error) {
         if (!isScenarioConflictError(error)) toast.showToast(t('Could not save edits.'), 'error', 'feedback');
       }
     },
-    [activeMode, activeStep.id, activeStep.type, briefSaveRef, isSelected, onRoute, run?.id, runId, scenario.id, t, toast],
+    [activeMode, activeStep.id, activeStep.type, briefSaveRef, onRoute, run?.id, runId, scenario.id, t, toast],
   );
 
   // The studio saves its typed brief before the run or the view changes, so nothing typed is lost.
@@ -602,13 +601,19 @@ export function ScenarioWorkspace({
     handleDownloadCurrentBundle,
   } = useScenarioBundleExport({ run, scenario, studioId: scenarioStudioId, locale, mutate, toast });
 
+  // Retry normally starts new work. If verification interrupts it, keep that click's intent.
+  const interruptedRetries = useRef(new Map<string, string>());
   const retryGenerationIteration = useCallback(
     async (stepId: string, stepState: ScenarioStepState, iteration: StepIteration) => {
       if (!iteration.job) return;
       const settings = iteration.settings ?? {};
       const prompt = iteration.prompt ?? resolveStepPrompt(stepState);
+      const intent = interruptedRetries.current.get(iteration.id) ?? `retry:${stepId}:${iteration.id}:${Date.now()}`;
+      const stop = subscribePrivateSwrIdentity(() => {
+        if (isVerifyingPrivateOwner()) interruptedRetries.current.set(iteration.id, intent);
+      });
       try {
-        const { iteration: generated } = await mutate<{ iteration: StepIteration }>(`retry:${stepId}:${iteration.id}`, 'generate', {
+        await mutate(intent, 'generate', {
           stepId,
           modality: iteration.job.modality,
           model: iteration.job.model,
@@ -618,12 +623,15 @@ export function ScenarioWorkspace({
           ...(typeof settings.scene === 'string' ? { scene: settings.scene } : {}),
           ...(iteration.inputs.length > 0 ? { referencePoolItemIds: iteration.inputs } : {}),
         });
-        showGenerationResult(generated?.job, toast, t);
+        interruptedRetries.current.delete(iteration.id);
+        toast.showToast(t('Generation started'), 'info', 'feedback');
       } catch (err) {
         if (handleScenarioRetryGateError(err, iteration.job, scenario)) return;
         if (!isScenarioConflictError(err)) {
           toast.showToast(err instanceof Error ? err.message : t('Could not retry generation'), 'error', 'feedback');
         }
+      } finally {
+        stop();
       }
     },
     [mutate, scenario, t, toast],
@@ -700,16 +708,16 @@ export function ScenarioWorkspace({
       }[],
     ): Promise<string[]> => {
       const res = await mutate<{ run: typeof run; poolItemIds: string[] }>(
-        'add-pool',
+        `add-pool:${Date.now()}`,
         'add_pool',
         { items },
       );
-      if (isSelected() && res.poolItemIds?.length) {
+      if (res.poolItemIds?.length) {
         highlight(res.poolItemIds);
       }
       return res.poolItemIds ?? [];
     },
-    [highlight, isSelected, mutate],
+    [highlight, mutate],
   );
 
   const handleUpdatePoolItem = useCallback(
@@ -917,8 +925,8 @@ export function ScenarioWorkspace({
   );
 
   const stepApi = useMemo(
-    () => ({ ensureRun, mutate, refresh, busy, draftRunId, edits, run }),
-    [busy, draftRunId, edits, ensureRun, mutate, refresh, run],
+    () => ({ ensureRun, mutate, refresh, busy }),
+    [busy, ensureRun, mutate, refresh],
   );
 
   const stepPool = useMemo(
@@ -1071,7 +1079,6 @@ export function ScenarioWorkspace({
     >
       {activeMode !== 'studio' && (
         <ScenarioHeader
-          key={editorKey}
           scenario={scenario}
           run={run}
           runs={scenarioRuns}
@@ -1151,7 +1158,7 @@ export function ScenarioWorkspace({
               exportState={scopedExportState}
               exportingBundle={exportingBundle}
               agentUnavailableReason={agentUnavailableReason}
-              onCreateProductDraft={(brief, product) => startNewRun({ brief, product })}
+              onCreateProductDraft={brief => startNewRun({ brief })}
               onSwitchToManual={() => handleModeChange('manual')}
               onOpenStepInManual={handleOpenStepInManual}
               onRetryStep={handleRetryStep}
@@ -1389,7 +1396,7 @@ export function ScenarioWorkspace({
                       )
                     }
                   >
-                    <fieldset disabled={activeStep.type === 'brief' && busy.has('brief-restore')} className="om-scenario-card-popover-body">
+                    <div className="om-scenario-card-popover-body">
                       {stepVersionsCount > 0 ? (
                         <IterationHistory
                           embedded
@@ -1413,7 +1420,7 @@ export function ScenarioWorkspace({
                           <p className="om-muted">{t('No outputs')}</p>
                         </div>
                       )}
-                    </fieldset>
+                    </div>
                   </Popover>
 
                   <Popover
@@ -1430,7 +1437,6 @@ export function ScenarioWorkspace({
                         size="xs"
                         type="button"
                         hidden={!capabilityMounted}
-                        disabled={activeStep.type === 'brief' && busy.has('brief-restore')}
                         className="om-scenario-card-tool-btn size-ctl-sm"
                         data-card-tool="agent"
                         data-tool-status={stepPendingJobs > 0 ? 'running' : undefined}
@@ -1460,7 +1466,7 @@ export function ScenarioWorkspace({
             ) : errorStateNode ? (
               errorStateNode
             ) : (
-              <div key={`${editorKey}:${activeStep.id}`} className="om-scenario-step-frame" data-step-frame={activeStep.id}>
+              <div key={activeStep.id} className="om-scenario-step-frame" data-step-frame={activeStep.id}>
                 <header className="om-scenario-step-header">
                   <div className="om-scenario-step-header-row">
                     <div className="om-scenario-step-title-line">
@@ -1618,8 +1624,6 @@ export function ScenarioWorkspace({
         />
 
         <AssetPoolPanel
-          key={editorKey}
-          labelDrafts={edits?.labels}
           scenario={scenario}
           run={run}
           currentStep={activeStep}

@@ -1,5 +1,5 @@
 import { Button } from 'open-design-ui/button';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetMediaUrl } from '../../../../shared/asset-library';
 import { publicProductUrl, draftSocialPosts, socialPostsMarkdown } from '../../../../shared/scenario-content';
 import { findOutputIteration, type PoolItem, type SocialPost, type StepIteration } from '../../../../shared/scenario-runs';
@@ -26,7 +26,6 @@ import {
   isScenarioConflictError,
   poolKindIcon,
 } from './stepUtils';
-import { useStepEdits } from './useStepEdits';
 import { RiArrowLeftSLine, RiArrowRightSLine, RiChat1Line, RiCloseLine, RiDownload2Line, RiFileCopyLine, RiLink, RiPlugLine, RiRefreshLine, RiSaveLine, RiSparklingLine } from 'open-design-ui/icons';
 
 const TONE_OPTIONS = [
@@ -111,7 +110,6 @@ export function SocialPackStep({
   renderIterations,
   renderCapabilityBar,
 }: StepProps) {
-  const edits = useStepEdits(api, step.id);
   const { t, locale } = useI18n();
   const { info: integration } = useIntegrationInfo();
 
@@ -151,15 +149,16 @@ export function SocialPackStep({
   }, [activeIteration]);
   const [lastVariant, setLastVariant] = useState(iterVariant);
 
-  const [posts, setPosts] = useState<SocialPost[]>(() => edits.posts ?? extractPostsFromIteration(activeIteration));
-  const [dirty, setDirty] = useState(Boolean(edits.posts));
+  const [posts, setPosts] = useState<SocialPost[]>(() => extractPostsFromIteration(activeIteration));
+  const [dirty, setDirty] = useState(false);
   const containsLocalLink = posts.some(post => (post.link && !publicProductUrl(post.link)) || /https?:\/\/(localhost|127\.|\[::1\])/.test(post.text));
   const [hashtagInputs, setHashtagInputs] = useState<Record<string, string>>({});
   const [drafting, setDrafting] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const editedPosts = useRef<SocialPost[] | null>(null);
   useEffect(() => {
-    if (edits.posts) return;
+    if (editedPosts.current) return;
     setPosts(extractPostsFromIteration(activeIteration));
     setLastVariant(iterVariant);
     setDirty(false);
@@ -173,9 +172,10 @@ export function SocialPackStep({
     );
   };
 
+  // A response can arrive after the user edited the restored posts again.
   const acceptPosts = (submitted: SocialPost[]) => {
-    if (edits.posts !== submitted) return;
-    delete edits.posts;
+    if (editedPosts.current !== submitted) return;
+    editedPosts.current = null;
     setDirty(false);
   };
 
@@ -194,7 +194,7 @@ export function SocialPackStep({
         link: link.trim() || undefined,
         locale: briefLocale,
       });
-      edits.posts = generated;
+      editedPosts.current = generated;
       setPosts(generated);
       setLastVariant(nextVariant);
       await api.mutate(`social-draft:${step.id}:v${nextVariant}`, 'add_iteration', {
@@ -221,13 +221,12 @@ export function SocialPackStep({
     if (!posts.length) return;
     setSaving(true);
     try {
-      const variant = Math.max(0, lastVariant);
       await api.mutate(`social-save:${step.id}`, 'add_iteration', {
         stepId: step.id,
         iteration: {
           source: 'manual',
           outputs: [{ type: 'social', posts }],
-          settings: { tone, variant, platforms: selectedPlatforms, link: link.trim() },
+          settings: { tone, variant: Math.max(0, lastVariant), platforms: selectedPlatforms, link: link.trim() },
         },
       });
       acceptPosts(posts);
@@ -243,8 +242,8 @@ export function SocialPackStep({
 
   const updatePost = (postId: string, updater: (post: SocialPost) => SocialPost) => {
     setDirty(true);
-    edits.posts = (edits.posts ?? posts).map(post => (post.id === postId ? updater(post) : post));
-    setPosts(edits.posts);
+    editedPosts.current = (editedPosts.current ?? posts).map(post => post.id === postId ? updater(post) : post);
+    setPosts(editedPosts.current);
   };
 
   const handleAddHashtag = (postId: string) => {
