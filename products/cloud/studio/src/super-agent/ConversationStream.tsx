@@ -5,8 +5,8 @@ import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
 import { expiredHandoff, useComposerDraftRestore } from './composerDraft';
 import { useGuestChatOwner } from './useGuestChatOwner';
-import type { ChatSend, ChatQueueEdit } from './chatSend';
-import { draftRoute, restoreRejectedChatDraft } from './rejectedChatDraft';
+import { isExactTurnRetry, type ChatSend, type ChatQueueEdit } from './chatSend';
+import { draftRoute, holdRejectedDraft, restoreRejectedChatDraft } from './rejectedChatDraft';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission } from '../motion/chatOwner';
 import { CreationTypeMenu, type CreationType } from './CreationTypeMenu';
@@ -799,7 +799,7 @@ export function ConversationStream({
 
   const appliedDraftSeedRef = useRef<number | null>(null); const clearStarterContextRef = useRef<() => void>(() => {}); const clearStagedGuestFilesRef = useRef<() => void>(() => {});
   const draftSubmission = useRef<ChatSubmission | undefined>(undefined);
-  const pendingDraftRequestIdRef = useRef<{ text: string; requestId: string } | null>(null);
+  const pendingDraftRequestIdRef = useRef<(Omit<SuperAgentDraftSeed, 'id'> & { route: string; modelChanged?: boolean }) | null>(null);
   const pendingGameBrief = useRef<{ text: string; requestId: string } | null>(null);
   const pendingHiddenInstructionsRef = useRef<string | undefined>(undefined);
   const pendingHiddenDraftRef = useRef<{ text: string; supportsChoiceCard: boolean } | undefined>(undefined);
@@ -837,25 +837,44 @@ export function ConversationStream({
   }, [abortPendingUploads]);
 
   const applySeed = useCallback((draftSeed: Omit<SuperAgentDraftSeed, 'id'>) => {
-    if (draftSeed.attachments) onAttachmentsChange(draftSeed.attachments);
+    if (draftSeed.attachments && !draftSeed.composerDraft) onAttachmentsChange(draftSeed.attachments);
     draftSubmission.current = draftSeed.submission;
     seededThisCommitRef.current = true;
     const shared = { hiddenInstructions: draftSeed.hiddenInstructions, contextTags: draftSeed.contextTags, setText, setSegments, setInlineMentions, clearInlineKeys: () => { prevInlineKeysRef.current = new Set(); }, setPlainText: (next: string) => composerRef.current?.setPlainText(next), setPendingHidden: (next: string | undefined) => { pendingHiddenInstructionsRef.current = next; }, setPendingTags: (next: SuperAgentContextTag[] | undefined) => { pendingContextTagsRef.current = next; }, focusComposer: () => composerRef.current?.focus() };
     if (draftSeed.preserveExistingText) { applyPreservedDraftSeed({ ...shared, addition: draftSeed.text, existingSnapshot: composerRef.current?.getSnapshot() ?? { text: textRef.current, segments: [], mentions: [] }, exampleDraft: exampleDraftRef.current, hasSocialAttachment: attachmentsRef.current.some(item => item.kind === 'social-template'), clearExampleDraft: () => { exampleDraftRef.current = null; }, clearStarterContext: () => clearStarterContextRef.current(), setStructuredContent: (nextText, nextSegments, nextMentions) => composerRef.current?.setStructuredContent(nextText, nextSegments, nextMentions), scrollTop: () => listRef.current?.scrollTo?.({ top: 0, behavior: 'smooth' }) }); return; }
     exampleDraftRef.current = null; setSelectedStarter(null);
     invalidatePendingUploads();
-    pendingDraftRequestIdRef.current = draftSeed.requestId ? { text: draftSeed.text, requestId: draftSeed.requestId } : null;
+    pendingDraftRequestIdRef.current = draftSeed.requestId ? { ...draftSeed, route: draftRoute(activeUploadChatId, draftStudio) } : null;
     pendingGameBrief.current = draftSeed.gameBriefRequestId ? { text: draftSeed.text, requestId: draftSeed.gameBriefRequestId } : null;
+    if (draftSeed.composerDraft) {
+      applyComposerDraft({ ...draftSeed.composerDraft, submission: draftSeed.submission }, true);
+      return;
+    }
     applyFullDraftSeed({ ...shared, text: draftSeed.text, remix: draftSeed.remix, resetModeOptions, triggerRemixAttention, applyMode: () => {
       if (draftSeed.mode && !chat?.messages.length) enterMode(draftSeed.mode, draftSeed.designModule, { ...(draftSeed.gameBriefRequestId ? DEFAULT_MODE_COMPOSER_OPTIONS : { gameTemplate: null }), ...(draftSeed.motionOptions?.aspect ? { motionAspect: draftSeed.motionOptions.aspect } : {}), ...(draftSeed.motionOptions?.duration ? { motionDuration: draftSeed.motionOptions.duration } : {}) }, draftSeed.motionOptions ? draftSeed.contextTags?.flatMap(tag => tag.source === 'explicit' && tag.optionKey ? [tag.optionKey] : []) : []);
       else if (!draftSeed.mode) setActiveModeId(null);
     } });
-  }, [onAttachmentsChange, chat?.messages.length, enterMode, invalidatePendingUploads, resetModeOptions, triggerRemixAttention]);
+    const pending = pendingDraftRequestIdRef.current;
+    if (pending?.retryTurn) {
+      // A handoff has no composer snapshot until we open it for manual retry.
+      pending.composerDraft = {
+        ...captureComposerDraft({ text: draftSeed.text, segments: [], mentions: [] }, draftSeed.attachments ?? []),
+        modeId: draftSeed.mode && chat?.messages.length ? activeModeId : resolveCreationModeEntry(draftSeed.mode ?? null, draftSeed.designModule).modeId,
+        starter: null,
+      };
+    }
+  }, [onAttachmentsChange, chat?.messages.length, enterMode, invalidatePendingUploads, resetModeOptions, triggerRemixAttention, activeUploadChatId, draftStudio, activeModeId]);
   useEffect(() => {
     if (!draftSeed || appliedDraftSeedRef.current === draftSeed.id) return;
     appliedDraftSeedRef.current = draftSeed.id;
     if (expiredHandoff(draftSeed.submission)) return;
-    if (draftSeed.restoreOnly && (composerRef.current?.getSnapshot().text || attachmentsRef.current.length)) return;
+    if (draftSeed.restoreOnly) {
+      // The trial copy is already attached when its drawing is sent.
+      const current = attachmentsRef.current;
+      const sameAttachments = draftSeed.retryTurn && current.length === draftSeed.attachments?.length
+        && current.every((item, i) => item === draftSeed.attachments?.[i]);
+      if (composerRef.current?.getSnapshot().text || (current.length && !sameAttachments)) return;
+    }
     applySeed(draftSeed);
   }, [draftSeed, applySeed]);
 
@@ -1375,13 +1394,23 @@ export function ConversationStream({
     if (previous.draftOwner !== draftOwner) {
       setEditingQueuedId(null);
       resetSelection({ discardPending: true });
+      // Keep a restored turn out of the cross-workspace text banner on a second switch.
+      const pending = pendingDraftRequestIdRef.current;
+      if (pending?.retryTurn) {
+        const content = readOutgoingDraftContent(previous.draftKey);
+        const composerDraft = captureComposerDraft(content, previous.attachments);
+        const unchanged = isExactTurnRetry(pending.composerDraft, composerDraft, pending.modelChanged);
+        if (hasUnsentDraft(composerDraft)) holdRejectedDraft(pending.route, {
+          ...(unchanged ? pending : {}), text: content.text, submission: pending.submission, composerDraft,
+        });
+      }
       handleDraftOwnerTransition({
         previousUserId: previous.draftAccountUserId,
         nextUserId: resolvedDraftAccountUserId,
         previousOwner: previous.draftOwner,
-        attachmentCount: expired ? 0 : previous.attachments.length,
+        attachmentCount: expired || pending?.retryTurn ? 0 : previous.attachments.length,
         readManualText: () => {
-          if (expired) return "";
+          if (expired || pending?.retryTurn) return "";
           const content = readOutgoingDraftContent(previous.draftKey);
           return exampleDraftRef.current && hasUntouchedExample(content, exampleDraftRef.current) ? '' : content.text.trim();
         },
@@ -2291,8 +2320,10 @@ export function ConversationStream({
     if (!canSubmit || submittingRef.current || isVerifyingPrivateOwner()) return;
     submittingRef.current = true;
     const scopeAtStart = effectiveScopeKeyRef.current;
-    const submission = (automatic ? guestSubmission ?? draftSubmission.current : undefined) ?? captureChatSubmission();
     const submittedDraftRequest = pendingDraftRequestIdRef.current;
+    const retryTurn = submittedDraftRequest?.retryTurn;
+    const submission = (automatic ? guestSubmission ?? draftSubmission.current : retryTurn && submittedDraftRequest.submission)
+      ?? captureChatSubmission();
     pendingDraftRequestIdRef.current = null;
     const submittedBrief = pendingGameBrief.current;
     pendingGameBrief.current = null;
@@ -2327,7 +2358,7 @@ export function ConversationStream({
       const snapText = snap.text || text;
       const snapHasMentions = snap.segments.some(seg => seg.type === 'mention');
 
-      if (await tryRunInstantStarterSubmit({
+      if (!retryTurn && await tryRunInstantStarterSubmit({
         submission,
         hasChat: Boolean(chat), editingQueuedId, attachments: attachmentsRef.current, localMotionFilesCount: localMotionFiles.length, hasBrowserAnnotation, hasGameTemplate: Boolean(modeOptionsRef.current.gameTemplate), selectedStarterId,
         exampleDraft: exampleDraftRef.current, snap, snapText, snapHasMentions, starterStudio, locale, t, isHomeComposer, routeCtx, isInstantPreviewMode, activeChoiceCardDraft: activeChoiceCardDraftRef.current,
@@ -2348,6 +2379,20 @@ export function ConversationStream({
         ...captureComposerDraft({ ...snap, text: snapText }, cappedAttachments),
         submission,
       };
+
+      if (retryTurn && !editingQueuedId && !overrideBehavior && !activeChoiceCardDraftRef.current?.isDirty
+        && isExactTurnRetry(submittedDraftRequest.composerDraft, draftSnapshot, submittedDraftRequest.modelChanged)) {
+        clearComposerAfterSubmit({ clearAttachments: true, resetMode: true });
+        const ok = await onSend(retryTurn.text, {
+          submission, retryTurn, composerDraft: draftSnapshot, overrideAttachments: retryTurn.attachments,
+          retryQueue: submittedDraftRequest.retryQueue, retryCreate: submittedDraftRequest.retryCreate,
+        });
+        if (!ok && effectiveScopeKeyRef.current === scopeAtStart) {
+          pendingDraftRequestIdRef.current = submittedDraftRequest;
+          restoreComposerDraft(draftSnapshot);
+        }
+        return;
+      }
 
       // A one-click remix copy is attached to the composer: the next prompt edits that playable copy in place
       // instead of scaffolding a new game, and the copy stays open in the preview while the Agent works.
@@ -2444,7 +2489,7 @@ export function ConversationStream({
         clearComposerAfterSubmit({ clearAttachments: true, resetMode: true });
         followRef.current = true;
         const ok = await onSend(trimmedInput || buildGameUserPrompt(remixCopy, locale), {
-          submission,
+          submission, composerDraft: draftSnapshot,
           ...(outgoingSegments ? { segments: outgoingSegments } : {}),
           ...(hiddenInstructions ? { hiddenInstructions } : {}),
           contextTags: buildGameContextTags(copyForInstructions, t, gameContextKeys, gameFormatLabel),
@@ -2666,7 +2711,7 @@ export function ConversationStream({
           followRef.current = true;
           gameScaffoldSent = true;
           const ok = await onSend(userVisiblePrompt, {
-            submission,
+            submission, composerDraft: draftSnapshot,
             ...(outgoingSegments ? { segments: outgoingSegments } : {}),
             hiddenInstructions,
             contextTags,
@@ -3027,14 +3072,14 @@ export function ConversationStream({
         });
         followRef.current = true;
       }
-      const matchedDraftRequestId = submittedDraftRequest && submittedDraftRequest.text.trim() === snapText.trim()
+      const matchedDraftRequestId = !retryTurn && submittedDraftRequest && submittedDraftRequest.text.trim() === snapText.trim()
         ? submittedDraftRequest.requestId
         : undefined;
       const effectiveRequestId = cloudGameFirstSendId ?? matchedDraftRequestId;
       clearComposerAfterSubmit({ clearAttachments: true, resetMode: true });
       try {
         const ok = await onSend(outgoingBody, {
-          submission,
+          submission, composerDraft: draftSnapshot,
           ...(bodySegments ? { segments: bodySegments } : {}),
           overrideAttachments: outgoingAttachments,
           ...(effectiveHiddenInstructions ? { hiddenInstructions: effectiveHiddenInstructions } : {}),
@@ -3447,7 +3492,12 @@ export function ConversationStream({
       browsingEngine={browsingEngine}
       inspectingEngine={inspectingEngine}
       onBrowseEngine={setBrowsingEngine}
-      onChangeSelection={next => { clearPendingAutoSend(); onChangeSelection(next); }}
+      onChangeSelection={next => {
+        clearPendingAutoSend();
+        const pending = pendingDraftRequestIdRef.current;
+        if (pending?.retryTurn) pending.modelChanged = true;
+        onChangeSelection(next);
+      }}
       onOpenRuntimeSettings={onOpenRuntimeSettings}
       onOpenAgentSettings={onOpenAgentSettings}
       mediaToolsExpected={!codingConversation}

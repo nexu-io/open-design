@@ -421,6 +421,12 @@ function isCloudChat(chat: SuperAgentChat) {
   return chat.runtimeId === PILOT_RUNTIME_ID || getCachedCloudDisklessMode();
 }
 
+// A lost response or a proxy failure can hide an accepted turn.
+function mayHaveStarted(error: unknown) {
+  const status = (error as { status?: number })?.status;
+  return !status || status >= 500;
+}
+
 function canContinueAfterArtifactSave(submission: ChatSubmission | undefined, storageEpoch: number) {
   const owner = submission?.binding.owner;
   if (!owner?.workspace || !submission?.session || isKnownCloudGuest() || !isCurrentPrivateStorageEpoch(storageEpoch)) return false;
@@ -936,6 +942,7 @@ export function SuperAgentWorkspace({
     if (ownerEpoch !== getPrivateAccountLeaveEpoch()) {
       // The route survives an account change. Restore only for the same user in the workspace that rejected the send.
       const target = workspaceHandoffTarget(error, submission, ownerEpoch);
+      if (target) draft = { ...draft, requestId: undefined, gameBriefRequestId: undefined };
       submission = holdRejectedDraft(returnRoute, draft, target);
       if (!target || !submission) {
         showConflict(error, draft.submission);
@@ -2424,11 +2431,14 @@ export function SuperAgentWorkspace({
     const { key: sendScopeKey, route } = composerScopeRef.current;
     const scopeStillOwned = () => composerScopeRef.current.key === sendScopeKey;
     beginSending();
+    let turnPayload: SuperAgentTurnInput | undefined;
+    const running = activeChat?.state === 'running' && !activeChat.approvals?.length;
+    const queued = meta?.retryTurn ? meta.retryQueue : running && (meta?.followUpBehavior ?? followUpBehavior) === 'queue';
     try {
-      const requestId = meta?.requestId ?? meta?.turnRequestId ?? (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+      const requestId = meta?.retryTurn?.requestId ?? meta?.requestId ?? meta?.turnRequestId ?? (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
         ? crypto.randomUUID()
         : `sa-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
-      const turnPayload: SuperAgentTurnInput = {
+      turnPayload = meta?.retryTurn ?? {
         requestId,
         text,
         ...(meta?.segments?.length ? { segments: meta.segments } : {}),
@@ -2453,36 +2463,31 @@ export function SuperAgentWorkspace({
         onPersistCloudModel: model => { setLastCloudModel(model); saveLastCloudModel(model); },
         setSelection,
       });
-      if (activeChat?.state === 'running' && !(activeChat.approvals?.length)) {
+      // Replay the original endpoint even if the conversation has since started or stopped running.
+      if (activeChat && (queued || (running && !meta?.retryTurn))) {
         meta?.onTargetChat?.(activeChat.id);
-        const effectiveBehavior = meta?.followUpBehavior ?? followUpBehavior;
-        if (effectiveBehavior === 'queue') {
-          const { model: _queuedModel, ...cloudQueuePayload } = turnPayload;
-          const result = await enqueueSuperAgentMessage(
-            activeChat.id,
-            selection.runtimeId === PILOT_RUNTIME_ID ? cloudQueuePayload : turnPayload, submission,
-          );
+        if (queued) {
+          if (!meta?.retryTurn && selection.runtimeId === PILOT_RUNTIME_ID) delete turnPayload.model;
+          const result = await enqueueSuperAgentMessage(activeChat.id, turnPayload, submission);
           applyChatSnapshot(result.conversation, false);
           if (!meta?.keepDraftAttachments && scopeStillOwned()) setAttachments([]);
-          if (result.conversation.queuedMessages?.some(item => item.requestId === turnPayload.requestId)) {
+          if (result.conversation.queuedMessages?.some(item => item.requestId === requestId)) {
             showToast(t('Queued for next turn'), 'info', 'feedback');
           }
           return true;
         }
-        const result = await startSuperAgentTurn(activeChat.id, {
-          ...turnPayload,
-          followUpBehavior: 'steer',
-        }, submission);
+        turnPayload.followUpBehavior = 'steer';
+        const result = await startSuperAgentTurn(activeChat.id, turnPayload, submission);
         applyChatSnapshot(result.conversation, false);
         if (!meta?.keepDraftAttachments && scopeStillOwned()) setAttachments([]);
         return true;
       }
-      const targetIntent = modeChatIntent(meta?.mode);
+      const targetIntent = modeChatIntent(turnPayload.mode);
       const init = {
         ...(targetIntent ? { intent: targetIntent } : {}),
         ...(meta?.initialArtifact ? { initialArtifact: meta.initialArtifact } : {}),
-        ...(meta?.interactionTrack ? { interactionTrack: meta.interactionTrack } : {}),
-        ...(meta?.supportsChoiceCard !== undefined ? { supportsChoiceCard: meta.supportsChoiceCard } : {}),
+        ...(turnPayload.interactionTrack ? { interactionTrack: turnPayload.interactionTrack } : {}),
+        ...(turnPayload.supportsChoiceCard !== undefined ? { supportsChoiceCard: turnPayload.supportsChoiceCard } : {}),
       };
       if (activeChat) {
         const storageEpoch = getPrivateStorageEpoch();
@@ -2505,7 +2510,16 @@ export function SuperAgentWorkspace({
         applyChatSnapshot(result.conversation, false);
       } else {
         // A new conversation and its first message go in one request, so a failed send leaves no empty one.
-        const created = await createChat({ ...init, ...(meta?.requestId ? { requestId: meta.requestId } : {}), turn: turnPayload }, submission);
+        const created = await createChat({
+          ...init, ...meta?.retryCreate, requestId, turn: turnPayload,
+          ...(meta?.retryTurn && {
+            selectionOverride: {
+              runtimeId: turnPayload.runtimeId, engine: turnPayload.engine ?? selection.engine,
+              model: turnPayload.model ?? turnModel, reasoning: turnPayload.reasoning ?? selection.reasoning,
+            },
+            permissionMode: turnPayload.permissionMode,
+          }),
+        }, submission);
         meta?.onTargetChat?.(created.id);
       }
       if (!meta?.keepDraftAttachments && scopeStillOwned()) setAttachments([]);
@@ -2519,10 +2533,20 @@ export function SuperAgentWorkspace({
         if (meta.continuationKey) throw Object.assign(new Error(t('Could not continue the conversation. Try again.')), { status: 409 });
         return false;
       }
-      if (accountMismatch(error) || ((!scopeStillOwned() || meta?.gamePrompt) && (error as { current?: unknown })?.current)) {
-        const { mode, requestId, hiddenInstructions, contextTags } = meta ?? {};
-        restoreRejectedDraft(route, error, { text, submission, mode, requestId, hiddenInstructions, contextTags, attachments: outgoingAttachments }, ownerEpoch);
+      const { mode, requestId, hiddenInstructions, contextTags } = meta ?? {};
+      const draft = { text, submission, mode, requestId, hiddenInstructions, contextTags, attachments: outgoingAttachments };
+      const retry = turnPayload && {
+        ...draft, requestId: turnPayload.requestId, retryTurn: turnPayload, composerDraft: meta?.composerDraft,
+        retryQueue: queued, retryCreate: meta?.retryCreate ?? { initialArtifact: meta?.initialArtifact },
+      };
+      const mismatch = accountMismatch(error);
+      if (mismatch || ((!scopeStillOwned() || meta?.gamePrompt) && (error as { current?: unknown })?.current)) {
+        restoreRejectedDraft(route, error, mismatch && retry ? retry : draft, ownerEpoch);
         return !scopeStillOwned();
+      }
+      if (retry && !meta?.keepDraftAttachments && ownerEpoch !== getPrivateAccountLeaveEpoch()) {
+        holdRejectedDraft(returnRoute, retry);
+        return true;
       }
       if (error instanceof Error && 'code' in error && error.code === 'MODEL_UNAVAILABLE') refreshRuntimes();
       const activeRunning = conversations.filter(item => item.state === 'running').length;
@@ -2533,6 +2557,10 @@ export function SuperAgentWorkspace({
       });
       if (!gateHandled) {
         if (!showConflict(error, submission, text)) showToast(error instanceof Error ? t(error.message) : t('Could not start Super Agent'));
+      }
+      if (retry?.composerDraft && submission?.binding.owner?.workspace && scopeStillOwned() && mayHaveStarted(error)) {
+        setDraftSeed({ ...retry, id: ++handoffSeqRef.current, restoreOnly: true });
+        return true;
       }
       // `false` asks the composer to restore the draft, which must not land in another conversation's composer.
       return !scopeStillOwned();
@@ -4777,6 +4805,7 @@ export function SuperAgentWorkspace({
       // the handoff draft into that newer conversation.
       const { key: handoffScopeKey } = composerScopeRef.current;
       const scopeStillOwned = () => composerScopeRef.current.key === handoffScopeKey;
+      let retryTurn: SuperAgentTurnInput | undefined;
       try {
         const intent = modeChatIntent(payload.mode);
         const reuse = activeChat && (existingChatId || (payload.newChat === false && !payload.initialArtifact)) ? activeChat : null;
@@ -4784,6 +4813,7 @@ export function SuperAgentWorkspace({
         const { requestId, handoffTrack, handoffSupportsChoiceCard, turn } = buildAutoSendTurnPayload({
           payload, handoffAttachments, reuse, existingChatId, selection, turnModel, permissionMode: effectiveHandoffPermissionMode,
         });
+        retryTurn = turn;
 
         if (!existingChatId && scopeStillOwned()) {
           setAttachments([]);
@@ -4800,7 +4830,7 @@ export function SuperAgentWorkspace({
             ...(payload.initialArtifact ? { initialArtifact: payload.initialArtifact } : {}),
             permissionMode: effectiveHandoffPermissionMode,
             interactionTrack: handoffTrack, supportsChoiceCard: handoffSupportsChoiceCard,
-            ...(payload.requestId ? { requestId } : {}),
+            requestId,
             ...(payload.agentSelection ? { selectionOverride: payload.agentSelection } : {}),
             turn,
           }, payload.submission);
@@ -4809,7 +4839,7 @@ export function SuperAgentWorkspace({
         }
       } catch (error) {
         if (error instanceof AcceptedChatOutsideScope) return;
-        const recovery = recoverRejectedHandoff(returnRoute, pendingAutoSend, error);
+        const recovery = recoverRejectedHandoff(returnRoute, pendingAutoSend, error, retryTurn);
         if (recovery) {
           if (recovery !== 'held' && composerScopeRef.current.route === composerRoute) {
             return restoreRejectedDraft(composerRoute, error, recovery, getPrivateAccountLeaveEpoch());
@@ -4826,7 +4856,12 @@ export function SuperAgentWorkspace({
           provider: selection.runtimeId === PILOT_RUNTIME_ID ? 'opendesign' : undefined, pageName: 'creative_studio',
           ...(handoffStudioId ? { studioId: handoffStudioId } : {}), ...(activeRunning > 0 ? { activeCount: activeRunning } : {}),
         });
-        if (!existingChatId || conflict) { setAttachments(handoffAttachments); setDraftSeed(buildHandoffDraftSeed(++handoffSeqRef.current, payload)); }
+        if (retryTurn && payload.submission?.binding.owner?.workspace && mayHaveStarted(error)) {
+          setDraftSeed({ ...buildHandoffDraftSeed(++handoffSeqRef.current, payload, false, retryTurn), attachments: handoffAttachments, restoreOnly: true });
+        } else if (!existingChatId || conflict) {
+          setAttachments(handoffAttachments);
+          setDraftSeed(buildHandoffDraftSeed(++handoffSeqRef.current, payload));
+        }
         if (!gateHandled && !conflict) showToast(error instanceof Error ? t(error.message) : t('Could not start Super Agent'));
       } finally {
         setPendingAutoSends(current => current.filter(entry => entry.id !== activeEntryId));
