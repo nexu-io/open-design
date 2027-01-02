@@ -161,17 +161,17 @@ export function SocialPackStep({
   const [saving, setSaving] = useState(false);
 
   // Edits belong to one workflow and version. An account check reconnects this effect without changing either.
-  const source = useRef({ runId: run?.id, iterationId: activeIteration?.id });
+  const source = useRef({ runId: run?.id, iterationId: activeIteration?.id, known: state.iterations.map(item => item.id) });
   const editedPosts = useRef<SocialPost[] | null>(null);
   const submittedPosts = useRef<SocialPost[] | null>(null);
   useEffect(() => {
     const previous = source.current;
-    source.current = { runId: run?.id, iterationId: activeIteration?.id };
+    source.current = { runId: run?.id, iterationId: activeIteration?.id, known: state.iterations.map(item => item.id) };
     const saved = extractPostsFromIteration(activeIteration);
     if (editedPosts.current && (!previous.runId || previous.runId === run?.id)) {
       if (previous.iterationId === activeIteration?.id) return;
-      // This editor's own save arrived after the user typed again.
-      if (submittedPosts.current && submittedPosts.current !== editedPosts.current
+      // This editor's own save arrived after the user typed again. Choosing an older version replaces the edits.
+      if (activeIteration && !previous.known.includes(activeIteration.id) && submittedPosts.current && submittedPosts.current !== editedPosts.current
         && postsKey(submittedPosts.current) === postsKey(saved)) {
         submittedPosts.current = null;
         return;
