@@ -763,29 +763,35 @@ it('snapshots the refreshed brief when Save version flushes a pending edit', asy
   } finally { await page.unmount(); }
 });
 
-it.each([true, false])('checks the original version before merging a retry (committed %s)', async committed => {
-  const page = await editor();
-  try {
-    await page.type('Local');
-    await page.advance(850);
-    page.network.lose = committed ? true : 'before';
-    await page.version();
-    await page.remoteScript();
-    await page.change({ productName: 'Original', promoCode: 'Other' });
-    const before = await page.stored();
-    page.calls.length = 0;
-    await page.version();
-    await page.reopen();
-    const latest = await page.stored();
-    expect(latest.revision).toBe(before.revision + (committed ? 0 : 1));
-    expect(page.calls.filter(call => call !== 'get')).toEqual(committed ? [] : ['add_iteration']);
-    expect(latest.brief).toMatchObject({ productName: committed ? 'Original' : 'Local', promoCode: 'Other' });
-    expect(page.field().value).toBe(latest.brief.productName);
-    if (committed) expect(latest.steps.brief).toEqual(before.steps.brief);
-    else expect(latest.steps.brief.iterations.at(-1)?.outputs[0]).toMatchObject({ type: 'brief', values: latest.brief });
-    expect(page.stepToast).toHaveBeenCalledWith('Version saved', 'info', 'feedback');
-    expect(page.onToast).not.toHaveBeenCalled();
-  } finally { await page.unmount(); }
+it.each(['', 'x', '世界 🚀', 'x'.repeat(120)])('keeps a restored brief and a promoted script after a lost version save (case %#)', async text => {
+  for (const committed of [true, false]) {
+    const page = await editor();
+    try {
+      await page.type(text);
+      await page.advance(850);
+      page.network.lose = committed ? true : 'before';
+      await page.version();
+      await page.remoteScript();
+      await page.change({ productName: 'Original', promoCode: 'Other' });
+      const before = await page.stored();
+      page.calls.length = 0;
+      await page.version();
+      expect(page.onToast).toHaveBeenCalledTimes(committed ? 0 : 1);
+      await page.reopen();
+      expect(await page.stored()).toEqual(before);
+      expect(page.calls.filter(call => call !== 'get')).toEqual([]);
+      if (committed) {
+        expect(page.field().value).toBe('Original');
+        continue;
+      }
+      // The conflict was shown, so a second click is a deliberate choice.
+      expect(page.field().value).toBe(text);
+      await page.version();
+      const latest = await page.stored();
+      expect(latest.revision).toBe(before.revision + 1);
+      expect(latest.brief).toMatchObject({ productName: text, promoCode: 'Other' });
+    } finally { await page.unmount(); }
+  }
 });
 
 it('reports a competing field when a lost version never committed', async () => {
