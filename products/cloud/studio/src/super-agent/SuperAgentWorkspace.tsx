@@ -2535,10 +2535,11 @@ export function SuperAgentWorkspace({
       }
       const { mode, requestId, hiddenInstructions, contextTags } = meta ?? {};
       const draft = { text, submission, mode, requestId, hiddenInstructions, contextTags, attachments: outgoingAttachments };
-      const retry = turnPayload && {
+      // A failed owner lookup stopped before dispatch. The next Send needs a fresh submission.
+      const retry = turnPayload && !submission?.unconfirmed ? {
         ...draft, requestId: turnPayload.requestId, retryTurn: turnPayload, composerDraft: meta?.composerDraft,
         retryQueue: queued, retryCreate: meta?.retryCreate ?? { initialArtifact: meta?.initialArtifact },
-      };
+      } : undefined;
       const mismatch = accountMismatch(error);
       if (mismatch || ((!scopeStillOwned() || meta?.gamePrompt) && (error as { current?: unknown })?.current)) {
         restoreRejectedDraft(route, error, mismatch && retry ? retry : draft, ownerEpoch);
@@ -4839,6 +4840,7 @@ export function SuperAgentWorkspace({
         }
       } catch (error) {
         if (error instanceof AcceptedChatOutsideScope) return;
+        if (payload.submission?.unconfirmed) retryTurn = undefined;
         const recovery = recoverRejectedHandoff(returnRoute, pendingAutoSend, error, retryTurn);
         if (recovery) {
           if (recovery !== 'held' && composerScopeRef.current.route === composerRoute) {

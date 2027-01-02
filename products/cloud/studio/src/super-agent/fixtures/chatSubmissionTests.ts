@@ -446,6 +446,89 @@ export function registerChatSubmissionTests(
     if (change !== 'replacement account') expect(turn.mock.calls[0][2]?.binding).toBe(patch.mock.calls[0][2]?.binding);
   });
 
+  it.each(['Home', 'chat'].flatMap(route => [
+    { route, scenario: 'refresh after failure' },
+    { route, scenario: 'two failures', twice: true, long: true },
+    { route, scenario: 'overlapping refresh', overlap: true },
+    { route, scenario: 'replacement text', overlap: true, long: true, replace: true },
+    { route, scenario: 'account change', user: 'second' },
+    { route, scenario: 'workspace change', workspace: 'other' },
+  ]))('recovers a failed initial account lookup only on explicit Send in $route ($scenario)', async ({
+    route, twice, long, overlap, replace, user, workspace,
+  }) => {
+    const existing = route === 'chat';
+    const { resetAccountSummaryCacheForTest, useAccountSummary } = await import('../../motion/AccountSettings');
+    resetAccountSummaryCacheForTest();
+    setPrivateSwrIdentity(null);
+    setCachedCloudDisklessMode(true);
+    const accountRoot = createRoot(document.createElement('div'));
+    let refresh!: ReturnType<typeof useAccountSummary>['refresh'];
+    const Account = () => { refresh = useAccountSummary().refresh; return null; };
+    onTestFinished(() => {
+      act(() => accountRoot.unmount());
+      resetAccountSummaryCacheForTest();
+      setPrivateSwrIdentity(null);
+      setCachedCloudDisklessMode(null);
+    });
+    const harness = setup();
+    const chat = harness.handoffChat;
+    chat.messages = [{ id: 'old', role: 'user', text: 'Previous message', createdAt: 1 }];
+    const path = SUPER_AGENT_API + '/chats';
+    const chatPath = path + '/' + chat.id;
+    const first = Promise.withResolvers<Response>();
+    let reads = 0;
+    let account = { id: 'first', workspace: 'shared' };
+    const posts: { url: string; user: string | null; workspace: string | null; turn: SuperAgentTurnInput }[] = [];
+    const fallback = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/account/summary')) {
+        if (++reads === 1) return first.promise;
+        if (twice && reads === 2) return new Response(null, { status: 503 });
+        return Response.json({ authenticated: true, user: { id: account.id }, activeWorkspace: { id: account.workspace } });
+      }
+      if (url.endsWith('/agent-runtimes')) return cloudRuntimes();
+      if (url === chatPath) return Response.json({ conversation: chat });
+      if (init?.method !== 'POST' || !url.startsWith(path)) return fallback(input, init);
+      const headers = new Headers(init.headers);
+      const body = JSON.parse(String(init.body));
+      posts.push({ url, turn: body.turn ?? body,
+        user: headers.get('x-studio-draft-user-id'), workspace: headers.get('x-studio-draft-workspace-id') });
+      return Response.json({ conversation: chat, turnStarted: true });
+    };
+    const editor = () => getComposerEditor(getContainer());
+    const send = () => act(async () => getContainer().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    const prompt = 'Draw a purple fox.'.repeat(long ? 100 : 1);
+    await act(async () => accountRoot.render(createElement(Account)));
+    await harness.render(existing ? chat.id : null);
+    await typeInComposer(editor(), prompt);
+    await send();
+    expect(reads).toBe(1);
+    expect(editor().textContent).toBe('');
+    if (overlap) await act(async () => { await refresh(); });
+    await act(async () => first.resolve(new Response(null, { status: 503 })));
+    expect(reads).toBe(2);
+    expect(editor().textContent).toBe(prompt);
+    if (replace) await typeInComposer(editor(), 'New idea', { clear: true });
+    account = { id: user ?? 'first', workspace: workspace ?? 'shared' };
+    await act(async () => { await refresh(); });
+    await act(async () => { await refresh(); });
+    expect(posts).toEqual([]);
+    if (user || workspace) {
+      expect(getContainer().textContent).not.toContain(prompt);
+      await send();
+      expect(posts).toEqual([]);
+      expect(readStorage('session', workspaceRetryKey) ?? '').not.toContain(prompt);
+      return;
+    }
+    expect(editor().textContent).toBe(replace ? 'New idea' : prompt);
+    await send();
+    expect(posts).toMatchObject([{
+      url: existing ? chatPath + '/turn' : path, user: 'first', workspace: 'shared',
+      turn: { text: replace ? 'New idea' : prompt, requestId: expect.any(String) },
+    }]);
+  });
+
   it.each([
     { existing: true, autoSend: true },
     { existing: true, autoSend: false, loseFirst: true },
