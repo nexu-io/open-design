@@ -1,3 +1,5 @@
+import { getCachedCloudDisklessMode } from '../utils/cloudRuntime';
+import { preloadSettingsPanel } from '../motion/settingsPanels';
 import type { ReactNode } from 'react';
 import { OpenDesignLoadingMark } from '../components/ui/OpenDesignLoadingMark';
 import { mediaEditorDestination, type StudioDestination } from '../motion/studioDestinations';
@@ -90,6 +92,7 @@ export function RouteViewportSettings({
     );
   }
   if (!visibleSettings || visibleSettings === 'brand-kit') return null;
+  if (visibleSettings !== 'privacy' || !getCachedCloudDisklessMode()) preloadSettingsPanel(visibleSettings);
   return (
     <SettingsSurfaceBoundary key="settings" surface={`settings:${visibleSettings}`}>
       <LazySettingsCenter
