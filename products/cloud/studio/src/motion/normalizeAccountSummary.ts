@@ -15,7 +15,19 @@ export function privateAccountIdentity(value: CloudAccountSummary) {
   return { userId: id, workspaceId: value.activeWorkspace?.id ?? 'default' };
 }
 
+export class InvalidAccountSummary extends Error {}
+
+export function isAuthenticatedSummary(raw: CloudSummaryApiResponse) {
+  return raw?.authenticated === true && !!raw.user && typeof raw.user === 'object' && !Array.isArray(raw.user)
+    && (raw.state === undefined || raw.state === 'signed-in');
+}
+
 export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAccountSummary {
+  // The gateway returns an empty object when it cannot read the response body.
+  const authenticated = isAuthenticatedSummary(raw);
+  const guest = raw?.authenticated === false && (raw.state === undefined || raw.state === 'signed-out');
+  const legacy = raw?.authenticated === undefined && (raw?.state === 'signed-in' || raw?.state === 'signed-out');
+  if (!authenticated && !guest && !legacy) throw new InvalidAccountSummary('Could not update account');
   const consoleUrl = raw.consoleUrl || DEFAULT_CONSOLE_URL;
   if (raw.state) {
     return {
@@ -49,7 +61,6 @@ export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAcco
       modelGateway: raw.modelGateway,
     };
   }
-  const authenticated = Boolean(raw.authenticated && raw.user);
   const plan = raw.billing?.plan ?? raw.user?.planTier ?? undefined;
   return {
     state: authenticated ? 'signed-in' : 'signed-out',

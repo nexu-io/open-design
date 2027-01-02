@@ -8,7 +8,7 @@ import { useGuestChatOwner } from './useGuestChatOwner';
 import { isExactTurnRetry, type ChatSend, type ChatQueueEdit } from './chatSend';
 import { draftRoute, holdRejectedDraft, restoreRejectedChatDraft } from './rejectedChatDraft';
 import type { ChatSubmission } from '../../../shared/chat-submission';
-import { captureChatSubmission } from '../motion/chatOwner';
+import { captureChatSubmission, onceChatAccountBound, type StudioSubmission } from '../motion/chatOwner';
 import { CreationTypeMenu, type CreationType } from './CreationTypeMenu';
 import { SuspenseMountSignal } from './SuspenseMountSignal';
 import { applyFullDraftSeed, applyPreservedDraftSeed, buildSocialTemplateHiddenDirective, findSocialTemplateAttachment, getSocialUploadChipLabel, pickerAuthSuccessHandler, removeSocialTemplatesFromRef, SocialTemplateUploadChip, stageGuestFilesForSignIn, usePendingGuestUploads } from './socialTemplateComposer';
@@ -2286,9 +2286,26 @@ export function ConversationStream({
     }
   };
 
+  const cancelDraftRestore = useRef<(() => void) | undefined>(undefined);
+  useEffect(() => () => {
+    cancelDraftRestore.current?.();
+    cancelDraftRestore.current = undefined;
+  }, [effectiveScopeKey, cloudGuest]);
+
   const restoreComposerDraft = (snapshot: ComposerDraft & { scopeKey: string; editingQueuedId?: string | null }) => {
     if (snapshot.submission?.ownerMismatch || expiredHandoff(snapshot.submission) || !mountedRef.current || effectiveScopeKeyRef.current !== snapshot.scopeKey
       || previousDraft.current.draftOwner !== draftOwner) {
+      return;
+    }
+    const submission: StudioSubmission | undefined = snapshot.submission;
+    if (submission?.unconfirmed && submission.canRestoreDraft?.() === 'pending') {
+      // Keep the snapshot out of the editor and guest storage until the page verifies its owner.
+      draftSubmission.current = submission;
+      cancelDraftRestore.current?.();
+      cancelDraftRestore.current = onceChatAccountBound(() => {
+        cancelDraftRestore.current = undefined;
+        restoreComposerDraft(snapshot);
+      });
       return;
     }
     const currentSnap = composerRef.current?.getSnapshot();

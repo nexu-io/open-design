@@ -447,6 +447,15 @@ export function registerChatSubmissionTests(
   });
 
   it.each(['Home', 'chat'].flatMap(route => [
+    { route, scenario: 'HTML', body: '<html>Offline</html>' },
+    { route, scenario: 'truncated JSON', body: '{"authenticated":', long: true },
+    { route, scenario: 'empty body with saved owner', body: '', saved: true },
+    { route, scenario: '204 with saved owner', status: 204, saved: true, long: true },
+    { route, scenario: 'unreadable before account change', body: '{', saved: true, user: 'second' },
+    { route, scenario: 'unreadable before workspace change', body: '{', saved: true, workspace: 'other' },
+    { route, scenario: 'unreadable before logout', body: '{', logout: true },
+    { route, scenario: 'unreadable before 401', body: '{', saved: true, logout: 401 },
+    { route, scenario: 'replacement text during verification', body: '{', replace: true },
     { route, scenario: 'refresh after failure' },
     { route, scenario: 'two failures', twice: true, long: true },
     { route, scenario: 'overlapping refresh', overlap: true },
@@ -454,12 +463,12 @@ export function registerChatSubmissionTests(
     { route, scenario: 'account change', user: 'second' },
     { route, scenario: 'workspace change', workspace: 'other' },
   ]))('recovers a failed initial account lookup only on explicit Send in $route ($scenario)', async ({
-    route, twice, long, overlap, replace, user, workspace,
+    route, twice, long, overlap, replace, user, workspace, body, status, saved, logout,
   }) => {
     const existing = route === 'chat';
     const { resetAccountSummaryCacheForTest, useAccountSummary } = await import('../../motion/AccountSettings');
     resetAccountSummaryCacheForTest();
-    setPrivateSwrIdentity(null);
+    setPrivateSwrIdentity(saved ? { userId: 'first', workspaceId: 'shared' } : null);
     setCachedCloudDisklessMode(true);
     const accountRoot = createRoot(document.createElement('div'));
     let refresh!: ReturnType<typeof useAccountSummary>['refresh'];
@@ -484,6 +493,7 @@ export function registerChatSubmissionTests(
       const url = String(input);
       if (url.endsWith('/account/summary')) {
         if (++reads === 1) return first.promise;
+        if (logout && reads === 2) return logout === 401 ? new Response(null, { status: 401 }) : Response.json({ authenticated: false });
         if (twice && reads === 2) return new Response(null, { status: 503 });
         return Response.json({ authenticated: true, user: { id: account.id }, activeWorkspace: { id: account.workspace } });
       }
@@ -498,7 +508,7 @@ export function registerChatSubmissionTests(
     };
     const editor = () => getComposerEditor(getContainer());
     const send = () => act(async () => getContainer().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
-    const prompt = 'Draw a purple fox.'.repeat(long ? 100 : 1);
+    const prompt = 'Draw a purple fox.'.repeat(long ? 250 : 1);
     await act(async () => accountRoot.render(createElement(Account)));
     await harness.render(existing ? chat.id : null);
     await typeInComposer(editor(), prompt);
@@ -506,15 +516,22 @@ export function registerChatSubmissionTests(
     expect(reads).toBe(1);
     expect(editor().textContent).toBe('');
     if (overlap) await act(async () => { await refresh(); });
-    await act(async () => first.resolve(new Response(null, { status: 503 })));
-    expect(reads).toBe(2);
-    expect(editor().textContent).toBe(prompt);
+    const unreadable = body !== undefined || status === 204;
+    await act(async () => first.resolve(new Response(body, { status: status ?? (unreadable ? 200 : 503) })));
+    if (unreadable) {
+      expect(getContainer().textContent).not.toContain(prompt);
+      expect(posts).toEqual([]);
+    } else {
+      expect(reads).toBe(2);
+      expect(editor().textContent).toBe(prompt);
+    }
+    if (logout) await act(async () => { await refresh(); });
     if (replace) await typeInComposer(editor(), 'New idea', { clear: true });
     account = { id: user ?? 'first', workspace: workspace ?? 'shared' };
     await act(async () => { await refresh(); });
     await act(async () => { await refresh(); });
     expect(posts).toEqual([]);
-    if (user || workspace) {
+    if (user || workspace || logout) {
       expect(getContainer().textContent).not.toContain(prompt);
       await send();
       expect(posts).toEqual([]);

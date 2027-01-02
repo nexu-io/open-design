@@ -79,7 +79,7 @@ import { requestStudioGeneration } from './studioAssetGeneration';
 import { captureVideoLastFrame } from './videoLastFrame';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 import { peekCachedAssetHistory, saveCachedAssetHistory } from './assetCache';
-import { AssetUploadError } from './assetUploadError';
+import { AssetUploadError, libraryUploadRejection } from './assetUploadError';
 import { assetUploadMessage, type AssetUploadSummary } from '../i18n/assetUploadMessages';
 import type { AssetDetailWorkspace as AssetDetailWorkspaceComponent } from './AssetDetailWorkspace';
 import { ResizablePane } from './ResizablePane';
@@ -617,7 +617,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
     let attempted = 0;
     try {
-      const submission = captureChatSubmission();
+      const submission = files.some(file => !libraryUploadRejection(file)) ? captureChatSubmission() : undefined;
       for (const file of files) {
         if (!mountedRef.current || (shouldContinue && !shouldContinue())) break;
         attempted++;

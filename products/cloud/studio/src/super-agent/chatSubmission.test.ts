@@ -167,7 +167,7 @@ it('keeps an unreadable submission pending without dispatching an untagged write
   expect(new Headers(read.mock.calls[2][1].headers).get('x-studio-draft-user-id')).toBe('first');
 });
 
-it('accepts one fresh turn after two failed reads and retires the draft on sign-out', async () => {
+it.each(['two failed reads', 'an unreadable response'])('accepts one fresh turn after %s and retires the draft on sign-out', async failure => {
   const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
   resetAccountSummaryCacheForTest();
   await fixture(async store => {
@@ -179,12 +179,14 @@ it('accepts one fresh turn after two failed reads and retires the draft on sign-
       const chat = await service.create({ engine: 'claude' });
       const runtime = { origin: 'http://localhost', phase1: () => { throw new Error('Unexpected tool'); } };
       vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
-        if (init.method !== 'POST') return new Response(null, { status: 503 });
+        if (init.method !== 'POST') return failure === 'two failed reads'
+          ? new Response(null, { status: 503 }) : new Response('<html>Offline</html>');
         const conversation = await service.start(chat.id, JSON.parse(String(init.body)), runtime);
         return Response.json({ conversation });
       });
       const draft = captureChatSubmission();
       await expect(startSuperAgentTurn(chat.id, turn, draft)).rejects.toThrow('Could not update account');
+      if (failure === 'an unreadable response') expect(draft?.canRestoreDraft?.()).toBe('pending');
       bind('first', 'shared');
       setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
       expect(expiredHandoff(draft)).toBe(false);
@@ -374,6 +376,51 @@ it.each(['design', 'tv'] as const)('keeps the %s companion owner even without an
   expect(await chatHeaders(consumeSuperAgentHandoff()!.submission)).toMatchObject({
     'x-studio-draft-user-id': 'first', 'x-studio-draft-workspace-id': 'shared',
   });
+});
+
+it.each([
+  ['first', 'shared', true], ['first', 'default', true],
+  ['second', 'shared', false], ['second', 'default', false], ['first', 'other', false],
+] as const)('checks the saved scope %s:%s before generation and upload', async (userId, workspaceId, allowed) => {
+  const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+  const { assetRequest, uploadLibraryAsset } = await import('../motion/assetClient');
+  resetAccountSummaryCacheForTest();
+  setPrivateSwrIdentity({ userId, workspaceId });
+  const writes: Headers[] = [];
+  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+    if (init.method === 'GET') return Response.json({ authenticated: true, user: { id: 'first' }, activeWorkspace: { id: 'shared' } });
+    writes.push(new Headers(init.headers));
+    return Response.json({ applied: false }, { status: 409 });
+  });
+  const click = () => Promise.allSettled([
+    assetRequest({ action: 'generate' }),
+    uploadLibraryAsset(new File(['image'], 'image.png'), { submission: captureChatSubmission() }),
+  ]);
+  await click();
+  if (!allowed) {
+    expect(writes).toEqual([]);
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+    bind('first', 'shared');
+    await click();
+  }
+  expect(writes.map(h => [h.get('x-studio-draft-user-id'), h.get('x-studio-draft-workspace-id')]))
+    .toEqual([['first', 'shared'], ['first', 'shared']]);
+});
+
+it('reports interrupted ownership checks as failures before requesting upload tickets', async () => {
+  const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+  const { uploadLibraryAsset } = await import('../motion/assetClient');
+  const { uploadCloudProjectFile } = await import('../hooks/cloudProjectUpload');
+  resetAccountSummaryCacheForTest();
+  const fetch = vi.fn().mockRejectedValue(new TypeError('Offline'));
+  vi.stubGlobal('fetch', fetch);
+  const file = new File(['image'], 'image.png');
+  const submission = captureChatSubmission();
+  await expect(uploadCloudProjectFile({ file, submission, projectId: 'one', targetPath: file.name }))
+    .resolves.toMatchObject({ status: 'failed' });
+  await expect(uploadLibraryAsset(file, { submission })).rejects.toMatchObject({ outcome: 'rejected' });
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(fetch.mock.calls.every(([url]) => url.endsWith('/account/summary'))).toBe(true);
 });
 
 it('pins a library upload across ticket and confirmation without tagging the storage PUT', async () => {

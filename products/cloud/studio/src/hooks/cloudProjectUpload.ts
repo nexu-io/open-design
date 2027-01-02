@@ -75,6 +75,23 @@ export interface CloudFileUploadResult {
   category?: "too_large" | "unreadable" | "other";
 }
 
+export function projectUploadRejection(file: File): CloudFileUploadResult | undefined {
+  if (file.size === 0) {
+    return {
+      status: "failed",
+      reason: "This file is empty. Choose a file with content.",
+      category: "unreadable",
+    };
+  }
+  if (file.size > MAX_ASSET_BYTES) {
+    return {
+      status: "failed",
+      reason: "Upload rejected: payload too large. Choose smaller files.",
+      category: "too_large",
+    };
+  }
+}
+
 function multipartStorageKey(projectId: string, targetPath: string, file: File): string {
   return `${MULTIPART_STORAGE_PREFIX}${projectId}:${targetPath}:${file.name}:${file.size}:${file.lastModified}`;
 }
@@ -214,7 +231,6 @@ export async function uploadCloudProjectFile(params: {
   onProgress?: (update: CloudFileUploadProgress) => void;
   signal?: AbortSignal;
 }): Promise<CloudFileUploadResult> {
-  const ownerHeaders = await chatHeaders(params.submission);
   const {
     projectId,
     file,
@@ -224,20 +240,11 @@ export async function uploadCloudProjectFile(params: {
     signal,
   } = params;
 
-  if (file.size === 0) {
-    return {
-      status: "failed",
-      reason: "This file is empty. Choose a file with content.",
-      category: "unreadable",
-    };
-  }
-  if (file.size > MAX_ASSET_BYTES) {
-    return {
-      status: "failed",
-      reason: "Upload rejected: payload too large. Choose smaller files.",
-      category: "too_large",
-    };
-  }
+  const rejection = projectUploadRejection(file);
+  if (rejection) return rejection;
+  const ownerHeaders = await chatHeaders(params.submission).catch(() => null);
+  if (!ownerHeaders) return { status: "failed", reason: "Could not update account", category: "other" };
+  if (signal?.aborted) return { status: "failed", reason: "Upload cancelled." };
 
   const requestId = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()

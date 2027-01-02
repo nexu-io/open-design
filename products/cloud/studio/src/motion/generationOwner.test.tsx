@@ -156,6 +156,16 @@ it.each([
   expect(delivered).toHaveBeenCalledOnce();
 });
 
+it('delivers one image when the same user’s default workspace finishes loading', async () => {
+  setPrivateSwrIdentity({ userId: 'first', workspaceId: 'default' });
+  const submit = await renderAsset('image');
+  await act(async () => submit.click());
+  await act(async () => lookup.resolve());
+  await act(async () => accepted.resolve());
+  expect(owners).toEqual(['first:personal']);
+  expect(delivered).toHaveBeenCalledExactlyOnceWith(job);
+});
+
 it('generates once if the page confirms the exact private identity present before a failed lookup', async () => {
   setPrivateSwrIdentity({ userId: 'first', workspaceId: 'personal' });
   const submit = await renderAsset('image');

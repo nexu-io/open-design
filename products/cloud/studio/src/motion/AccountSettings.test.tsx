@@ -518,16 +518,20 @@ it('publishes one verified cold account read to all consumers without refetching
   }
 });
 
-it('ODSM-057 keeps the verified account and project through one 503 and recovers on the next menu refresh', async () => {
+it.each([
+  ['503', new Error('Service unavailable')], ['missing state', {}], ['missing user', { authenticated: true }],
+  ['conflicting state', { state: 'signed-out', authenticated: true }], ['unavailable', { state: 'unavailable' }],
+] as const)('ODSM-057 keeps the verified account and project through one %s and recovers on the next menu refresh', async (_, failure) => {
   setCachedCloudDisklessMode(true);
   resetAccountSummaryCacheForTest();
   setPrivateSwrIdentity(null);
   setSwrCacheEnabledForTests(true);
   const summary = { authenticated: true, user: { id: 'a', displayName: 'A' }, activeWorkspace: { id: 'w1' } };
   const project = { activeId: 'p1', projects: [{ id: 'p1', title: 'Demo' }] };
-  hooks.request.mockResolvedValueOnce(summary)
-    .mockRejectedValueOnce(Object.assign(new Error('Service unavailable'), { status: 503 }))
-    .mockResolvedValueOnce({ ...summary, user: { ...summary.user, displayName: 'A updated' } });
+  hooks.request.mockResolvedValueOnce(summary);
+  if (failure instanceof Error) hooks.request.mockRejectedValueOnce(Object.assign(failure, { status: 503 }));
+  else hooks.request.mockResolvedValueOnce(failure);
+  hooks.request.mockResolvedValueOnce({ ...summary, user: { ...summary.user, displayName: 'A updated' } });
   let model!: ReturnType<typeof useAccountSummary>;
   const Subscriber = () => { model = useAccountSummary(); return null; };
   root = createRoot(document.createElement('div'));
