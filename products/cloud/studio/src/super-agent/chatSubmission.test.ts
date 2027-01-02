@@ -4,7 +4,7 @@ import { SuperAgentConversations } from '../../../gateway/super-agent';
 import { fixture } from '../../../tests/fixtures';
 import { buildAutoSendTurnPayload, recoverRejectedHandoff } from './optimisticHandoff';
 import { expiredHandoff } from './composerDraft';
-import { draftForNewWorkspace, holdRejectedDraft, takeRejectedDraft, takeWaitingDraft, turnToRetry, waitForDraftOwner } from './rejectedChatDraft';
+import { draftForNewWorkspace, holdRejectedDraft, peekWaitingDraft, removeWaitingDraft, takeRejectedDraft, turnToRetry, waitForDraftOwner } from './rejectedChatDraft';
 import { chatHeaders, manualSubmission, type ChatSubmission } from '../../../shared/chat-submission';
 import { bindChatAccount, captureChatSubmission } from '../motion/chatOwner';
 import { STUDIO_LOGOUT_REVISION } from '../motion/privateAccountStorage';
@@ -249,16 +249,19 @@ it('accepts both waiting prompts once under the new user after an incomplete acc
         await expect(startSuperAgentTurn(chat.id, { text }, submission)).rejects.toThrow('Could not update account');
         waitForDraftOwner(chat.id, { text, submission });
       }
-      expect(takeWaitingDraft(chat.id)).toBeUndefined();
+      expect(peekWaitingDraft(chat.id)).toBeUndefined();
       bind('second', 'team');
       setPrivateSwrIdentity({ userId: 'second', workspaceId: 'team' });
       expect(writes).toEqual([]);
       for (const requestId of ['one', 'two']) {
-        const { seed } = takeWaitingDraft(chat.id)!;
+        const draft = peekWaitingDraft(chat.id)!;
+        expect(peekWaitingDraft(chat.id)).toBe(draft);
+        const { seed } = draft;
         await startSuperAgentTurn(chat.id, { text: seed.text, requestId }, captureChatSubmission());
+        removeWaitingDraft(draft);
         await service.active.get(chat.id)?.done;
       }
-      expect(takeWaitingDraft(chat.id)).toBeUndefined();
+      expect(peekWaitingDraft(chat.id)).toBeUndefined();
       expect(writes).toEqual(['second:team', 'second:team']);
       const saved = await service.get(chat.id);
       expect(saved.messages.filter(message => message.role === 'user').map(message => message.text)).toEqual(prompts);
@@ -267,6 +270,16 @@ it('accepts both waiting prompts once under the new user after an incomplete acc
       await service.close();
     }
   });
+});
+
+it.each([['second', 'shared'], ['first', 'other']])('keeps waiting retries private from %s/%s', (user, workspace) => {
+  bind('first', 'shared');
+  setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+  waitForDraftOwner('home', { ...turn, submission: captureChatSubmission(), retryTurn: turn });
+  expect(peekWaitingDraft('home')?.seed.retryTurn).toBe(turn);
+  bind(user, workspace);
+  setPrivateSwrIdentity({ userId: user, workspaceId: workspace });
+  expect(peekWaitingDraft('home')).toBeUndefined();
 });
 
 it('rejects a cloud turn when a successful account response lacks an owner', async () => {
@@ -552,6 +565,8 @@ it('replays an accepted Game drawing only in its original workspace', async () =
 });
 
 it.each([
+  { endpoint: 'create', handoff: false, status: 503 },
+  { endpoint: 'turn', handoff: false, status: 503 },
   { endpoint: 'create', handoff: true, status: 402 },
   { endpoint: 'create', handoff: false, status: 429 },
   { endpoint: 'turn', handoff: true, status: 409 },
@@ -601,15 +616,22 @@ it.each([
       const rejected = await send(saved, submission).catch(error => error);
       expect(rejected).toMatchObject({ status });
       const retryTurn = turnToRetry(rejected, submission, input, saved);
-      publish('other');
-      holdRejectedDraft(route, { text: input.text, submission, retryTurn, requestId: retryTurn?.requestId });
-      expect(takeRejectedDraft(route)).toBeUndefined();
-      publish('shared');
-      const draft = takeRejectedDraft(route)!;
+      const seed = { text: input.text, submission, retryTurn, requestId: retryTurn?.requestId };
+      if (status === 503) {
+        waitForDraftOwner(route, seed);
+      } else {
+        publish('other');
+        holdRejectedDraft(route, seed);
+        expect(takeRejectedDraft(route)).toBeUndefined();
+        publish('shared');
+      }
+      const draft = status === 503 ? peekWaitingDraft(route)!.seed : takeRejectedDraft(route)!;
       expect(draft.requestId).toBe(input.requestId);
       const { conversation } = await send(draft.retryTurn!, draft.submission);
       expect(conversation.id).toBe(acceptedId);
-      expect((await service.get(conversation.id)).turnCount).toBe(1);
+      const result = await service.get(conversation.id);
+      expect(result.turnCount).toBe(1);
+      expect(result.requestReceipts?.map(receipt => receipt.requestId)).toEqual([input.requestId]);
     } finally {
       await service.close();
     }
