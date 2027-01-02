@@ -158,7 +158,7 @@ export function BriefStep({
     const next = { ...latestValuesRef.current, [fieldId]: value };
     latestValuesRef.current = next;
     setValues(next);
-    scheduleAutosave();
+    scheduleAutosave(fieldId);
   };
 
   const handleApplyPreset = (preset: BriefPreset) => {
@@ -168,7 +168,7 @@ export function BriefStep({
     }
     latestValuesRef.current = merged;
     setValues(merged);
-    scheduleAutosave();
+    scheduleAutosave(...scenario.briefFields.map(field => field.id));
     toast.showToast(t('Example applied'), 'info', 'feedback');
   };
 
@@ -178,7 +178,7 @@ export function BriefStep({
       dirtyFieldsRef.current.add(field.id);
     }
     setValues(cleared);
-    scheduleAutosave();
+    scheduleAutosave(...scenario.briefFields.map(field => field.id));
   };
 
   const [savingRevision, setSavingRevision] = useState(false);

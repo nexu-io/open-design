@@ -425,27 +425,27 @@ export function ScenarioStudioView({
 
   const pendingSave = useRef<Promise<boolean> | null>(null);
   const conflict = useBriefConflict(run, dirty);
-  // A conflict is reported once. Repeating an explicit action then keeps the local text.
-  const flush = useCallback((keepLocal = false): Promise<boolean> => {
+  // An explicit action reports a conflict once. Repeating the action then keeps the local text.
+  const flush = useCallback((explicit = false): Promise<boolean> => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     if (pendingSave.current) return pendingSave.current.then(ok => (ok && dirty.current.size ? flushRef.current() : ok));
     if (!dirty.current.size) return Promise.resolve(true);
     const save = async () => {
+      let patch: Record<string, string> = {};
       try {
         while (dirty.current.size) {
-          conflict.settle(latest.current);
-          const patch = Object.fromEntries([...dirty.current].map(id => [id, latest.current[id] ?? '']));
-          if (!Object.keys(patch).length) break;
-          const request = keepLocal ? undefined : conflict.request();
-          keepLocal = false;
+          const { ids, request } = conflict.next(latest.current, explicit);
+          if (!ids.length) break;
+          patch = Object.fromEntries(ids.map(id => [id, latest.current[id] ?? '']));
+          if (!request) conflict.sending(patch);
           const result = await api.mutate('studio-brief', 'update_brief', { brief: patch, ...request });
-          for (const id of Object.keys(patch)) if (latest.current[id] === patch[id]) dirty.current.delete(id);
-          conflict.saved(result?.run);
+          for (const id of ids) if (latest.current[id] === patch[id]) dirty.current.delete(id);
+          conflict.saved(patch, result?.run);
         }
         setSaveState('saved');
         return true;
       } catch (error) {
-        conflict.failed(error);
+        conflict.failed(patch, error);
         setSaveState('error');
         return false;
       }
@@ -456,6 +456,10 @@ export function ScenarioStudioView({
 
   const flushRef = useRef(flush);
   flushRef.current = flush;
+  const autosave = useCallback(() => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (!conflict.waiting) void flushRef.current();
+  }, [conflict]);
   useEffect(() => {
     onRegisterFlush?.(async () => {
       if (urlEdited.current && rawUrlRef.current.trim() !== (latest.current.pageUrl ?? '')) {
@@ -469,25 +473,31 @@ export function ScenarioStudioView({
   }, [onRegisterFlush, t, toast]);
   useEffect(() => {
     if (dirty.current.size) {
-      timer.current = setTimeout(() => { if (!conflict.held) void flushRef.current(); }, AUTOSAVE_DELAY_MS);
+      timer.current = setTimeout(autosave, AUTOSAVE_DELAY_MS);
     }
     return () => {
       if (timer.current) clearTimeout(timer.current);
-      if (dirty.current.size && !isVerifyingPrivateOwner() && !conflict.held) void flushRef.current();
+      timer.current = null;
+      if (!isVerifyingPrivateOwner()) autosave();
     };
-  }, [conflict]);
+  }, [autosave]);
+  // After a conflict, the refreshed run shows which edits can still be saved.
+  const revision = run?.revision;
+  useEffect(() => {
+    if (dirty.current.size && !timer.current && !conflict.waiting) timer.current = setTimeout(autosave, AUTOSAVE_DELAY_MS);
+  }, [autosave, conflict, revision]);
 
   const update = (patch: Record<string, string>) => {
     setSaveState('saving');
     for (const id of Object.keys(patch)) {
       if (briefFieldIds.has(id)) dirty.current.add(id);
     }
-    conflict.edited();
+    conflict.edited(Object.keys(patch).filter(id => briefFieldIds.has(id)));
     const next = { ...latest.current, ...patch };
     latest.current = next;
     setValues(next);
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => void flush(), AUTOSAVE_DELAY_MS);
+    timer.current = setTimeout(autosave, AUTOSAVE_DELAY_MS);
   };
 
   useEffect(() => {
@@ -879,7 +889,7 @@ export function ScenarioStudioView({
     setMaking(true);
     try {
       if (!(await productSyncRef.current())) return;
-      if (!(await flush(conflict.held))) {
+      if (!(await flush(true))) {
         toast.showToast(t('Could not save brief revision.'), 'error', 'feedback');
         return;
       }
@@ -2507,7 +2517,7 @@ export function ScenarioStudioView({
                 <div className="om-ads-save-pill om-ads-save-pill--rail" role="status" aria-live="polite" data-brief-save="error">
                   <i className="om-ads-save-dot" aria-hidden="true" />
                   <span>{isZh ? '草稿保存失败，尚未保存的修改仍保留在此页' : 'Draft save failed. Unsaved edits remain on this page.'}</span>
-                  <Button variant="plain" size="sm" onClick={() => void flush(conflict.held)}>{t('Retry')}</Button>
+                  <Button variant="plain" size="sm" onClick={() => void flush(true)}>{t('Retry')}</Button>
                 </div>
               )}
               {pendingSource && (
