@@ -1,9 +1,13 @@
 import { startBackgroundSuperAgentTask } from './backgroundSuperAgentTask';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { SuperAgentConversations } from '../../../gateway/super-agent';
+import { fixture } from '../../../tests/fixtures';
+import { buildAutoSendTurnPayload, recoverRejectedHandoff } from './optimisticHandoff';
+import { takeRejectedDraft } from './rejectedChatDraft';
 import { chatHeaders, manualSubmission } from '../../../shared/chat-submission';
 import { bindChatAccount, captureChatSubmission } from '../motion/chatOwner';
 import { STUDIO_LOGOUT_REVISION } from '../motion/privateAccountStorage';
-import { setPrivateSwrIdentity } from '../motion/swrCache';
+import { getPrivateAccountLeaveEpoch, setPrivateSwrIdentity } from '../motion/swrCache';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { consumeSuperAgentHandoff, queueSuperAgentHandoff } from '../motion/superAgentHandoff';
 import { createSuperAgentChat, enqueueSuperAgentMessage, startSuperAgentTurn } from './superAgentClient';
@@ -375,4 +379,60 @@ it('pins a library upload across ticket and confirmation without tagging the sto
   await expect(uploadLibraryAsset(new File(['image'], 'image.png', { type: 'image/png' }), { submission })).rejects.toThrow();
   expect(calls.map(headers => [headers.get('x-studio-draft-user-id'), headers.get('x-studio-draft-workspace-id')]))
     .toEqual([['first', 'shared'], [null, null], ['first', 'shared']]);
+});
+
+it('replays an accepted Game drawing only in its original workspace', async () => {
+  const publish = (workspaceId: string) => {
+    bind('first', workspaceId);
+    setPrivateSwrIdentity({ userId: 'first', workspaceId });
+  };
+  await fixture(async store => {
+    const service = new SuperAgentConversations(store, {
+      resolveAgent: async () => '/fake/claude',
+      runClaude: async ({ onEvent }) => { await onEvent({ type: 'result', subtype: 'success', result: 'Done' }); },
+    });
+    try {
+      publish('shared');
+      const chat = await service.create({ engine: 'claude' });
+      const payload = {
+        existingChatId: chat.id, mode: 'game' as const, autoSend: true, submission: captureChatSubmission(),
+        prompt: 'Draw a new hero', attachments: [{ kind: 'game-project' as const, id: 'copy', title: 'My game' }],
+      };
+      const entry = { payload, ownerEpoch: getPrivateAccountLeaveEpoch(), initialIdentity: 'first:shared',
+        queuedAt: Date.now(), id: 1, submissionId: 'drawing', scopeKey: 1, inFlight: true };
+      const { turn } = buildAutoSendTurnPayload({
+        payload, reuse: chat, existingChatId: chat.id, handoffAttachments: payload.attachments,
+        selection: { engine: 'claude', reasoning: 'default' }, turnModel: 'default', permissionMode: 'auto',
+      });
+      const runtime = { origin: 'http://localhost', phase1: () => { throw new Error('Unexpected tool'); } };
+      await service.start(chat.id, turn, runtime);
+      await service.active.get(chat.id)?.done;
+      publish('other');
+      recoverRejectedHandoff(chat.id, entry, new TypeError('Response lost'), turn);
+      expect(takeRejectedDraft(chat.id)).toBeUndefined();
+      publish('shared');
+      const draft = takeRejectedDraft(chat.id)!;
+      expect(draft.retryTurn).toEqual(turn);
+      await service.start(chat.id, draft.retryTurn!, runtime);
+      await service.active.get(chat.id)?.done;
+      expect((await service.get(chat.id)).turnCount).toBe(1);
+    } finally {
+      await service.close();
+    }
+  });
+});
+
+it('moves a rejected handoff to a verified workspace without its original request ID', () => {
+  bind('first', 'shared');
+  setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+  const payload = { prompt: turn.text, requestId: turn.requestId, submission: captureChatSubmission() };
+  const entry = { payload, ownerEpoch: getPrivateAccountLeaveEpoch(), initialIdentity: 'first:shared',
+    queuedAt: Date.now(), id: 1, submissionId: 'brief', scopeKey: 1, inFlight: true };
+  bind('first', 'other');
+  setPrivateSwrIdentity({ userId: 'first', workspaceId: 'other' });
+  const current = { user: 'first', workspace: 'other' };
+  const draft = recoverRejectedHandoff('home', entry, { status: 409, code: 'DRAFT_WORKSPACE_MISMATCH', current }, turn);
+  expect(draft).toMatchObject({ text: turn.text, submission: { binding: { owner: current } } });
+  expect(draft).not.toHaveProperty('retryTurn');
+  expect(draft).not.toMatchObject({ requestId: turn.requestId });
 });

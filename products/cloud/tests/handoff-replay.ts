@@ -18,9 +18,10 @@ await fixture(async store => {
     const existing = posts[0].body.turn ? null : await service.create({ engine: 'claude' });
     if (running) await service.start(existing!.id, { text: 'Earlier work', requestId: 'earlier' }, runtime);
     const ids = new Set<string>();
-    for (const { body } of posts) {
-      const chat = existing ? await service.start(existing.id, body, runtime)
-        : await service.createAndStart(body, body.turn, runtime);
+    for (const { url, body } of posts) {
+      const chat = !existing ? await service.createAndStart(body, body.turn, runtime)
+        : url.endsWith('/queue') ? await service.enqueueMessage(existing.id, body)
+        : await service.start(existing.id, body, runtime);
       ids.add(chat.id);
       assert.equal(chat.messages.filter(message => message.role === 'user').length, 1);
       assert.equal(chat.queuedMessages?.length ?? 0, running ? 1 : 0);

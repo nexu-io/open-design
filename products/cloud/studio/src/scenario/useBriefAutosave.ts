@@ -23,9 +23,33 @@ function sameValue(a: string | string[] | undefined, b: string | string[] | unde
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
+export function lostResponse(error: unknown) {
+  if (error instanceof ScenarioApiError) return error.applied !== false && (error.status ?? 0) >= 500;
+  return !(error instanceof DOMException && error.name === 'AbortError');
+}
+
+// A refresh and a lost response can arrive in either order.
+export function reconcileBrief(edit: BriefEdit, latest: BriefValues, unanswered?: BriefValues) {
+  if (unanswered) {
+    const values = edit.unanswered ??= {};
+    for (const [id, value] of Object.entries(unanswered)) {
+      (values[id] ??= new Set()).add(JSON.stringify(value));
+    }
+  }
+  if (!edit.unanswered) return;
+  for (const [id, values] of Object.entries(edit.unanswered)) {
+    if (!sameValue(latest[id], edit.base[id]) && values.has(JSON.stringify(latest[id]))) {
+      edit.base[id] = latest[id];
+      delete edit.unanswered[id];
+    }
+  }
+}
+
 export function briefChanged(edit: BriefEdit, original: BriefValues, latest: BriefValues, patch: BriefValues) {
   return Object.keys(patch).some(id => {
-    const base = id in edit.values && id in edit.base ? edit.base[id] : original[id];
+    // A blank draft only learns its starting values when creation finishes.
+    if (id in edit.values && !(id in edit.base)) edit.base[id] = original[id];
+    const base = id in edit.values ? edit.base[id] : original[id];
     return !sameValue(latest[id], base) && !sameValue(latest[id], patch[id]);
   });
 }
@@ -39,7 +63,14 @@ export function useBriefAutosave(
   const [failed, setFailed] = useState(false);
   const edit = edits?.brief ?? local.current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const flushBrief = useCallback((explicit = true) => {
+  const resetBrief = () => {
+    edit.values = {};
+    edit.base = {};
+    edit.unanswered = undefined;
+    edit.conflict = undefined;
+    setFailed(false);
+  };
+  const flushBrief = useCallback((explicit = false) => {
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
@@ -57,9 +88,17 @@ export function useBriefAutosave(
       while (true) {
         const dirty = fields.filter(field => field.id in edit.values);
         if (!dirty.length) break;
-        const patch = cleanBriefForSave(dirty, edit.values);
-        const result = await mutate('brief-autosave', 'update_brief', { brief: patch });
-        savedRunId = result?.run?.id ?? savedRunId;
+        const submitted = edit.values;
+        const patch = cleanBriefForSave(dirty, submitted);
+        try {
+          const result = await mutate('brief-autosave', 'update_brief', { brief: patch });
+          savedRunId = result?.run?.id ?? savedRunId;
+        } catch (error) {
+          // The debounce for newer text may already have fired while this save was pending.
+          if (!timer.current && edit.values !== submitted && lostResponse(error)) continue;
+          throw error;
+        }
+        edit.unanswered = undefined;
         const current = cleanBriefForSave(dirty, edit.values);
         for (const { id } of dirty) {
           if (sameValue(current[id], patch[id])) {
@@ -83,29 +122,28 @@ export function useBriefAutosave(
   }, [edit, fields, mutate, run]);
 
   const flushInBackground = useCallback(() => {
-    void flushBrief(false).catch(() => {
+    void flushBrief().catch(() => {
       // Keep failed edits dirty so the next save can retry them.
     });
   }, [flushBrief]);
 
   const scheduleAutosave = useCallback((patch: BriefValues) => {
     for (const id of Object.keys(patch)) {
-      // A refresh can confirm a write whose response never arrived.
-      if (!(id in edit.values) || edit.conflict || sameValue(run?.brief[id], edit.values[id])) {
+      if (!(id in edit.values) || edit.conflict) {
         if (run) edit.base[id] = run.brief[id];
         else delete edit.base[id];
       }
     }
     edit.conflict = undefined;
     setFailed(false);
-    Object.assign(edit.values, patch);
+    edit.values = { ...edit.values, ...patch };
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flushInBackground, AUTOSAVE_DELAY_MS);
   }, [edit, flushInBackground, run]);
 
   useEffect(() => {
     if (!briefSaveRef) return;
-    briefSaveRef.current = () => edit.pending ?? (Object.keys(edit.values).length ? flushBrief(false) : undefined);
+    briefSaveRef.current = () => edit.pending ?? (Object.keys(edit.values).length ? flushBrief() : undefined);
     return () => { briefSaveRef.current = null; };
   }, [briefSaveRef, edit, flushBrief]);
 
@@ -117,5 +155,5 @@ export function useBriefAutosave(
     return () => background.current();
   }, [edit]);
 
-  return { edit, failed: failed || Boolean(edit.conflict), flushBrief, flushInBackground, scheduleAutosave };
+  return { edit, resetBrief, failed: failed || Boolean(edit.conflict), flushBrief, flushInBackground, scheduleAutosave };
 }

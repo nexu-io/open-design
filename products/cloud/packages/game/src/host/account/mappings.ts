@@ -1,6 +1,7 @@
 import type { HostMapping } from '../../../build/resolve-host.ts';
 
 export default [
+  { from: 'studio/src/motion/privateSession.ts', to: './runtime.ts', exports: ['privateSessionEnabled'] },
   { from: 'studio/src/motion/chatOwnerBinding.ts', to: './runtime.ts', exports: ['captureChatSubmission'] },
   { from: 'studio/src/motion/chatOwner.ts', to: './runtime.ts', exports: ['captureChatSubmission', 'onceChatAccountBound'] },
   { from: 'studio/src/gameHostBoundary/guestSend.ts', to: './draft.ts',

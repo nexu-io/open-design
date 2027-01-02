@@ -6273,7 +6273,8 @@ it.each(['game route', 'pinned bookmark', 'reskin tile'] as const)('copies the o
   expect(chat.artifacts[0].projectId).toBe('second-trial-copy');
 });
 
-it.each([false, true])('copies a cloud trial and sends AI hero drawing as the copy conversation\'s first turn (lost response: %s)', async lost => {
+it.each(['none', 'before switch', 'after switch'])('copies a cloud trial and sends AI hero drawing as the copy conversation\'s first turn (lost response: %s)', async timing => {
+  const lost = timing !== 'none';
   setCachedCloudDisklessMode(true);
   setCloudAuthHint('authenticated');
   onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
@@ -6317,7 +6318,7 @@ it.each([false, true])('copies a cloud trial and sends AI hero drawing as the co
     if (url.endsWith('/turn') && init?.method === 'POST') {
       turns.push(JSON.parse(String(init.body)));
       if (lost && turns.length === 1) {
-        await release.promise;
+        if (timing === 'after switch') await release.promise;
         throw new TypeError('Response lost');
       }
       return Response.json({ conversation: chat });
@@ -6344,7 +6345,9 @@ it.each([false, true])('copies a cloud trial and sends AI hero drawing as the co
   });
   await act(async () => heroAi.click());
   await act(async () => document.querySelectorAll<HTMLButtonElement>('[data-testid="remix-hero-example"]')[0]!.click());
-  await submitTrialDrawing(document.querySelector<HTMLButtonElement>('[data-testid="remix-hero-generate"]')!);
+  const draw = document.querySelector<HTMLButtonElement>('[data-testid="remix-hero-generate"]')!;
+  if (timing === 'before switch') await act(async () => draw.click());
+  else await submitTrialDrawing(draw);
   await flush();
   await flush();
   await vi.waitFor(() => expect(turns).toHaveLength(1));
@@ -6355,10 +6358,12 @@ it.each([false, true])('copies a cloud trial and sends AI hero drawing as the co
   if (lost) {
     await act(async () => bind('other'));
     await act(async () => release.resolve());
+    expect(container.textContent).not.toContain('Draw a new hero');
     await act(async () => root.render(null));
     bind('shared');
     await act(async () => root.render(<I18nProvider initialLocale="en"><Routed initial={chat.id} /></I18nProvider>));
     await vi.waitFor(() => expect(getComposerEditor(container).textContent).toBe(turns[0].text));
+    expect(getComposerEditor().textContent).toContain('Draw a new hero');
     await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
     await vi.waitFor(() => expect(turns).toHaveLength(2));
     expect(turns[1]).toEqual(turns[0]);

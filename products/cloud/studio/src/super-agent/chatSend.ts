@@ -16,10 +16,27 @@ import type {
 
 export type TurnRetry = {
   retryTurn?: SuperAgentTurnInput;
-  // Only /queue sets this. A handoff can queue through /turn.
-  retryQueued?: boolean;
+  composerDraft?: ComposerDraft;
   retryCreate?: Pick<NewChat, 'title' | 'initialArtifact'>;
+  // A handoff can queue through /turn. Only /queue sets this flag.
+  retryQueue?: boolean;
 };
+
+// A lost response or a proxy failure can hide an accepted turn.
+export function mayHaveStarted(error: unknown) {
+  const status = (error as { status?: number })?.status;
+  return status ? status >= 500 : !(error instanceof DOMException && error.name === 'AbortError');
+}
+
+// Compare what the user could edit. Rebuilding the turn would add defaults to an auto-send.
+export function isExactTurnRetry(saved: ComposerDraft | undefined, current: ComposerDraft, pickedModel = false) {
+  if (!saved || pickedModel) return false;
+  const content = (draft: ComposerDraft) => JSON.stringify([
+    draft.text, draft.mentions.length ? draft.segments : [], draft.attachments,
+    draft.hiddenInstructions, draft.contextTags, draft.modeId, draft.modeOptions, draft.editedKeys, draft.starter,
+  ]);
+  return content(saved) === content(current);
+}
 
 export type ChatSend = (
   text: string,
@@ -27,23 +44,8 @@ export type ChatSend = (
     submission?: ChatSubmission;
     continuationKey?: string;
     gamePrompt?: boolean;
-    onRetry?: (retry: TurnRetry) => void;
-    composerDraft?: ComposerDraft;
   },
 ) => Promise<boolean>;
-
-// Compare the editable content before the composer adds instructions, defaults or generated attachments.
-export function isExactTurnRetry(
-  saved: { text: string; attachments?: SuperAgentResourceAttachment[]; composerDraft?: ComposerDraft; retryEdited?: boolean },
-  current: ComposerDraft,
-) {
-  const original = saved.composerDraft ?? saved;
-  const mentions = (segments?: SuperAgentPromptSegment[]) => segments?.some(segment => segment.type === 'mention') ? segments : [];
-  return !saved.retryEdited && original.text === current.text
-    && JSON.stringify(saved.composerDraft?.starter ?? null) === JSON.stringify(current.starter)
-    && JSON.stringify(original.attachments ?? []) === JSON.stringify(current.attachments)
-    && JSON.stringify(mentions(saved.composerDraft?.segments)) === JSON.stringify(mentions(current.segments));
-}
 
 export type ChatQueueEdit = (
   queueId: string,

@@ -23,8 +23,7 @@ import {
   ownsHandoff,
   type PendingSuperAgentHandoffEntry,
 } from '../motion/superAgentHandoff';
-import type { TurnRetry } from './chatSend';
-import type { ComposerDraft } from './composerDraftTypes';
+import { mayHaveStarted, type TurnRetry } from './chatSend';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 
 export type SuperAgentPendingSubmission = {
@@ -54,8 +53,6 @@ export type SuperAgentDraftSeed = TurnRetry & {
   text: string;
   preserveExistingText?: boolean;
   requestId?: string;
-  retryEdited?: boolean;
-  composerDraft?: ComposerDraft;
   gameBriefRequestId?: string;
   remix?: boolean;
   hiddenInstructions?: string;
@@ -164,13 +161,15 @@ function handoffToPendingSubmission(entry: {
   };
 }
 
-export function failedHandoffDraft(id: number, payload: SuperAgentHandoffPayload, turn?: SuperAgentTurnInput): SuperAgentDraftSeed {
+export function failedHandoffDraft(
+  id: number, payload: SuperAgentHandoffPayload, error: unknown, turn?: SuperAgentTurnInput,
+): SuperAgentDraftSeed {
+  const retryTurn = mayHaveStarted(error) ? turn : undefined;
   return {
-    ...buildHandoffDraftSeed(id, payload), attachments: payload.attachments,
-    ...(turn && {
-      requestId: turn.requestId, retryTurn: turn,
-      retryCreate: { title: payload.title, initialArtifact: payload.initialArtifact },
-    }),
+    ...buildHandoffDraftSeed(id, payload),
+    restoreOnly: true, preserveExistingText: false, attachments: turn?.attachments ?? payload.attachments,
+    requestId: retryTurn?.requestId,
+    ...(retryTurn && { retryTurn, retryCreate: { title: payload.title, initialArtifact: payload.initialArtifact } }),
   };
 }
 
@@ -178,7 +177,7 @@ export function recoverRejectedHandoff(route: string, entry: QueuedAutoSendHando
   const { payload, ownerEpoch } = entry;
   const target = workspaceHandoffTarget(error, payload.submission, ownerEpoch);
   if (!target && !accountMismatch(error) && ownsHandoff(entry)) return;
-  const draft = failedHandoffDraft(0, payload, target ? undefined : turn);
+  const draft = failedHandoffDraft(0, payload, error, turn);
   const verified = holdRejectedDraft(route, draft, target);
   return verified ? { ...draft, submission: verified } : 'held';
 }

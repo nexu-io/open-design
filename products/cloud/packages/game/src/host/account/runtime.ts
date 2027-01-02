@@ -7,6 +7,8 @@ import type { GameAccount } from './session.ts';
 
 // The mounted gateway does not serve model catalog requests.
 export const modelCatalogAvailable = false;
+// The shell verifies the owner. Mounted Game never installs Studio's fetch guard.
+export const privateSessionEnabled = () => false;
 export const captureChatSubmission = () => gameAccount().captureChatSubmission();
 
 export function onceChatAccountBound(listener: () => void) {

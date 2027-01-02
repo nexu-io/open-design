@@ -218,7 +218,10 @@ async function saRequest<T>(path: string, method = 'GET', body?: unknown, signal
   });
   const text = await response.text();
   if (owner !== superAgentCacheOwner() && response.status !== 409) {
-    if (!submission || !response.ok) throw new DOMException('The active workspace changed.', 'AbortError');
+    if (!submission || !response.ok) {
+      // Retry decisions still need the status, even when the response body belongs to a previous owner.
+      throw Object.assign(new DOMException('The active workspace changed.', 'AbortError'), { status: response.status });
+    }
     if (!getCachedCloudDisklessMode() || !scope?.hydrated()) throw new AcceptedChatOutsideScope();
   }
   let data: any = {};

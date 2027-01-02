@@ -441,14 +441,15 @@ export function ScenarioStudioView({
     setValues(next);
   };
 
+  const { refresh } = api;
   useEffect(() => {
     if (handedOffAt === null) return;
     const id = setInterval(() => {
       if (Date.now() - handedOffAt > HANDOFF_POLL_LIMIT_MS) { clearInterval(id); return; }
-      void api.refresh().catch(() => {});
+      void refresh().catch(() => {});
     }, HANDOFF_POLL_MS);
     return () => clearInterval(id);
-  }, [api, handedOffAt]);
+  }, [refresh, handedOffAt]);
 
   const agentWorking = agent.working;
 
