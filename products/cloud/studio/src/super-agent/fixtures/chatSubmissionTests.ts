@@ -451,6 +451,8 @@ export function registerChatSubmissionTests(
     Response.json({ authenticated: true, user: { id: 'first' }, activeWorkspace });
   const malformed = (user: unknown) => () =>
     Response.json({ authenticated: true, user, activeWorkspace: { id: 'shared' } });
+  const legacy = (id?: unknown) => () =>
+    Response.json({ state: 'signed-in', user: { id }, activeWorkspace: { id: 'shared' } });
   const offline = () => { throw new TypeError('Offline'); };
   const unreadableSummary = () => new Response('{');
   const pendingLookups = [
@@ -466,6 +468,20 @@ export function registerChatSubmissionTests(
     { scenario: 'missing user id', sequence: [malformed({})] },
     { scenario: 'null user id', sequence: [malformed({ id: null })] },
     { scenario: 'empty user id', sequence: [malformed({ id: '' })] },
+    { scenario: 'false user id', sequence: [malformed({ id: false })] },
+    { scenario: 'zero user id', sequence: [malformed({ id: 0 })] },
+    { scenario: 'legacy missing user id', sequence: [legacy()] },
+    { scenario: 'legacy null user id', sequence: [legacy(null)] },
+    { scenario: 'legacy blank user id', sequence: [legacy(' ')] },
+    { scenario: 'legacy padded user id', sequence: [legacy(' first ')] },
+    { scenario: 'legacy missing id then another user', sequence: [legacy(), incomplete()], user: 'second' },
+    { scenario: 'tab in user id', sequence: [malformed({ id: 'fi\trst' })] },
+    { scenario: 'NUL in user id', sequence: [malformed({ id: 'first\0' })] },
+    { scenario: 'zero-width space in user id', sequence: [malformed({ id: 'fi\u200brst' })] },
+    { scenario: 'BOM in legacy user id', sequence: [legacy('fi\ufeffrst')] },
+    { scenario: 'separator in user id', sequence: [malformed({ id: 'fi\u00a0rst' })] },
+    { scenario: 'NUL in workspace id', sequence: [incomplete({ id: 'shared\0' })] },
+    { scenario: 'invisible workspace id then another user', sequence: [incomplete({ id: 'sh\u200bared' })], user: 'second' },
     { scenario: 'malformed between reads', sequence: [offline, malformed({ id: ' ' }), incomplete({ id: ' ' }), malformed({})] },
     { scenario: 'unreadable then incomplete', sequence: [unreadableSummary, incomplete(), offline, incomplete({})] },
     { scenario: 'offline then incomplete', sequence: [offline, incomplete(null), unreadableSummary, incomplete()] },
