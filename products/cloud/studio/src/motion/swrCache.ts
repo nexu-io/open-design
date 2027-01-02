@@ -1,4 +1,6 @@
 import { extractPrivateScopeUserId, purgeRecoveredWorkspaceDraftForOwner } from '../../../shared/workspace-switch-guard';
+import { parseWorkspaceRetry, workspaceRetryKey } from '../../../shared/chat-submission';
+import { safeSessionStorage } from '../utils/safeStorage';
 import { clearPrivateAccountStorage, PRIVATE_SCOPE_STORAGE_KEY, STUDIO_LOGOUT_REVISION } from './privateAccountStorage';
 
 export type SwrCacheScope = 'public' | 'private';
@@ -25,6 +27,7 @@ const accountChangeListeners = new Set<() => void>();
 const privateCacheListeners = new Set<() => void>();
 const privateStorageListeners = new Set<(leavingAccount: boolean) => void>();
 let privateStorageEpoch = 0;
+let workspaceHydration: { epoch: number; logout: string | null; beforePlaceholder?: string | null } | undefined;
 let privateAccountLeaveEpoch = 0;
 let observedLogout: string | null | undefined;
 let lastAccountChange: string | null = null;
@@ -60,6 +63,14 @@ export function getPrivateAccountLeaveEpoch(): number {
   return privateAccountLeaveEpoch;
 }
 
+// Both publishing a placeholder and completing it can rotate the logout revision.
+// Accept only the exact local publications since the click, never a sign-out or a return.
+export function isWorkspaceHydration(epoch: number, logout: string | null): boolean {
+  if (workspaceHydration?.epoch !== privateStorageEpoch || observedLogout !== logoutRevision()) return false;
+  return (epoch + 1 === privateStorageEpoch && workspaceHydration.logout === logout)
+    || (epoch + 2 === privateStorageEpoch && workspaceHydration.beforePlaceholder === logout);
+}
+
 export function subscribePrivateStorageInvalidation(listener: (leavingAccount: boolean) => void): () => void {
   privateStorageListeners.add(listener);
   return () => { privateStorageListeners.delete(listener); };
@@ -73,6 +84,18 @@ export function isCurrentPrivateStorageEpoch(epoch: number): boolean {
     return !storage || (storage.getItem(PRIVATE_SCOPE_STORAGE_KEY)?.trim() || null) === getPrivateSwrIdentity();
   } catch {
     return true;
+  }
+}
+
+function retireWorkspaceRetry(scope: string | null, user?: string) {
+  try {
+    const storage = safeSessionStorage();
+    const raw = storage?.getItem(workspaceRetryKey);
+    if (!raw) return;
+    const saved = parseWorkspaceRetry(raw);
+    if (!saved || !(user ? user === saved.user : scope?.startsWith(saved.user + ':'))) storage?.removeItem(workspaceRetryKey);
+  } catch {
+    // fail-open: Restricted session storage cannot supply a draft.
   }
 }
 
@@ -92,6 +115,7 @@ function invalidatePrivateAccountCaches(
     clearSwrScope('private');
   }
   if (storageBoundary) {
+    if (remote || !getPrivateSwrIdentity()) retireWorkspaceRetry(getPrivateSwrIdentity());
     const revision = logoutRevision();
     const missedLogout = revision !== null && observedLogout !== undefined && observedLogout !== revision;
     if (!remote) {
@@ -239,6 +263,7 @@ export function setPrivateSwrIdentity(identity: PrivateIdentity, signedOut = fal
   // Purge any recovered draft not owned by the verified target user even if the persisted
   // scope already matched (e.g. cold reload as guest or different account with stale sessionStorage).
   purgeRecoveredWorkspaceDraftForOwner(nextUser);
+  retireWorkspaceRetry(nextScope, identity?.userId?.trim() || '');
   if (currentScope === nextScope) {
     return false;
   }
@@ -259,6 +284,16 @@ export function setPrivateSwrIdentity(identity: PrivateIdentity, signedOut = fal
   // A scope that only disappears can be an expired session, so the caller has to confirm a sign-out.
   const leavingUser = signedOut
     || (currentScope !== null && nextScope !== null && extractPrivateScopeUserId(currentScope) !== nextUser);
+  const placeholder = `${nextUser}:default`;
+  const logout = logoutRevision();
+  if (!leavingUser && nextUser && (logout === null || observedLogout === logout)
+    && (!currentScope || currentScope === placeholder || nextScope === placeholder)) {
+    workspaceHydration = {
+      epoch: privateStorageEpoch + 1, logout,
+      beforePlaceholder: currentScope === placeholder && observedLogout === logout && workspaceHydration?.epoch === privateStorageEpoch
+        ? workspaceHydration.logout : undefined,
+    };
+  }
   invalidatePrivateAccountCaches(false, true, currentScope !== null, wasVerified && currentScope !== null, nextUser, leavingUser);
   notifyPrivateIdentityChanged();
   return true;

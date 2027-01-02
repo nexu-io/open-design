@@ -84,6 +84,9 @@ const { outputFiles } = await build({
       plugin.onLoad({ filter: /.*/, namespace: 'english' }, () => ({
         contents: 'export const knownMessageDeltas = [], legacyZhReverse = {}; export default {}',
       }));
+      // Vite resolves the game catalog URL. This fixture never opens a game.
+      plugin.onResolve({ filter: /\?url$/ }, args => ({ path: args.path, namespace: 'asset-url' }));
+      plugin.onLoad({ filter: /.*/, namespace: 'asset-url' }, () => ({ contents: 'export default ""' }));
     },
   }],
 });

@@ -1,3 +1,4 @@
+import { captureChatSubmission } from '../motion/chatOwner';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
@@ -329,6 +330,7 @@ export function ResourcePickerPanel({
   const handleUploadFiles = async (files: FileList | null) => {
     if (!files?.length || activeUploadIdRef.current !== null) return;
     const sessionAtStart = uploadSessionRef.current;
+    const submission = captureChatSubmission();
     const uploadId = ++uploadSeqRef.current;
     const controller = new AbortController();
     uploadAbortRef.current = controller;
@@ -340,7 +342,7 @@ export function ResourcePickerPanel({
       for (const file of Array.from(files)) {
         if (uploadSessionRef.current !== sessionAtStart) break;
         try {
-          const uploaded = await uploadSuperAgentFile(file, undefined, { chatId, signal: controller.signal });
+          const uploaded = await uploadSuperAgentFile(file, undefined, { chatId, submission, signal: controller.signal });
           if (uploadSessionRef.current !== sessionAtStart) break;
           added.push(uploaded);
         } catch (error) {

@@ -1,3 +1,5 @@
+import { captureChatSubmission } from '../motion/chatOwner';
+import { chatHeaders } from '../../../shared/chat-submission';
 import type { RemoteFileRead } from "./remoteFileReads";
 import { motionApi } from '../motion/useWorkspace';
 import { useI18n } from "../i18n/I18n";
@@ -24,6 +26,7 @@ import { captureLocalFilePreview, clearProjectUploadPreviews, setLocalUploadPrev
 import {
   buildProjectUploadTargetPath,
   isCloudDirectUploadFile,
+  projectUploadRejection,
   uploadCloudProjectFile,
 } from "./cloudProjectUpload";
 
@@ -287,6 +290,9 @@ export function useFileManager({
       const pid = projectIdRef.current;
       let fileList = Array.from(files);
       if (!pid || fileList.length === 0 || (attempt && manualImportsInFlight.current.has(pid))) return [];
+      // Pin the owner before the first asynchronous file read, only for a viable selection.
+      const submission = fileList.some(file => !isCloudDirectUploadFile(file) || !projectUploadRejection(file))
+        ? captureChatSubmission() : undefined;
       const uploadController = new AbortController();
       activeUploadControllersRef.current.add(uploadController);
       const isUploadStale = () => uploadController.signal.aborted || projectIdRef.current !== pid;
@@ -393,6 +399,7 @@ export function useFileManager({
                 return preview;
               });
               const upload = uploadCloudProjectFile({
+                submission,
                 projectId: pid,
                 file: entry.file,
                 targetPath: entry.targetPath,
@@ -470,7 +477,14 @@ export function useFileManager({
           const formData = new FormData();
           for (const file of legacyFiles) formData.append('file', file);
           const qs = dir ? `?dir=${encodeURIComponent(dir)}` : '';
-          const res = await studioApiFetch(`/api/projects/${encodeURIComponent(pid)}/upload${qs}`, { method: 'POST', body: formData, signal: uploadController.signal });
+          const headers = await chatHeaders(submission).catch(() => null);
+          if (!headers) {
+            const reason = t('Could not update account');
+            markResults(legacyFiles.map((file, index) => ({ id: legacyIds[index], name: file.name, status: 'failed', reason })));
+            if (!attempt && !isUploadStale()) showToast(reason, 'error');
+            return directPaths;
+          }
+          const res = await studioApiFetch(`/api/projects/${encodeURIComponent(pid)}/upload${qs}`, { method: 'POST', headers, body: formData, signal: uploadController.signal });
           if (res.ok) {
             const data: UploadResponse = await res.json();
             legacyPaths = Array.isArray(data.files) ? data.files : [];

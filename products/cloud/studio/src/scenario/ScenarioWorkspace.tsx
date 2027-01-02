@@ -35,11 +35,13 @@ import { useIntegrationInfo } from '../motion/useIntegrationInfo';
 import { FirstExportUpsellBar } from '../motion/monetization/FirstExportUpsellBar';
 import { handleScenarioRetryGateError } from './steps/MediaStepMonetization';
 import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
+import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
+import { chatConflict } from '../utils/chatConflict';
+import type { ChatSubmission } from '../../../shared/chat-submission';
 import { handleMonetizationGateError } from '../motion/monetization/monetizationGateBus';
-import { buildSuperAgentHandoff } from '../../../shared/capability-hub';
 import { startBackgroundSuperAgentTask } from '../super-agent/backgroundSuperAgentTask';
 import { resolveScenarioMonetizationStudioId } from './adsMonetization';
-import { buildScenarioHandoffPromptAndTitle } from './scenarioLaunch';
+import { buildScenarioAgentHandoff } from './scenarioLaunch';
 import { ScenarioStudioView } from './ScenarioStudioView';
 import { ScenarioAgentModeView } from './ScenarioAgentModeView';
 import { AssetPoolPanel, type PoolPickRequest } from './AssetPoolPanel';
@@ -559,7 +561,7 @@ export function ScenarioWorkspace({
 
   const scenarioStudioId = resolveScenarioMonetizationStudioId(scenario.id, designEntry);
   const handleRunInSuperAgent = useCallback(
-    async (idea?: string): Promise<{ chatId: string; runId: string | null } | null> => {
+    async (idea?: string, submission?: ChatSubmission): Promise<{ chatId: string; runId: string | null } | null> => {
       if (agentIntegrationBlocked) return null;
       let ensuredRun: ScenarioRun;
       try {
@@ -568,31 +570,27 @@ export function ScenarioWorkspace({
         toast.showToast(error instanceof Error ? error.message : t('Could not save or read the workflow. Super Agent was not started.'), 'error', 'feedback');
         return null;
       }
-      const instructions = scenarioConcisePrompt(scenario, ensuredRun, { locale, integration });
-      const { prompt: promptText, title: taskTitle } = buildScenarioHandoffPromptAndTitle({ scenario, run: ensuredRun, idea, t });
-      const payload = {
-        ...buildSuperAgentHandoff(
-          { kind: 'workflow', id: scenario.id, title: t(scenario.title), subtitle: t(scenario.subtitle), category: scenario.category, ...(ensuredRun ? { runId: ensuredRun.id } : {}) },
-          { prompt: promptText, hiddenInstructions: instructions, locale, autoSend: true, newChat: true },
-        ),
-        sourceStudio: scenarioStudioId,
-      };
+      const { payload, title } = buildScenarioAgentHandoff({
+        scenario, run: ensuredRun, idea, t, locale, integration, sourceStudio: scenarioStudioId, submission,
+      });
       try {
         const started = await startBackgroundSuperAgentTask(
-          { ...payload, title: taskTitle },
+          { ...payload, title },
           { cloudMode: integration?.deployment?.type === 'cloud' },
         );
         if (started.ok) return { chatId: started.chat.id, runId: ensuredRun?.id ?? null };
         chrome?.openInSuperAgent?.(payload);
         return null;
       } catch (error) {
-        if (!handleMonetizationGateError(error, { pageName: 'creative_studio', studioId: scenarioStudioId, modality: 'all' })) toast.showToast(error instanceof Error && error.message ? error.message : t('Could not start Super Agent'), 'error', 'feedback');
+        if (error instanceof AcceptedChatOutsideScope) return null;
+        if (!handleMonetizationGateError(error, { pageName: 'creative_studio', studioId: scenarioStudioId, modality: 'all' })) {
+          toast.showToast(chatConflict(error, t) ?? (error instanceof Error && error.message ? t(error.message) : t('Could not start Super Agent')), 'error', 'feedback');
+        }
         return null;
       }
     },
     [agentIntegrationBlocked, chrome, ensureRun, integration, locale, scenario, scenarioStudioId, t, toast],
   );
-  const handleCopyAgentHandoff = useCallback(() => handleCopyAgentPrompt(), [handleCopyAgentPrompt]);
 
   const {
     exportingBundle,
@@ -1092,7 +1090,7 @@ export function ScenarioWorkspace({
           poolCount={poolItems.length}
           onTogglePool={togglePoolOpen}
           onTogglePoolCollapsed={togglePoolCollapsed}
-          onCopyAgentHandoff={() => void handleCopyAgentHandoff()}
+          onCopyAgentHandoff={() => void handleCopyAgentPrompt()}
           onExportBundle={() => void handleExportBundle()}
           onViewOutputs={handleViewOutputs}
           lifecycleStatus={syncedLifecycle}

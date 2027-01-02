@@ -1,3 +1,5 @@
+import { captureChatSubmission, generationSubmission } from './chatOwner';
+import { captureGenerationScope } from './generationOwner';
 import { addPrefill, asPrefilled, recordSubmission, useAssetDraftContent } from './studioDraftContent';
 import { videoReferenceLimits } from '../../../shared/video-reference';
 import { AssetGenerationCard } from './AssetCreationVisuals';
@@ -77,7 +79,7 @@ import { requestStudioGeneration } from './studioAssetGeneration';
 import { captureVideoLastFrame } from './videoLastFrame';
 import { getPrivateCacheEpoch, subscribePrivateCacheInvalidation } from './swrCache';
 import { peekCachedAssetHistory, saveCachedAssetHistory } from './assetCache';
-import { AssetUploadError } from './assetUploadError';
+import { AssetUploadError, libraryUploadRejection } from './assetUploadError';
 import { assetUploadMessage, type AssetUploadSummary } from '../i18n/assetUploadMessages';
 import type { AssetDetailWorkspace as AssetDetailWorkspaceComponent } from './AssetDetailWorkspace';
 import { ResizablePane } from './ResizablePane';
@@ -615,10 +617,11 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
     let attempted = 0;
     try {
+      const submission = files.some(file => !libraryUploadRejection(file)) ? captureChatSubmission() : undefined;
       for (const file of files) {
         if (!mountedRef.current || (shouldContinue && !shouldContinue())) break;
         attempted++;
-        try { const asset = await uploadLibraryAsset(file, { assetId: targetId, parentVersionId }); summary.uploaded++; if (mountedRef.current && request === selectionRequest.current) onImported?.(asset); if (newVersion && mountedRef.current && request === selectionRequest.current && selectedAsset.current?.id === targetId) open(asset); }
+        try { const asset = await uploadLibraryAsset(file, { submission, assetId: targetId, parentVersionId }); summary.uploaded++; if (mountedRef.current && request === selectionRequest.current) onImported?.(asset); if (newVersion && mountedRef.current && request === selectionRequest.current && selectedAsset.current?.id === targetId) open(asset); }
         catch (error) {
           if (error instanceof AssetUploadError && error.outcome === 'rejected') {
             summary.failed++; if (error.reason) summary.reasons.add(error.reason);
@@ -703,14 +706,16 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     if (announce) toast.showToast(t(studio ? 'Added to Generations' : 'Generation started. Track it in Tasks.'), 'info');
   };
   const retryFailedJob = async (job: GenerationJob) => {
+    const submission = captureChatSubmission();
     const accountEpoch = getPrivateCacheEpoch();
     const request = await buildRetryAssetRequest(job, [...(studio?.catalog.catalog?.models ?? []), ...(peekCachedGateway()?.models ?? [])], getPrivateCacheEpoch, async () => {
       const mod = await import('./gatewayClient');
       return typeof mod.loadGateway === 'function' ? (await mod.loadGateway()).models : undefined;
     });
     assertRetryEpoch(accountEpoch, getPrivateCacheEpoch);
-    const { job: next } = await requestStudioGeneration(studio, request);
-    assertRetryEpoch(accountEpoch, getPrivateCacheEpoch);
+    const { isCurrent } = captureGenerationScope(submission);
+    const { job: next } = await requestStudioGeneration(studio, { ...request, ...(submission ? { [generationSubmission]: submission } : {}) });
+    if (!isCurrent()) throw new DOMException('The active workspace changed.', 'AbortError');
     registerGeneratedJob(next);
   };
   const retryFailedSoundJob = async (job: GenerationJob) => {
@@ -909,6 +914,7 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
       && draftContextRef.current.draftKey === uploadDraftKey
       && draftContextRef.current.taskEpoch === uploadEpoch
       && draftContextRef.current.sceneId === uploadSceneId;
+    const submission = captureChatSubmission();
     const attachedInBatch = new Set<string>();
     const currentEffectiveCount = () => {
       const ctx = draftContextRef.current;
@@ -953,7 +959,9 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
         }
         attempted++;
         try {
-          const asset = ready.type.startsWith('video/') ? await uploadLibraryAsset(ready, { modality: 'video' }) : await uploadLibraryAsset(ready);
+          const asset = await uploadLibraryAsset(ready, {
+            submission, ...(ready.type.startsWith('video/') ? { modality: 'video' } : {}),
+          });
           summary.uploaded++;
           if (request !== selectionRequest.current || !shouldContinue()) continue;
           if (asset.modality !== (file.type.startsWith('video/') ? 'video' : 'image')) { onError(t('Upload failed.')); continue; }
@@ -1010,8 +1018,9 @@ export function AssetsPage({ active, onKeepAliveStateChange, hasProject = false,
     if (!targetVersion || asset.modality !== 'video') return;
     setExtendingVideoId(asset.id);
     try {
+      const submission = captureChatSubmission();
       const frameFile = await captureVideoLastFrame(assetMediaUrl(asset.id, targetVersion.id), asset.name);
-      const uploaded = await uploadLibraryAsset(frameFile);
+      const uploaded = await uploadLibraryAsset(frameFile, { submission });
       if (!mountedRef.current) return;
       refresh();
       const firstFrameItem = {

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { buildCapabilityPrompt } from '../../../shared/capability-registry';
 import type { GenerationJob } from '../../../shared/gateway';
 import { assetRequest } from '../motion/assetClient';
+import { bindChatAccount, generationSubmission } from '../motion/chatOwner';
 import { gatewayRequest } from '../motion/gatewayClient';
 import { clearPrivateSwrCache } from '../motion/swrCache';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
@@ -56,6 +57,27 @@ afterEach(async () => {
   writeStorage('local', 'od.media.threads.v1/test/ws-1', null);
   writeStorage('local', 'od.media.threads.v1/test/', null);
   vi.clearAllMocks();
+});
+
+it('keeps the Generate again click owner while preparing the retry', async () => {
+  await act(async () => root.render(<View />));
+  await act(async () => media.append(undefined, [job('original', 'failed')], tool));
+  const bind = (userId: string) => bindChatAccount({
+    state: 'signed-in', userId, activeWorkspace: { id: 'shared' },
+  } as Parameters<typeof bindChatAccount>[0]);
+  setCachedCloudDisklessMode(true);
+  bind('first');
+  try {
+    vi.mocked(assetRequest).mockResolvedValueOnce({ job: job('retry') });
+    const retry = Array.from(host.querySelectorAll('button')).find(button => button.textContent === 'Generate again')!;
+    await act(async () => {
+      retry.click();
+      bind('second');
+    });
+    expect(assetRequest).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      action: 'generate', [generationSubmission]: expect.objectContaining({ binding: { owner: { user: 'first', workspace: 'shared' } } }),
+    }), 'design');
+  } finally { bindChatAccount(null); }
 });
 
 it('fits landscape pairs and up to four square or portrait results', () => {

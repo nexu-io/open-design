@@ -17,7 +17,7 @@ import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { useOdiActivitySync } from './personal-agent/useOdiActivitySync';
 import { useI18n } from '../i18n/I18n';
 import { readCloudAuthGate, useCloudAuthGate, useSequencedLoadAbort } from './channels/cloudAuthGate';
-import { gatewayRequest, type CloudApiError } from './gatewayClient';
+import { gatewayRequest, type CloudApiError, type GatewayRequestOptions } from './gatewayClient';
 import { isOdSilentSignInPending } from './odSilentSignIn';
 import { trackV2ElementClicked } from './trackingV2';
 import {
@@ -82,7 +82,7 @@ function PersonalAgentContent({
       path: string,
       method: string,
       body?: unknown,
-      options?: { suppressAuthRecovery?: boolean; timeoutMs?: number; signal?: AbortSignal },
+      options?: GatewayRequestOptions,
     ) => {
       const upper = method.toUpperCase();
       const hasQueryLocale = /[?&]locale=/.test(path);

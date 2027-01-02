@@ -1,3 +1,6 @@
+import { hasDocumentCloudAuthMeta, isKnownCloudGuest } from '../utils/cloudRuntime';
+import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from './swrCache';
+import { captureChatSubmission, captureHandoffSubmission, type StudioSubmission } from './chatOwner';
 import { useSyncExternalStore } from 'react';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { warmModule } from '../utils/chunkLoadRecovery';
@@ -8,6 +11,8 @@ export const SUPER_AGENT_HANDOFF_EVENT = 'motion:super-agent-handoff';
 export type PendingSuperAgentHandoffEntry = {
   id: string;
   queuedAt: number;
+  ownerEpoch: number;
+  initialIdentity: string | null;
   payload: SuperAgentHandoffPayload;
 };
 
@@ -22,11 +27,45 @@ function notifySnapshotListeners(): void {
 }
 
 function createHandoffEntry(payload: SuperAgentHandoffPayload): PendingSuperAgentHandoffEntry {
-  return {
-    id: `handoff-${++handoffEntrySeq}`,
-    queuedAt: Date.now(),
-    payload,
-  };
+  const ownerEpoch = getPrivateAccountLeaveEpoch();
+  const initialIdentity = getPrivateSwrIdentity();
+  if (payload.autoSend || payload.initialArtifact || payload.submission) {
+    // Home captures at the click. Other hosted entry points can first capture at enqueue.
+    const submission = payload.submission ?? (hasDocumentCloudAuthMeta() ? captureHandoffSubmission() : undefined);
+    if (submission) {
+      // Do not let a newer page summary fill the click's unresolved binding.
+      payload = {
+        ...payload,
+        submission: {
+          ...submission,
+          binding: submission.initial ? {} : submission.binding,
+          canDispatch: draft => ownsSubmission(ownerEpoch, initialIdentity, draft)
+            && isCurrentPrivateStorageEpoch(getPrivateStorageEpoch()),
+        },
+      };
+    } else payload = { ...payload, submission: captureChatSubmission() };
+  }
+  return { id: `handoff-${++handoffEntrySeq}`, queuedAt: Date.now(), ownerEpoch, initialIdentity, payload };
+}
+
+// A refresh may replace the binding for the same owner. Leaving and returning cancels auto-send.
+export function ownsHandoff({ ownerEpoch, initialIdentity, payload }: Pick<PendingSuperAgentHandoffEntry, 'ownerEpoch' | 'initialIdentity' | 'payload'>) {
+  const submission: StudioSubmission | undefined = payload.submission;
+  // Keep an unresolved click queued privately until it can become a manual draft.
+  if (submission?.canRestoreDraft && (submission.initial || submission.unconfirmed)) return submission.canRestoreDraft() !== false;
+  return !payload.submission || ownsSubmission(ownerEpoch, initialIdentity, payload.submission);
+}
+
+function ownsSubmission(ownerEpoch: number, initialIdentity: string | null, submission: NonNullable<SuperAgentHandoffPayload['submission']>) {
+  const page = captureChatSubmission(true);
+  if (ownerEpoch !== getPrivateAccountLeaveEpoch() || isKnownCloudGuest() || submission.session !== page?.session) return false;
+  // A binding alone may be from an earlier action. The page publishes its scope through SWR.
+  const identity = getPrivateSwrIdentity();
+  // A persisted identity can rule out a different account, but cannot authorize a write.
+  if (initialIdentity && initialIdentity !== identity) return false;
+  if (submission.unconfirmed) return false;
+  const owner = submission.binding.owner;
+  return !owner || !identity || identity === `${owner.user}:${owner.workspace ?? ''}`;
 }
 
 function isHandoffEntry(
@@ -48,7 +87,7 @@ export function preloadSuperAgentHandoffTargets(): void {
 }
 
 export function homeBriefHandoff(prompt: string, requestId: string): SuperAgentHandoffPayload {
-  return { prompt, newChat: true, autoSend: true, requestId };
+  return { prompt, newChat: true, autoSend: true, requestId, submission: captureHandoffSubmission() };
 }
 
 export function gameBriefHandoff(prompt: string, requestId: string): SuperAgentHandoffPayload {
@@ -118,5 +157,6 @@ function getPendingHandoffSnapshot(): PendingSuperAgentHandoffEntry | null {
 }
 
 export function usePendingSuperAgentHandoff(): PendingSuperAgentHandoffEntry | null {
-  return useSyncExternalStore(subscribeHandoffSnapshot, getPendingHandoffSnapshot, () => null);
+  const entry = useSyncExternalStore(subscribeHandoffSnapshot, getPendingHandoffSnapshot, () => null);
+  return entry && ownsHandoff(entry) ? entry : null;
 }

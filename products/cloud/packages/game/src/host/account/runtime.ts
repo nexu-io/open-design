@@ -1,3 +1,4 @@
+import { workspaceRetryKey } from '../../../../../shared/chat-submission.ts';
 import { useState, useSyncExternalStore } from 'react';
 import { gameAccount, reportAuthFailure } from './index.ts';
 import { getGameHost } from '../binding.ts';
@@ -6,6 +7,19 @@ import type { GameAccount } from './session.ts';
 
 // The mounted gateway does not serve model catalog requests.
 export const modelCatalogAvailable = false;
+export const captureChatSubmission = () => gameAccount().captureChatSubmission();
+
+export function onceChatAccountBound(listener: () => void) {
+  const account = gameAccount();
+  // The composer already checked the initial snapshot. Only wait if the host has no owner yet.
+  if (account.owner()) return () => {};
+  const off = account.subscribeView(() => {
+    if (!account.owner()) return;
+    off();
+    listener();
+  });
+  return off;
+}
 
 function hint(account: GameAccount) {
   const { state } = account.read();
@@ -64,7 +78,7 @@ export function useUnsentContent(_check: () => boolean): void {}
 
 function subscribeDraft(listener: () => void) {
   return getGameHost().storage.subscribe('session', ({ key }) => {
-    if (key === draftKey) listener();
+    if (key === draftKey || key === workspaceRetryKey || key === null) listener();
   });
 }
 

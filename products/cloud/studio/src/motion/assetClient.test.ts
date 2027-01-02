@@ -9,6 +9,7 @@ import {
   saveCachedAssetHistory,
   uploadLibraryAsset,
 } from './assetClient';
+import { generationSubmission } from './chatOwner';
 import { findMediaStudio, findTechniqueStudio } from '../../../shared/studio-catalog';
 import { studioDestination } from './studioDestinations';
 import { requestStudioGeneration } from './studioAssetGeneration';
@@ -56,6 +57,16 @@ it.each([
   }
 });
 
+it('keeps the click owner separate from workbench routing and tool arguments', async () => {
+  const studio = { destination: studioDestination(findMediaStudio('design')!) };
+  const submission = { binding: { owner: { user: 'first', workspace: 'team' } } };
+  setCachedCloudDisklessMode(true);
+  await requestStudioGeneration(studio, { action: 'generate', modality: 'image', [generationSubmission]: submission });
+  expect(gatewayRequest).toHaveBeenCalledWith('phase1/call', 'POST', {
+    name: 'openmotion_assets_use', channel: 'gui', arguments: { action: 'generate', modality: 'image' }, mediaWorkbench: 'design',
+  }, { submission, rejectRedirects: true });
+});
+
 it('only tags explicit Game generation outside the tool arguments', async () => {
   const args = { action: 'generate', modality: 'image', parameters: { mediaWorkbench: 'design' } };
   await assetRequest(args, 'game');
@@ -68,6 +79,14 @@ it('only tags explicit Game generation outside the tool arguments', async () => 
   for (const call of vi.mocked(gatewayRequest).mock.calls.slice(1)) {
     expect(call[2]).not.toHaveProperty('mediaWorkbench');
   }
+});
+
+it('routes Game generation with the click owner kept outside the tool arguments', async () => {
+  const submission = { binding: { owner: { user: 'first', workspace: 'team' } } };
+  await assetRequest({ action: 'generate', [generationSubmission]: submission }, 'game');
+  expect(gatewayRequest).toHaveBeenCalledWith('phase1/call', 'POST', {
+    name: 'openmotion_assets_use', channel: 'gui', arguments: { action: 'generate' }, mediaWorkbench: 'game',
+  }, { submission, rejectRedirects: true });
 });
 
 const file = () => new File(['media'], 'network error ENOENT.png', { type: 'image/png' });

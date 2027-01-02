@@ -1,6 +1,7 @@
+import { bindChatAccount } from './chatOwner';
 import { hasOneTapGuestEvidence, pauseAutomaticOneTap, probeBrowserSession, publishOneTapAccount } from './oneTapAccountCheck';
 import { type ResolutionTier } from '../../../shared/image-resolution-cap';
-import { normalizeAccountSummary, privateAccountIdentity } from './normalizeAccountSummary';
+import { isCacheableSummary, normalizeAccountSummary, normalizeActiveWorkspace, privateAccountIdentity } from './normalizeAccountSummary';
 import { takeBillingAccountRefresh } from './billingReturn';
 import { deferLogoutNavigation, motionLaneEnabled, redirectAfterLogout } from '../utils/motionLane';
 import type { CloudAccountSummary, CloudSummaryApiResponse, CloudWorkspaceSummary, CloudSummaryEpochStamp, PendingCloudSummaryEntry } from './cloudAccountTypes';
@@ -23,6 +24,7 @@ import { notifyProvidersChanged } from './useProviderDirectory';
 import { DEFAULT_CONSOLE_URL, setHostedSubscriptionAccount } from './accountOffer';
 import { clearActiveTemplateAttribution } from './entitlementAttribution';
 import { setMotionSignedIn } from './trackingContext';
+export { InvalidAccountSummary } from './normalizeAccountSummary';
 export { buildLoginUrl } from './accountLogin';
 
 export type { CloudAccountSummary, CloudWorkspaceSummary } from './cloudAccountTypes';
@@ -64,6 +66,7 @@ let pendingMergedSessionSignOut: { source: MergedSessionSource | null; consumed:
 type HostedAccountListener = (outcome?: 'applied' | 'failed') => void;
 const hostedAccountListeners = new Set<HostedAccountListener>();
 function publishHostedAccount(value: CloudAccountSummary | null, guest?: boolean, refreshed = true) {
+  if (value) bindChatAccount(value);
   if (value !== null) pendingMergedSessionSignOut = null;
   if (value !== null) bindStudioSignoutOwner(value.state === 'signed-in' ? value.appUserId : null);
   if (value?.state === 'signed-in') {
@@ -114,7 +117,7 @@ function invalidateCloudBillingSummary(): void {
   cloudBillingEpoch++;
 }
 function recordFreshCloudSummary(raw: CloudSummaryApiResponse, billing: boolean): void {
-  if (raw.authenticated !== true) return;
+  if (!isCacheableSummary(raw)) return;
   const at = Date.now();
   recentCloudAccountSummary = { value: raw, at };
   if (billing) {
@@ -141,6 +144,7 @@ function readFreshCloudSummary(billing: boolean): { value: CloudSummaryApiRespon
   return null;
 }
 export function resetAccountSummaryCacheForTest() {
+  bindChatAccount(null);
   invalidateCloudAccountSummary();
   invalidateCloudBillingSummary();
   pendingMergedSessionSignOut = null;
@@ -188,7 +192,7 @@ function fetchCloudAccountSummary(
       let entry!: PendingCloudSummaryEntry;
       const promise = gatewayRequest<CloudSummaryApiResponse>('account/summary?refresh=true')
         .then(raw => {
-          if (change === hostedAccountChange && billingEpoch === cloudBillingEpoch && raw.authenticated === true) {
+          if (change === hostedAccountChange && billingEpoch === cloudBillingEpoch && isCacheableSummary(raw)) {
             const at = Date.now();
             recentCloudBillingSummary = { value: raw, at };
             if (accountEpoch === cloudAccountEpoch) recentCloudAccountSummary = { value: raw, at };
@@ -213,7 +217,7 @@ function fetchCloudAccountSummary(
     let entry!: PendingCloudSummaryEntry;
     const promise = gatewayRequest<CloudSummaryApiResponse>('account/summary')
       .then(raw => {
-        if (change === hostedAccountChange && accountEpoch === cloudAccountEpoch && raw.authenticated === true) {
+        if (change === hostedAccountChange && accountEpoch === cloudAccountEpoch && isCacheableSummary(raw)) {
           recentCloudAccountSummary = { value: raw, at: Date.now() };
         }
         return raw;
@@ -244,7 +248,7 @@ function fetchCloudAccountSummary(
     let entry!: PendingCloudSummaryEntry;
     const promise = gatewayRequest<CloudSummaryApiResponse>('account/summary')
       .then(raw => {
-        if (change === hostedAccountChange && accountEpoch === cloudAccountEpoch && raw.authenticated === true) {
+        if (change === hostedAccountChange && accountEpoch === cloudAccountEpoch && isCacheableSummary(raw)) {
           recentCloudAccountSummary = { value: raw, at: Date.now() };
         }
         return raw;
@@ -361,11 +365,12 @@ export function markHostedAccountSignedOut(confirmed = false): void {
  * so billing handoff links (e.g. Manage subscription) never read a stale previous workspace
  * while the fresh summary request is in flight.
  */
-export function syncHostedActiveWorkspace(activeWorkspace: CloudWorkspaceSummary): void {
+export function syncHostedActiveWorkspace(workspace: CloudWorkspaceSummary): void {
   hostedAccountChange++;
   invalidateCloudAccountSummary();
   invalidateCloudBillingSummary();
   if (!hostedAccountSummary || hostedAccountSummary.state !== 'signed-in') return;
+  const activeWorkspace = normalizeActiveWorkspace(workspace);
   const nextWorkspaces = hostedAccountSummary.workspaces?.some(ws => ws.id === activeWorkspace.id)
     ? hostedAccountSummary.workspaces.map(ws => (ws.id === activeWorkspace.id ? activeWorkspace : ws))
     : hostedAccountSummary.workspaces;
@@ -475,7 +480,7 @@ export async function syncHostedAccountAfterSignIn(accept?: (account: CloudAccou
     const raw = await gatewayRequest<CloudSummaryApiResponse>('account/summary?refresh=true', 'GET', undefined, { suppressAuthRecovery: true, ...(accept && { rejectRedirects: true }) });
     const value = normalizeAccountSummary(raw);
     const identity = privateAccountIdentity(value);
-    if (change !== hostedAccountChange || value.state !== 'signed-in' || (accept && (!identity || !accept(value)))) return null;
+    if (change !== hostedAccountChange || !identity || (accept && !accept(value))) return null;
     refreshPrivateSwrAfterSignIn(identity);
     invalidateCloudAccountSummary();
     invalidateCloudBillingSummary();
@@ -580,6 +585,14 @@ export function useAccountSummary(options?: {
         value = await fetchAccountSummary({ billing, coalesce });
       }
       if (superseded()) return;
+      const identity = cloud ? privateAccountIdentity(value) : null;
+      if (cloud && value.state === 'signed-in' && !identity && hostedAccountSummary?.userId) {
+        // Without a user ID this could be anyone. Keep the known owner until a complete read.
+        recentCloudAccountSummary = recentCloudBillingSummary = null;
+        setError(true);
+        onRefreshSettled?.(null);
+        return;
+      }
       syncAccountAttributionBoundary(value);
       setMotionSignedIn(value.state === 'signed-in');
       let identityChanged = false;
@@ -594,7 +607,7 @@ export function useAccountSummary(options?: {
           invalidateCloudBillingSummary();
           if (hasDocumentCloudAuthMeta()) setCloudAuthHint('guest');
         }
-        identityChanged = setPrivateSwrIdentity(privateAccountIdentity(value));
+        if (identity || value.state === 'signed-out') identityChanged = setPrivateSwrIdentity(identity);
       }
       if (cloud) publishHostedAccount(value, result?.confirmedGuest);
       else {

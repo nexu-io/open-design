@@ -3,6 +3,7 @@ import { WECHAT_STEPS, openpaasAdUnitsProblem } from './platforms';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import qrcode from 'qrcode-generator';
+import { captureChatSubmission } from '../../motion/chatOwner';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { AccountSummary } from '../../../../shared/provider-directory';
 import { useI18n } from '../../i18n/I18n';
@@ -238,19 +239,18 @@ function WechatSetupCard({ session, status, onNotify }: {
   };
 
   const handleContinue = async () => {
+    const submission = captureChatSubmission();
     setLocalError(null);
     if (!validAppId) {
       setLocalError(t('The AppID starts with wx and has 18 characters.'));
       return;
     }
     if (pendingKey) {
-      const ok = await gamePublishActions.saveWechatKey(session.artifactId, pendingKey.content, trimmed);
-      if (!ok) return;
+      if (!await gamePublishActions.saveWechatKey(session.artifactId, pendingKey.content, trimmed)) return;
       setPendingKey(null);
     } else if (!matchesSavedAppId) {
       const saved = await gamePublishActions.saveWechatAppId(session.artifactId, trimmed);
-      if (!saved) return;
-      if (!saved.hasKey || saved.keyRejected) return;
+      if (!saved?.hasKey || saved.keyRejected) return;
     } else if (ipPassed) {
       gamePublishActions.setWechatStep(session.artifactId, 1);
       return;
@@ -259,7 +259,7 @@ function WechatSetupCard({ session, status, onNotify }: {
     if (allowed) {
       gamePublishActions.setWechatStep(session.artifactId, 1);
       if (!wechatPortComplete(status, session.wechat?.sizeWarningAccepted)) {
-        void gamePublishActions.portWechatGame(session.artifactId);
+        void gamePublishActions.portWechatGame(session.artifactId, submission);
       }
     }
   };

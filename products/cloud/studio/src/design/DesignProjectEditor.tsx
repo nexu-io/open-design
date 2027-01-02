@@ -1,3 +1,5 @@
+import { captureChatSubmission } from '../motion/chatOwner';
+import type { ChatSubmission } from '../../../shared/chat-submission';
 import { presenterScript } from './presenterScript';
 import { DesignDeployPopover } from './DesignDeployPopover';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -303,7 +305,7 @@ export interface DesignProjectEditorProps {
   onAnnotateStateChange?: (active: boolean, tool: 'select' | 'region' | 'draw') => void;
   captureRef?: RefObject<(() => Promise<string | null>) | null>;
   onConsoleEntry?: (entry: BrowserConsoleEntry) => void;
-  onAttachToChat?: (attachment: SuperAgentResourceAttachment, sendImmediately?: boolean) => void;
+  onAttachToChat?: (attachment: SuperAgentResourceAttachment, sendImmediately?: boolean, submission?: ChatSubmission) => void;
   onAttachFile?: (filePath: string) => void;
   onNotify?: (message: string, tone?: 'info' | 'error') => void;
 }
@@ -1044,7 +1046,9 @@ export function DesignProjectEditor({
       const rect = el?.getBoundingClientRect();
       const vw = frameWidth ?? Math.max(320, Math.round(el?.clientWidth || rect?.width || 1280));
       const vh = frameHeight ?? Math.max(240, Math.round(el?.clientHeight || rect?.height || 800));
+      const submission = captureChatSubmission();
       const attachment = await buildDesignSelectionAttachment({
+        submission,
         project,
         artifactId,
         chatId,
@@ -1056,7 +1060,7 @@ export function DesignProjectEditor({
         comment: commentText.trim(),
         captureBase: captureDesignSnapshot,
       });
-      onAttachToChat(attachment, sendImmediately);
+      onAttachToChat(attachment, sendImmediately, ...(submission ? [submission] : []));
       setPendingDraft(null);
       setCommentText('');
       updateAnnotationTool('none');
@@ -1065,37 +1069,18 @@ export function DesignProjectEditor({
     }
   };
 
-  const attachCommentToSuperAgent = async (comment: DesignComment, sendImmediately: boolean) => {
-    if (!project || !onAttachToChat || attachingChat) return;
+  const attachCommentsToSuperAgent = async (comments: DesignComment[], sendImmediately: boolean) => {
+    if (!project || !onAttachToChat || !comments.length || attachingChat) return;
+    const submission = captureChatSubmission();
+    const batch = comments.slice(0, 8);
     setChatSubmission('comments');
     try {
-      const attachment = await designCommentToAttachment({
-        project,
-        comment,
-        artifactId,
-        chatId,
-        slideCount: isDeck ? Math.max(1, slideCount || deckSlides.length) : undefined,
-      });
-      onAttachToChat(attachment, sendImmediately);
-    } finally {
-      setChatSubmission(null);
-    }
-  };
-
-  const attachOpenCommentsToSuperAgent = async (sendImmediately: boolean) => {
-    if (!project || !onAttachToChat || !openComments.length || attachingChat) return;
-    setChatSubmission('comments');
-    try {
-      for (const [idx, c] of openComments.slice(0, 8).entries()) {
+      for (const [idx, comment] of batch.entries()) {
         const attachment = await designCommentToAttachment({
-          project,
-          comment: c,
-          artifactId,
-          chatId,
+          project, comment, artifactId, chatId, submission,
           slideCount: isDeck ? Math.max(1, slideCount || deckSlides.length) : undefined,
         });
-        const isLast = idx === Math.min(openComments.length, 8) - 1;
-        onAttachToChat(attachment, sendImmediately && isLast);
+        onAttachToChat(attachment, sendImmediately && idx === batch.length - 1, ...(submission ? [submission] : []));
       }
     } finally {
       setChatSubmission(null);
@@ -2034,7 +2019,7 @@ export function DesignProjectEditor({
                             className="om-design-tonal-btn"
                             disabled={attachingChat}
                             icon={<RiAddLine size={13} />}
-                            onClick={() => void attachOpenCommentsToSuperAgent(false)}
+                            onClick={() => void attachCommentsToSuperAgent(openComments, false)}
                           >
                             {t('Attach open comments')}
                           </Button>
@@ -2045,7 +2030,7 @@ export function DesignProjectEditor({
                             className="om-design-tonal-primary-btn"
                             disabled={attachingChat}
                             icon={<RiSparklingLine size={13} />}
-                            onClick={() => void attachOpenCommentsToSuperAgent(true)}
+                            onClick={() => void attachCommentsToSuperAgent(openComments, true)}
                           >
                             {t('Send all to Agent')}
                           </Button>
@@ -2130,7 +2115,7 @@ export function DesignProjectEditor({
                                 variant="plain"
                                 className="om-design-tonal-btn"
                                 disabled={attachingChat}
-                                onClick={() => void attachCommentToSuperAgent(comment, false)}
+                                onClick={() => void attachCommentsToSuperAgent([comment], false)}
                               >
                                 {t('Attach to chat')}
                               </Button>
@@ -2140,7 +2125,7 @@ export function DesignProjectEditor({
                                 variant="plain"
                                 className="om-design-tonal-primary-btn"
                                 disabled={attachingChat}
-                                onClick={() => void attachCommentToSuperAgent(comment, true)}
+                                onClick={() => void attachCommentsToSuperAgent([comment], true)}
                               >
                                 {t('Send to Agent')}
                               </Button>

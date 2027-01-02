@@ -895,6 +895,7 @@
   "Queue message": "加入队列",
   "Queued message updated": "已更新排队消息",
   "Queued for next turn": "已加入队列，当前任务完成后自动执行",
+  "This message is no longer queued. Your edits are in the composer. Nothing was sent.": "这条消息已不在队列中。修改内容已保留在输入框，未发送。",
   "Could not update queued message": "无法更新排队消息",
   "Could not delete queued message": "无法删除排队消息",
   "Could not send queued message": "无法发送排队消息",

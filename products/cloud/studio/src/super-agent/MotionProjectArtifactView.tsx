@@ -1,3 +1,5 @@
+import { captureChatSubmission } from '../motion/chatOwner';
+import type { ChatSubmission } from '../../../shared/chat-submission';
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef } from 'react';
 import type { SuperAgentArtifact, SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { useI18n } from '../i18n/I18n';
@@ -26,7 +28,7 @@ type MotionProjectArtifactViewProps = {
   requestedFile?: { path: string; seq: number } | null;
   onToolbarHostChange?: (host: MotionToolbarHost | null) => void;
   onSnapshotChange?: (snapshot: MotionSelectionSnapshot | null) => void;
-  onAttachAnnotation?: (attachment: SuperAgentResourceAttachment, sendImmediately?: boolean) => void;
+  onAttachAnnotation?: (attachment: SuperAgentResourceAttachment, sendImmediately?: boolean, submission?: ChatSubmission) => void;
   onNotify?: (message: string, tone?: 'info' | 'error') => void;
 };
 
@@ -189,9 +191,10 @@ export const MotionProjectArtifactView = forwardRef<
       let screenshotPath: string | undefined;
       const cid = chatIdRef.current;
       const attach = onAttachRef.current;
+      const submission = captureChatSubmission();
       if (frameDataUrl && cid) {
         try {
-          const uploaded = await uploadSuperAgentAnnotationImage(cid, frameDataUrl);
+          const uploaded = await uploadSuperAgentAnnotationImage(cid, frameDataUrl, undefined, undefined, submission);
           if (chatIdRef.current !== cid) return;
           screenshotUrl = uploaded.screenshotUrl;
           screenshotPath = uploaded.screenshotPath;
@@ -211,7 +214,7 @@ export const MotionProjectArtifactView = forwardRef<
         screenshotUrl,
         screenshotPath,
       });
-      attach?.(att, Boolean(sendImmediately));
+      attach?.(att, Boolean(sendImmediately), submission);
     };
 
     const onMessage = (event: MessageEvent) => {
@@ -284,6 +287,7 @@ export const MotionProjectArtifactView = forwardRef<
   }, [postCommand]);
 
   const captureFrame = useCallback(async () => {
+    const submission = captureChatSubmission();
     const requestId = `mcap-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const result = await new Promise<{ dataUrl: string | null; currentTime: number; compositionPath: string | null }>(resolve => {
       const timer = setTimeout(() => {
@@ -326,7 +330,7 @@ export const MotionProjectArtifactView = forwardRef<
     const attach = onAttachRef.current;
     if (cid) {
       try {
-        const uploaded = await uploadSuperAgentAnnotationImage(cid, result.dataUrl);
+        const uploaded = await uploadSuperAgentAnnotationImage(cid, result.dataUrl, undefined, undefined, submission);
         if (chatIdRef.current !== cid) return;
         screenshotUrl = uploaded.screenshotUrl;
         screenshotPath = uploaded.screenshotPath;

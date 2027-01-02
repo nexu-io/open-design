@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { container, createTestRoot, gatewayRequest, generate, loadGateway, props, root } from '../motion/assetComposerTestSetup';
 import { account, completeRedirect, startRedirect } from '../../tests/guestLoginTestHarness';
 import { resetAccountSummaryCacheForTest } from '../motion/AccountSettings';
+import { generationSubmission } from '../motion/chatOwner';
 import { AssetComposer, type AssetDraft } from '../motion/AssetComposer';
 import type { StudioCreation } from '../motion/CreativeWorkspace';
 import { armGuestStudioAutoSubmit, clearGuestStudioAutoSubmit, hasPendingGuestStudioAutoSubmit,
@@ -129,7 +130,10 @@ it('restores a home image login after redirect and submits the saved draft only 
   expect(generate).not.toHaveBeenCalled();
   await act(async () => loaded());
   expect(container.querySelector('[data-draft]')?.getAttribute('data-draft')).toBe(imageKey);
-  expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', prompt }), 'design');
+  expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    action: 'generate', prompt,
+    [generationSubmission]: expect.objectContaining({ binding: { owner: { user: account.user.id, workspace: account.activeWorkspace.id } } }),
+  }), 'design');
   expect(hasPendingGuestStudioAutoSubmit(imageKey)).toBe(false);
   await reload();
   await showHome();

@@ -1,3 +1,4 @@
+import type { ChatSubmission } from '../../../shared/chat-submission';
 import type {
   SuperAgentArtifact, SuperAgentChoiceCardResponse, SuperAgentContextTag, SuperAgentDesignModuleId, SuperAgentEngine,
   SuperAgentFollowUpMode, SuperAgentInteractionTrack, SuperAgentPromptSegment, SuperAgentResourceAttachment,
@@ -10,6 +11,7 @@ import type { ComposerExample } from './composerExample';
 export type DraftStudio = 'create' | 'game' | 'motion' | 'design';
 
 export type ComposerDraft = ComposerSnapshot & {
+  submission?: ChatSubmission;
   attachments: SuperAgentResourceAttachment[];
   hiddenInstructions?: string;
   contextTags?: SuperAgentContextTag[];

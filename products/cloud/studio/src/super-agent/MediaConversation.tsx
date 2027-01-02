@@ -11,6 +11,8 @@ import { RemixIcon } from '../icons/RemixIcons';
 import type { AssetDraft } from '../motion/AssetComposer';
 import { assetPromptForReuse, extractPresetOptionsFromPrompt } from '../motion/assetPromptForReuse';
 import { assetRequest } from '../motion/assetClient';
+import { captureChatSubmission, generationSubmission } from '../motion/chatOwner';
+import { captureGenerationScope } from '../motion/generationOwner';
 import { requestStudioGeneration } from '../motion/studioAssetGeneration';
 import { clearPersistedStudioDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import { isFeatureScene, mediaEditorDestination } from '../motion/creativeStudios';
@@ -183,22 +185,26 @@ export default function MediaConversation({ thread, media, active, headerNavigat
         const { job: current } = await assetRequest<{ job: GenerationJob }>({ action: 'cancel', jobId: job.id });
         media.merge([current]);
       } else if (command === 'resume') {
-        const epoch = getPrivateCacheEpoch();
+        const submission = captureChatSubmission();
+        const { isCurrent } = captureGenerationScope(submission);
         const { job: current } = await assetRequest<{ job: GenerationJob }>({
           action: 'resume',
+          ...(submission ? { [generationSubmission]: submission } : {}),
           jobId: job.id,
           requestId: 'resume-' + job.id,
         });
-        if (epoch !== getPrivateCacheEpoch()) return;
+        if (!isCurrent()) return;
         media.merge([current]);
       } else {
         const epoch = getPrivateCacheEpoch();
+        const submission = captureChatSubmission();
         const request = command === 'retry_save' ? { action: command, jobId: job.id, requestId: 'save-' + job.id }
           : await buildRetryAssetRequest(job, [], getPrivateCacheEpoch, async () => (await loadGateway()).models);
         assertRetryEpoch(epoch, getPrivateCacheEpoch);
+        const ownedRequest = submission ? { ...request, [generationSubmission]: submission } : request;
         const { job: next } = command === 'retry_save'
-          ? await assetRequest<{ job: GenerationJob }>(request)
-          : await requestStudioGeneration({ destination: mediaEditorDestination(source.scene) }, request);
+          ? await assetRequest<{ job: GenerationJob }>(ownedRequest)
+          : await requestStudioGeneration({ destination: mediaEditorDestination(source.scene) }, ownedRequest);
         if (command === 'retry_save') media.merge([next]);
         else media.append(thread.id, [next], source);
       }

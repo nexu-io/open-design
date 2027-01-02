@@ -1,3 +1,4 @@
+import { createChatOwners, type ChatSubmission } from '../../../../../shared/chat-submission.ts';
 import type { HostInvokeResult, SessionAccount, SignInRequest } from '@opendesignai/contracts';
 import type { AccountSummary } from '../../../../../shared/provider-directory.ts';
 import type { GameHost, Off } from '../types.ts';
@@ -39,6 +40,9 @@ export async function createGameAccount(host: AccountHost) {
   signal.throwIfAborted();
   let account: SessionAccount = { state: 'unavailable' };
   let snapshot: AccountSummary = { state: 'unavailable', consoleUrl: basePath };
+  const owners = createChatOwners();
+  // A click can precede enqueue by an upload or a route change. Never renew its lifetime on requeue.
+  const clicks = new WeakMap<ChatSubmission['binding'], AbortSignal>();
   let epoch = 0;
   let revision = 0;
   let workspaceVersion = 0;
@@ -104,6 +108,8 @@ export async function createGameAccount(host: AccountHost) {
     if (confirmsLogin && signIn.deferConfirmation(next, ownerOf)) return;
     account = normalize(next);
     const switched = previousOwner !== nextOwner || previous.state !== account.state;
+    // An unchanged guest read must not retire work that is waiting for the first sign-in.
+    if (account.state !== 'unavailable' && (nextOwner || switched)) owners.update(account.user?.id, account.workspace?.id);
     if (switched) {
       // A guest signing in continues the same handoff. Leaving an authenticated scope
       // must release its retained cards, even if the conversation is currently hidden.
@@ -115,6 +121,8 @@ export async function createGameAccount(host: AccountHost) {
         workspaceVersion++;
         lifetime.abort();
         lifetime = new AbortController();
+        // A click keeps the lifetime of its binding, so the next click needs a new one.
+        owners.renew();
       }
       epoch++;
       billing.reset(account.state === 'signed-in', forceBilling);
@@ -160,7 +168,11 @@ export async function createGameAccount(host: AccountHost) {
     signal.throwIfAborted();
     const stamp = ++revision;
     const current = epoch;
-    const next = await readSession({ refresh: forceBilling });
+    let next = await readSession({ refresh: forceBilling });
+    // Retry a transient bridge failure before retiring the signed-in editor and its pending send.
+    if (next.state === 'unavailable' && account.state === 'signed-in' && stamp === revision) {
+      next = await readSession({ refresh: forceBilling });
+    }
     signal.throwIfAborted();
     if (stamp === revision) {
       const applying = apply(next, forceBilling);
@@ -213,6 +225,17 @@ export async function createGameAccount(host: AccountHost) {
   }
 
   return {
+    captureChatSubmission() {
+      const submission = owners.capture();
+      if (!clicks.has(submission.binding)) clicks.set(submission.binding, lifetime.signal);
+      return submission;
+    },
+    ownsChatSubmission(submission: ChatSubmission) {
+      const owner = submission.binding.owner;
+      return !signal.aborted && clicks.get(submission.binding) === lifetime.signal
+        && submission.session === owners.capture().session
+        && account.user?.id === owner?.user && account.workspace?.id === owner?.workspace;
+    },
     owner: () => ownerOf(account),
     diskless: () => true,
     subscribe: (listener: () => void) => subscribeTo(listeners, listener),

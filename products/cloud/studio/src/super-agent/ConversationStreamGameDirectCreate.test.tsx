@@ -14,6 +14,7 @@ import { bundledCommunityItems } from '../motion/game/gameCommunityFeedData';
 import * as trackingV2 from '../motion/trackingV2';
 import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
+import { chatHeaders, createChatOwners, type ChatSubmission } from '../../../shared/chat-submission';
 import { preloadConversationPromptEditor } from './DeferredPromptEditor';
 import { preloadModeResourceShowcase, ConversationStream } from './ConversationStream';
 
@@ -61,7 +62,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-type SendMeta = { hiddenInstructions?: string; contextTags?: { label: string }[]; overrideAttachments?: SuperAgentResourceAttachment[] };
+type SendMeta = { submission?: ChatSubmission; hiddenInstructions?: string; contextTags?: { label: string }[]; overrideAttachments?: SuperAgentResourceAttachment[] };
 type SendPayload = { text: string; meta?: SendMeta };
 
 type Harness = {
@@ -177,6 +178,9 @@ it.each(['success', 'failed', 'edited'])('waits for retained paste uploads when 
   const handoff = await coldDraft(prompt);
   // A failed workspace import retains the pasted files. Retrying Send adds the prompt.
   const file = new File(['sprite'], 'sprite.png', { type: 'image/png' });
+  const owners = createChatOwners();
+  owners.update('first', 'shared');
+  handoff.submission = owners.capture();
   handoff.files.push(file);
   handoff.submit = prompt;
   const attachment = { kind: 'file', id: 'sprite', title: file.name, filePath: file.name, mimeType: file.type, sizeBytes: file.size };
@@ -187,6 +191,7 @@ it.each(['success', 'failed', 'edited'])('waits for retained paste uploads when 
   const harness = renderStream([], false, 'game', handoff);
   await flush();
   expect(uploadFile).toHaveBeenCalledTimes(1);
+  owners.update('second', 'shared');
   expect(harness.sends).toHaveLength(0);
   if (outcome === 'edited') {
     await act(async () => {
@@ -199,6 +204,7 @@ it.each(['success', 'failed', 'edited'])('waits for retained paste uploads when 
     expect(harness.sends).toHaveLength(1);
     expect(harness.sends[0]?.text).toContain(prompt);
     expect(harness.sends[0]?.meta?.overrideAttachments).toEqual([attachment]);
+    expect((await chatHeaders(harness.sends[0]?.meta?.submission))['x-studio-draft-user-id']).toBe('first');
     await act(async () => { harness.releaseSend(); });
     expect(harness.sends).toHaveLength(1);
   } else {

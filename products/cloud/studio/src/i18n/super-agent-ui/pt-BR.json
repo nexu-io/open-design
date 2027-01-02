@@ -898,6 +898,7 @@
   "Queue message": "Enfileirar mensagem",
   "Queued message updated": "Mensagem na fila atualizada",
   "Queued for next turn": "Na fila para o próximo turno",
+  "This message is no longer queued. Your edits are in the composer. Nothing was sent.": "Esta mensagem não está mais na fila. Suas alterações continuam no campo de texto. Nada foi enviado.",
   "Could not update queued message": "Não foi possível atualizar a mensagem na fila",
   "Could not delete queued message": "Não foi possível excluir a mensagem na fila",
   "Could not send queued message": "Não foi possível enviar a mensagem na fila",

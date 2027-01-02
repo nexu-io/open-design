@@ -124,10 +124,11 @@ export function readDramaScene({ jobId, requestId }: DramaSceneReceipt, signal: 
   return requestJson<DramaSceneResult>('/drama-ad/scene/' + path, { signal, cache: 'no-store' });
 }
 
-export function stageDramaProductPhoto(file: File, mimeType: string, signal?: AbortSignal) {
+export function stageDramaProductPhoto(file: File, mimeType: string, signal?: AbortSignal, ownerHeaders?: Record<string, string>) {
   return requestJson<{ uploadId: string; requestId: string }>('/drama-ad/product-photo', {
     method: 'POST',
-    headers: { 'Content-Type': mimeType, 'X-File-Name': encodeURIComponent(file.name) },
+    headers: { ...ownerHeaders, 'Content-Type': mimeType, 'X-File-Name': encodeURIComponent(file.name) },
+    redirect: 'error',
     body: file,
     signal,
   });
