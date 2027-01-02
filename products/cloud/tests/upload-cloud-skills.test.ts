@@ -117,6 +117,63 @@ test('the packaged prototype entry covers imagery even when no specialist guide 
   assert.match(sourcing, /code-only/i);
 });
 
+test('campaign posters load the packaged marketing profile before authoring', async () => {
+  const { skills: [poster] } = await buildSkillPackage(undefined, ['poster']);
+  const entry = poster.files.find(file => file.path === 'poster/SKILL.md')!.content;
+  const profile = poster.files.find(file => file.path === 'poster/references/marketing-profile.md');
+  assert.ok(profile);
+  assert.match(entry, /Campaign posters.*product banners.*social promo cards.*print\/event posters.*\[Marketing & Campaign Poster Profile\]\(references\/marketing-profile\.md\)/);
+  assert.match(profile.content, /first glance/i);
+  assert.match(profile.content, /licensed user- or brand-supplied photographs/);
+  assert.match(profile.content, /actual placement size/);
+  assert.match(profile.content, /standalone PNG.*editable HTML\/SVG/i);
+  assert.match(profile.content, /explicit image request wins even with dense copy/i);
+  assert.match(profile.content, /Never claim CMYK conversion/);
+});
+
+test('packaged search workflows use bounded fact checks and carry selected images into Motion and brand kits', async () => {
+  const pkg = await buildSkillPackage(undefined, ['brand', 'ppt', 'prototype', 'video']);
+  const files = new Map(pkg.skills.flatMap(skill => skill.files.map(file => [file.path, file.content] as const)));
+  // The host binds the tool names. Skills describe the capabilities and arguments.
+  for (const tool of ['opendesign_web_search', 'opendesign_image_search', 'opendesign_image_import', 'opendesign_asset_write']) {
+    assert.ok(pkg.instructions!.content.includes(tool), tool);
+  }
+  const motion = files.get('video/references/workflow-production.md')!;
+  const brand = files.get('brand/references/brand-extraction.md')!;
+  const deck = files.get('ppt/SKILL.md')!;
+  const prototype = files.get('prototype/SKILL.md')!;
+  for (const guide of [deck, prototype, motion, brand]) {
+    assert.match(guide, /built-in web search/i);
+    assert.match(guide, /at most 2 calls per turn/i);
+    assert.match(guide, /stop on .*error or unavailability/i);
+    assert.match(guide, /no bash crawling/i);
+  }
+  for (const guide of [deck, prototype]) {
+    assert.match(guide, /0 calls for fictional briefs, forbidden web access or missing tools/i);
+    assert.match(guide, /cite returned sources/i);
+  }
+  assert.match(deck, /before outlining slides.*fact-check/i);
+  assert.match(prototype, /before structuring page copy.*fact-check/i);
+  assert.match(files.get('video/SKILL.md')!, /Real products.*workflow-production\.md.*before scripting/);
+  assert.match(motion, /before scripting.*fact-check/i);
+  assert.match(motion, /"project": "_outputs".*image import item/);
+  assert.match(motion, /action="import".*source: "conversation_outputs".*path: "assets\/stock\/<file>".*checkJobId.*confirmed/);
+  assert.match(motion, /writable Design or Game mount.*only if authorized/);
+  assert.match(motion, /params=\{ projectId, path: "assets\/stock\/<file>" \}.*same source and path/);
+  assert.match(motion, /action="import".*assetId.*requestId.*params=\{ projectId, versionId \}/);
+  assert.match(motion, /items\[0\]\.path.*Never embed raw.*assets\/stock/);
+  assert.match(files.get('brand/SKILL.md')!, /brand name only or a blocked site.*brand-extraction\.md/i);
+  assert.match(brand, /no URL.*403.*429.*Cloudflare.*timeout/);
+  assert.match(brand, /official domain.*published tokens/);
+  assert.match(brand, /logo\.primary=null/);
+  for (const guide of [motion, brand]) {
+    assert.match(guide, /0 web search, image search or image import calls/);
+    assert.match(guide, /image search and image import.*scene="specific"/);
+    assert.match(guide, /#1\.\.#N.*verified_free.*verified_attribution/);
+    assert.match(guide, /2 (?:times )?per slot/);
+  }
+});
+
 test('dry run writes the 9 skills-v2 package with generalized L1+L2 instructions and --publish needs a version', async t => {
   const dir = await mkdtemp(path.join(tmpdir(), 'cloud-skills-out-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

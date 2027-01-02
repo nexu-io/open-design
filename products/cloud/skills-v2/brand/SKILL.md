@@ -1,7 +1,7 @@
 ---
 name: brand
 description: >-
-  Extract a brand identity from a live website, screenshots, or existing project, and enforce unified brand colors,
+  Extract a brand identity from a brand name, live website, screenshots, or existing project, and enforce unified brand colors,
   typography, tone, and visual tokens across multi-artifact creation (such as Game to PPT/Poster/Video or Website to
   Logo/Voiceover). Do NOT trigger for standalone single-deliverable requests that already have a clear theme and need
   no brand extraction or cross-artifact kit.
@@ -14,7 +14,7 @@ Measure real visual identity tokens from reference websites or existing artifact
 ## 1. Core workflow (80% path)
 
 1. **Extract from truth, never guess from memory:**
-   - When given a live URL, screenshots, or an existing Game/Prototype, measure actual rendered colors, font families, spacing, contrast, and voice directly from the source. If an anti-bot or login wall blocks a live URL, pause and ask the user rather than guessing.
+   - When given a live URL, screenshots, or an existing Game/Prototype, measure actual rendered colors, font families, spacing, contrast, and voice directly from the source. For a brand name only or a blocked site, read [Brand Extraction Methodology](references/brand-extraction.md) first for official web and image search fallbacks.
    - Never mutate the referenced source project while extracting its brand tokens.
 2. **Lock a compact 6-field Brand Spec:**
    - Official name & slogan (exact CJK & Latin spelling)
