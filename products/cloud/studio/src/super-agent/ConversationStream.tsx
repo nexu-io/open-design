@@ -1448,7 +1448,7 @@ export function ConversationStream({
     setMentionMenuOpen(false);
     dismissRemixGlow();
     // A fresh handoff is authoritative, and an existing conversation owns its own editor within the same owner.
-    if ((!draftStudio && !saved && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
+    if ((!expired && !draftStudio && !saved && previous.draftOwner === draftOwner) || (draftSeed && draftSeed.id !== appliedDraftSeedRef.current)) return;
     restoredStudioRef.current = true;
     pendingDraftRequestIdRef.current = saved?.request ?? null;
     firstSendRef.current = saved?.firstSend ?? null;
@@ -1826,6 +1826,8 @@ export function ConversationStream({
       setEditingQueuedId(null);
     }
     if (restoredStudioRef.current || (prevId && !chat && draftStudio)) return;
+    // Initial verification reloads the same routed chat with a temporarily empty snapshot.
+    if (prevId && !chat && prevId === activeUploadChatId && draftSubmission.current?.unconfirmed) return;
     if (prevId && prevId !== chat?.id && !seededThisCommitRef.current) {
       setText('');
       setSegments([]);
