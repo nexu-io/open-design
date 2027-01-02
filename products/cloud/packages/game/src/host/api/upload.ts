@@ -3,10 +3,15 @@ import { shellFetch } from '@opendesignai/shell-sdk';
 // Adapt the existing Super Agent file request only at the mounted transport boundary.
 // Keep the same cancellation scope across signing, object storage and confirmation.
 export async function uploadChatFile(send: typeof fetch, target: URL, file: Blob, headers: Headers, signal: AbortSignal) {
-  const options = { method: 'POST', mode: 'same-origin', redirect: 'error', signal } as const;
+  const draftHeaders: Record<string, string> = {};
+  for (const name of ['x-studio-draft-state', 'x-studio-draft-user-id', 'x-studio-draft-workspace-id']) {
+    const value = headers.get(name);
+    if (value !== null) draftHeaders[name] = value;
+  }
+  const options = { method: 'POST', mode: 'same-origin', redirect: 'error', signal, headers: draftHeaders } as const;
   const ticket = await send(new URL(target.pathname + '/tickets', target), {
     ...options,
-    headers: { 'Content-Type': 'application/json' },
+    headers: { ...draftHeaders, 'Content-Type': 'application/json' },
     body: JSON.stringify({
       name: decodeURIComponent(headers.get('X-File-Name') ?? ''),
       relativePath: decodeURIComponent(headers.get('X-File-Path') ?? ''),

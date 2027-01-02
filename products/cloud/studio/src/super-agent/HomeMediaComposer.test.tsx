@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { container, createTestRoot, gatewayRequest, generate, loadGateway, props, root } from '../motion/assetComposerTestSetup';
 import { account, completeRedirect, startRedirect } from '../../tests/guestLoginTestHarness';
 import { resetAccountSummaryCacheForTest } from '../motion/AccountSettings';
+import { generationSubmission } from '../motion/chatOwner';
 import { AssetComposer, type AssetDraft } from '../motion/AssetComposer';
 import type { StudioCreation } from '../motion/CreativeWorkspace';
 import { armGuestStudioAutoSubmit, clearGuestStudioAutoSubmit, hasPendingGuestStudioAutoSubmit,
@@ -14,7 +15,7 @@ import { desktopDraftStatus } from '../utils/desktopDrafts';
 import HomeMediaComposer from './HomeMediaComposer';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { retireStudioDrafts } from '../motion/studioDraftSession';
-import { setPrivateSwrIdentity } from '../motion/swrCache';
+import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from '../motion/swrCache';
 import { CreationHome } from './CreationHome';
 import type { CreationType } from './CreationTypeMenu';
 
@@ -129,7 +130,10 @@ it('restores a home image login after redirect and submits the saved draft only 
   expect(generate).not.toHaveBeenCalled();
   await act(async () => loaded());
   expect(container.querySelector('[data-draft]')?.getAttribute('data-draft')).toBe(imageKey);
-  expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ action: 'generate', prompt }), 'design');
+  expect(generate).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    action: 'generate', prompt,
+    [generationSubmission]: expect.objectContaining({ binding: { owner: { user: account.user.id, workspace: account.activeWorkspace.id } } }),
+  }), 'design');
   expect(hasPendingGuestStudioAutoSubmit(imageKey)).toBe(false);
   await reload();
   await showHome();
@@ -191,9 +195,7 @@ it('keeps the newest relight prompt and references after reload instead of rever
   expect(textarea?.value).toBe('Fresh relight prompt');
 });
 
-it('delivers accepted jobs and re-enables Send when hidden inside React Activity mid-submit', async () => {
-  let resolveGenerate!: (value: { job: import('../../../shared/gateway').GenerationJob }) => void;
-  generate.mockReturnValueOnce(new Promise(resolve => { resolveGenerate = resolve; }));
+async function renderImageGeneration() {
   loadGateway.mockResolvedValue({
     mode: 'opendesign',
     models: [{ id: model, provider: 'opendesign', modelId: 'gpt-image-2.6-flare', label: 'GPT Image 2.6 Flare',
@@ -205,6 +207,43 @@ it('delivers accepted jobs and re-enables Send when hidden inside React Activity
   await act(async () => root.render(<Home initialType="image" onJobs={onJobs} />));
   await vi.waitFor(() => expect(container.querySelector<HTMLButtonElement>('.om-sa-send-btn')?.disabled).toBe(false));
   const send = container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+  return { send, onJobs };
+}
+
+it.each(['same', 'different'])('reconciles hidden generation only for its owner after verification (%s owner)', async next => {
+  const owner = { userId: 'first', workspaceId: 'team' };
+  setPrivateSwrIdentity(owner);
+  const late = Promise.withResolvers<unknown>();
+  generate.mockReturnValueOnce(late.promise);
+  const { send, onJobs } = await renderImageGeneration();
+  await act(async () => { beginPrivateOwnerVerification(); send.click(); });
+  expect(generate).not.toHaveBeenCalled();
+  await act(async () => { setPrivateSwrIdentity(owner); send.click(); });
+  expect(generate).toHaveBeenCalledOnce();
+  await act(async () => container.querySelector<HTMLButtonElement>('[data-switch-agent]')!.click());
+  await act(async () => { beginPrivateOwnerVerification(); });
+  expect(readPersistedStudioDrafts()).toEqual({});
+  await act(async () => {
+    if (next === 'different') setPrivateSwrIdentity({ ...owner, workspaceId: 'other' });
+    setPrivateSwrIdentity(owner);
+  });
+  await act(async () => container.querySelector<HTMLButtonElement>('[data-switch-image]')!.click());
+  expect(send.disabled).toBe(next === 'same');
+  await act(async () => late.resolve({ job: { id: 'late', state: 'queued' } }));
+  expect(generate).toHaveBeenCalledOnce();
+  if (next === 'same') {
+    expect(onJobs).toHaveBeenCalledExactlyOnceWith([{ id: 'late', state: 'queued' }], expect.objectContaining({ kind: 'image' }));
+    expect(container.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe('');
+  } else {
+    expect(onJobs).not.toHaveBeenCalled();
+    expect(container.querySelector<HTMLTextAreaElement>('textarea:not([disabled])')?.value).toBe(prompt);
+  }
+});
+
+it('delivers accepted jobs and re-enables Send when hidden inside React Activity mid-submit', async () => {
+  let resolveGenerate!: (value: { job: import('../../../shared/gateway').GenerationJob }) => void;
+  generate.mockReturnValueOnce(new Promise(resolve => { resolveGenerate = resolve; }));
+  const { send, onJobs } = await renderImageGeneration();
   await act(async () => { send.click(); });
   // Switch to Agent while generation request is still in-flight (hides HomeMediaComposer via <Activity mode="hidden">)
   await act(async () => { container.querySelector<HTMLButtonElement>('[data-switch-agent]')!.click(); });

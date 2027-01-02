@@ -1,10 +1,10 @@
-import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, subscribePrivateStorageInvalidation } from '../motion/swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, waitForPrivateOwnerVerification } from '../motion/swrCache';
 // "Draw a theme with AI" in the theme row of the remix panel. The player describes a theme in one sentence;
 // the account's image models draw every picture the template swaps for a theme (motion/game/themeDrawing.ts),
 // charged to the player's own account by the service. The account steps are the hero drawing's own
 // (GameRemixGate). The game keeps running while the pictures are drawn; once they are all in, the new theme
 // is kept among the player's themes and switched to.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { Popover } from '../components/ui/Popover';
@@ -29,7 +29,7 @@ const EXAMPLES = ['Cyberpunk night market', 'Candy volcano island', 'Ancient Egy
 const PART_LABEL: Record<ThemeAiPart['role'], string> = { scene: 'scene', sky: 'sky', hero: 'hero', prop: 'prop' };
 type Failure = 'failed' | 'timeout' | 'no_model' | 'concurrency';
 
-export function GameThemeAiPicker({ gameId, template, selection, onChange, game, onOpenAccount, onOpenSettings, onAskAgent }: {
+type Props = {
   gameId: string;
   template: GameSkinTemplate;
   selection: GameSkinSelection;
@@ -39,7 +39,16 @@ export function GameThemeAiPicker({ gameId, template, selection, onChange, game,
   onOpenSettings?: (card: SuperAgentActionCard, target: 'account' | 'api_key') => void;
   /** In the cloud the conversation's Agent draws the theme into the game: the description is handed to it. */
   onAskAgent?: (description: string) => void;
-}) {
+};
+
+// Keep the guest sign-in handoff until the account, workspace or game is left.
+export function GameThemeAiPicker(props: Props) {
+  const epoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch, () => 0);
+  return <ThemePicker key={`${epoch}:${props.gameId}`} {...props} />;
+}
+
+function ThemePicker({ gameId, template, selection, onChange, game, onOpenAccount, onOpenSettings, onAskAgent }: Props) {
+  const checkingOwner = useSyncExternalStore(subscribePrivateSwrIdentity, isVerifyingPrivateOwner, () => false);
   const { t } = useI18n();
   const cloudWeb = useCloudWebMode();
   const parts = template.themeAi?.parts ?? [];
@@ -63,34 +72,22 @@ export function GameThemeAiPicker({ gameId, template, selection, onChange, game,
   latest.current = { selection, onChange, gameId };
 
   const runRef = useRef(0);
-  const shownGameRef = useRef(gameId);
-  useEffect(() => subscribePrivateStorageInvalidation(() => {
+  const stopRun = useCallback(() => {
     runRef.current++;
     abortRef.current?.abort();
-    abortRef.current = null;
     partialRef.current = null;
+  }, []);
+  // Activity disconnects passive effects during verification. A real departure must still abort a hidden run.
+  useInsertionEffect(() => {
+    const unsubscribe = subscribePrivateStorageInvalidation(leaving => { if (leaving) stopRun(); });
+    return () => { unsubscribe(); stopRun(); };
+  }, [stopRun]);
+  useEffect(() => () => {
+    if (isVerifyingPrivateOwner()) return;
+    stopRun();
     setDrawing('idle');
     setProgress(null);
-    setGate(null);
-    setFailure(null);
-    setJustDrawn(null);
-  }), []);
-  // Leaving also invalidates an account check still on its way, so nothing is drawn for a panel that is gone.
-  useEffect(() => () => { runRef.current += 1; abortRef.current?.abort(); }, []);
-  // Moving to another game stops the drawing under way and forgets its card, error and pictures.
-  useEffect(() => {
-    if (shownGameRef.current === gameId) return;
-    shownGameRef.current = gameId;
-    runRef.current += 1;
-    abortRef.current?.abort();
-    abortRef.current = null;
-    partialRef.current = null;
-    setDrawing('idle');
-    setProgress(null);
-    setGate(null);
-    setFailure(null);
-    setJustDrawn(null);
-  }, [gameId]);
+  }, [stopRun]);
   useEffect(() => {
     if (drawing !== 'busy' || !open) return;
     const timer = window.setTimeout(() => setOpen(false), THEME_POPOVER_AUTO_CLOSE_MS);
@@ -103,6 +100,7 @@ export function GameThemeAiPicker({ gameId, template, selection, onChange, game,
   }, [drawing]);
 
   const start = useCallback(async (sentence: string) => {
+    if (isVerifyingPrivateOwner()) return;
     setGate(null);
     setFailure(null);
     setJustDrawn(null);
@@ -112,8 +110,14 @@ export function GameThemeAiPicker({ gameId, template, selection, onChange, game,
     const scope = captureStorageScope();
     const storageEpoch = getPrivateStorageEpoch();
     const stale = () => runRef.current !== run || !isCurrentPrivateStorageEpoch(storageEpoch);
+    const controller = new AbortController();
+    abortRef.current = controller;
     let setup: Awaited<ReturnType<typeof remixDrawGate>>;
-    try { setup = await remixDrawGate(); } catch { if (!stale()) { setDrawing('idle'); setFailure('failed'); } return; }
+    try { setup = await remixDrawGate(); } catch {
+      if (runRef.current === run) { setDrawing('idle'); setFailure('failed'); }
+      return;
+    }
+    if (isVerifyingPrivateOwner()) await waitForPrivateOwnerVerification(storageEpoch, controller.signal);
     if (stale()) return;
     if (setup.gate) {
       setDrawing('idle');
@@ -136,8 +140,6 @@ export function GameThemeAiPicker({ gameId, template, selection, onChange, game,
     const model = setup.model;
     if (partialRef.current?.prompt !== sentence) partialRef.current = { prompt: sentence, assets: {} };
     const partial = partialRef.current;
-    const controller = new AbortController();
-    abortRef.current = controller;
     startedAtRef.current = Date.now();
     setNow(Date.now());
     setProgress({ done: Object.keys(partial.assets).length, total: parts.length, drawing: [] });
@@ -147,10 +149,12 @@ export function GameThemeAiPicker({ gameId, template, selection, onChange, game,
         signal: controller.signal, have: partial.assets, reference: partial.reference, saved: partial.saved, unsaved: partial.unsaved, running: partial.running,
         onProgress: next => { if (!stale()) setProgress(next); },
       });
+      if (isVerifyingPrivateOwner()) await waitForPrivateOwnerVerification(storageEpoch, controller.signal);
       if (controller.signal.aborted || stale()) return;
       partialRef.current = null;
       const id = `${AI_THEME_PREFIX}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
       const thumb = await composeThemeThumb(parts, result.assets);
+      if (isVerifyingPrivateOwner()) await waitForPrivateOwnerVerification(storageEpoch, controller.signal);
       if (controller.signal.aborted || stale() || (scope && !scope.current())) return;
       const save = () => saveAiTheme({ id, templateId: template.id, name: themeName(sentence), prompt: sentence, assets: result.assets, ...(thumb ? { thumb, thumbFrom: 'pictures' as const } : {}), createdAt: Date.now() });
       const stored = scope ? await scope.commit(save) : save();
@@ -161,6 +165,7 @@ export function GameThemeAiPicker({ gameId, template, selection, onChange, game,
       setJustDrawn(themeName(sentence));
       reportGameRemixResult('theme_ai_generate', game, Date.now() - startedAtRef.current, 'success', model.id);
     } catch (error) {
+      if (isVerifyingPrivateOwner()) await waitForPrivateOwnerVerification(storageEpoch, controller.signal);
       const cause = error instanceof ThemeDrawError ? error.cause : error;
       // Keep what was drawn: the retry starts from it.
       if (error instanceof ThemeDrawError && partialRef.current === partial) {
@@ -191,6 +196,8 @@ export function GameThemeAiPicker({ gameId, template, selection, onChange, game,
     }
   }, [game, gameId, parts, template.id]);
 
+  if (checkingOwner) return null;
+
   const drawn = progress ? progress.done : 0;
   const failureText = failure && t(failure === 'timeout' ? 'This is taking too long. Try again in a moment.'
     : failure === 'no_model' ? 'No image model is available. Check your account or model settings.'
@@ -205,8 +212,9 @@ export function GameThemeAiPicker({ gameId, template, selection, onChange, game,
     : '';
   const waited = t('Waited {seconds} s', { seconds: Math.max(0, Math.round((now - startedAtRef.current) / 1000)) });
   const retry = () => {
+    if (!partialRef.current) return;
     reportGameRemixClick('theme_ai_generate', game ?? gameId, 'retry');
-    void start((partialRef.current?.prompt ?? prompt).trim());
+    void start(partialRef.current.prompt);
   };
 
   return (
@@ -348,9 +356,11 @@ export function GameThemeAiPicker({ gameId, template, selection, onChange, game,
         <div className="om-remix-notice om-remix-skins-note" data-tone="error" role="alert" data-testid="remix-theme-failed-inline">
           <RiErrorWarningLine size={14} />
           <span>{[failureText, kept].filter(Boolean).join(' ')}</span>
-          <Button variant="plain" type="button" className="om-remix-link" data-testid="remix-theme-retry" onClick={retry}>
-            <RiRefreshLine size={13} /><span>{t('Retry')}</span>
-          </Button>
+          {partialRef.current && (
+            <Button variant="plain" type="button" className="om-remix-link" data-testid="remix-theme-retry" onClick={retry}>
+              <RiRefreshLine size={13} /><span>{t('Retry')}</span>
+            </Button>
+          )}
         </div>
       )}
       {gate && !open && (

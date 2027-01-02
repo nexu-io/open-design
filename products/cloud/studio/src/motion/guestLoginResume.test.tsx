@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { preloadAllWorkspacePages } from '../router/lazyPages';
 import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
@@ -14,12 +14,17 @@ import { resetAccountSummaryCacheForTest } from './AccountSettings';
 import { AUTH_PENDING_DRAFT_KEY, readAuthPendingDraft, saveAuthPendingDraft } from './authRecoveryStore';
 import { apiUrl } from '../../../shared/api-paths';
 import { collectDraftCarry, decodeDraftCarry, draftCarryFragment } from '../../../shared/draft-carry';
-import { safeSessionStorage } from '../utils/safeStorage';
+import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { applyDraftCarry } from '../utils/draftCarry';
 import { completeRedirect } from '../../tests/guestLoginTestHarness';
 import { legacyDraftHandoff } from '../../tests/legacyDraftTestHarness';
 import { MotionApp } from './MotionApp';
-import { setPrivateSwrIdentity } from './swrCache';
+import { getPrivateSwrIdentity, setPrivateSwrIdentity } from './swrCache';
+import { PRIVATE_SCOPE_STORAGE_KEY } from './privateAccountStorage';
+import { resetAgentRuntimesCacheForTest } from './useAgentRuntimes';
+import { typeInComposer } from '../../tests/typeInComposer';
+import { simulateBrowserEvent } from '../utils/motionLaneTestUtils';
+import { homeBriefHandoff, queueSuperAgentHandoff } from './superAgentHandoff';
 
 vi.mock('./MotionProjectEditor', () => ({ preloadMotionProjectEditor: vi.fn() }));
 vi.mock('./ArtifactViewer', () => ({ ArtifactViewer: ({ artifact }: { artifact: { projectId: string } }) => <div data-viewer-project={artifact.projectId} /> }));
@@ -748,4 +753,168 @@ it('clears guest send and auth pending drafts when switching away from an authen
   setPrivateSwrIdentity({ userId: 'user-b' });
   expect(safeSessionStorage()?.getItem(SA_GUEST_SEND_DRAFT_KEY)).toBeNull();
   expect(readAuthPendingDraft()).toBeNull();
+});
+
+async function coldHome(options: { persisted?: boolean; delayRuntime?: boolean; withAttachment?: boolean } = {}) {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-12-09T12:00:00+08:00'));
+  vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
+  setCloudFeatureOverridesForTest({ gameStudio: true });
+  const meta = document.createElement('meta');
+  meta.name = 'openmotion-auth';
+  meta.content = 'session';
+  document.head.append(meta);
+  onTestFinished(() => meta.remove());
+  if (options.persisted) {
+    // Prime only the browser scope, without publishing a verified account.
+    const storageArea = safeLocalStorage()!;
+    storageArea.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'user-1:ws-1');
+    simulateBrowserEvent(window, new StorageEvent('storage', { key: PRIVATE_SCOPE_STORAGE_KEY, storageArea }));
+  }
+  setCloudAuthHint('authenticated');
+  resetAgentRuntimesCacheForTest();
+  const writes = stubGameApi();
+  const fallback = fetch;
+  const summary = Promise.withResolvers<Response>();
+  const runtime = Promise.withResolvers<void>();
+  if (!options.delayRuntime) runtime.resolve();
+  const signedIn = (user = 'user-1', workspace = 'ws-1') =>
+    Response.json({ authenticated: true, user: { id: user }, activeWorkspace: { id: workspace } });
+  let read = async () => (await summary.promise).clone();
+  const headers: Headers[] = [];
+  let runtimeReady = false;
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const path = new URL(String(input), location.origin).pathname;
+    if (path.endsWith('/account/summary')) return read();
+    if (path.endsWith('/agent-runtimes')) {
+      await runtime.promise;
+      runtimeReady = true;
+    }
+    const result = await fallback(input, init);
+    if (path === `${SUPER_AGENT_API}/chats` && init?.method === 'POST') {
+      headers.push(new Headers(init.headers));
+      return Response.json({ ...await result.json(), turnStarted: true });
+    }
+    return result;
+  });
+  const prompt = 'Private canyon glider brief';
+  if (options.withAttachment) {
+    // Home's text box has no file picker. Exercise the same queue with an asset as well.
+    history.replaceState(null, '', '/agent');
+    queueSuperAgentHandoff({ ...homeBriefHandoff(prompt, 'with-image'),
+      attachments: [{ id: 'image', kind: 'asset', title: 'canyon.png', modality: 'image', versionId: 'v1' }] });
+    await mountApp();
+  } else {
+    history.replaceState(null, '', '/explore');
+    await mountApp();
+    const input = host.querySelector<HTMLTextAreaElement>('.om-home-agent-input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, prompt);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => host.querySelector<HTMLButtonElement>('.om-home-agent-go')!.click());
+    expect(input.value).toBe('');
+  }
+  const editor = () => host.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+  const send = () => host.querySelector<HTMLButtonElement>('.om-sa-send-btn')!;
+  await settle(() => Boolean(editor()));
+  expect(location.pathname).toBe('/agent');
+  expect(getPrivateSwrIdentity()).toBe(options.persisted ? 'user-1:ws-1' : null);
+  expect(runtimeReady).toBe(!options.delayRuntime);
+  expect(writes).toEqual([]);
+  return {
+    prompt, editor, send, writes,
+    ready: () => act(async () => runtime.resolve()),
+    fail: () => act(async () => summary.resolve(new Response(null, { status: 503 }))),
+    succeed: (user = 'user-1') => act(async () => summary.resolve(signedIn(user))),
+    async refresh(user: string | null, workspace = 'ws-1') {
+      read = async () => user ? signedIn(user, workspace) : Response.json({ authenticated: false });
+      await act(async () => { simulateBrowserEvent(window, new Event('motion:account-changed')); });
+      expect(getPrivateSwrIdentity()).toBe(user ? `${user}:${workspace}` : null);
+    },
+    expectSinglePost() {
+      expect(writes).toMatchObject([{ path: `${SUPER_AGENT_API}/chats`, body: { turn: { text: prompt } } }]);
+      expect(headers[0].get('x-studio-draft-user-id')).toBe('user-1');
+      expect(headers[0].get('x-studio-draft-workspace-id')).toBe('ws-1');
+    },
+  };
+}
+
+it.each(['before runtime', 'after runtime', 'with attachment'])('recovers a cold Home 503 for manual retry only (%s)', async timing => {
+  const h = await coldHome({ delayRuntime: timing === 'before runtime', withAttachment: timing === 'with attachment' });
+  expect(host.textContent).toContain(h.prompt);
+  await h.fail();
+  expect(host.textContent).not.toContain(h.prompt);
+  await h.ready();
+  await h.refresh('user-1');
+  expect(h.writes).toEqual([]);
+  expect(h.editor().textContent).toBe(h.prompt);
+  if (timing === 'with attachment') expect(host.querySelector('.om-sa-motion-media-thumb[aria-label="canyon.png"]')).toBeTruthy();
+  expect(h.send().disabled).toBe(false);
+  await act(async () => h.send().click());
+  h.expectSinglePost();
+  if (timing === 'with attachment') expect(h.writes[0].body.turn).toMatchObject({ attachments: [{ id: 'image' }] });
+});
+
+it('keeps a returning user’s cold Home message visible and blocks duplicate creation during the first read', async () => {
+  const h = await coldHome({ persisted: true });
+  expect.soft(host.querySelector('.om-sa-home')).toBeNull();
+  expect.soft(host.textContent).toContain(h.prompt);
+  await typeInComposer(h.editor(), h.prompt);
+  expect(h.editor().textContent).toBe(h.prompt);
+  expect.soft(h.send().disabled).toBe(true);
+  expect.soft(h.send().dataset.sending).toBe('true');
+  await act(async () => h.send().click());
+  expect(h.writes).toEqual([]);
+  await h.succeed();
+  await settle();
+  h.expectSinglePost();
+});
+
+for (const phase of ['failed', 'pending']) {
+  it.each(['account', 'workspace', 'sign-out'])('discards a ' + phase + ' cold Home message on %s', async change => {
+    const h = await coldHome({ persisted: phase === 'pending' });
+    if (phase === 'failed') {
+      await h.fail();
+      if (change !== 'sign-out') await h.refresh('user-1');
+      expect(h.editor().textContent).toBe(change === 'sign-out' ? '' : h.prompt);
+    } else expect(host.textContent).toContain(h.prompt);
+    await h.refresh(change === 'account' ? 'user-2' : change === 'workspace' ? 'user-1' : null, change === 'workspace' ? 'ws-2' : 'ws-1');
+    expect(host.textContent).not.toContain(h.prompt);
+    if (phase === 'pending') await h.succeed();
+    await h.refresh('user-1');
+    expect(host.textContent).not.toContain(h.prompt);
+    expect(h.editor().textContent).toBe('');
+    await act(async () => h.send().click());
+    expect(h.writes).toEqual([]);
+  });
+}
+
+it.each(['first summary', 'refresh after 503'])('drops a cold Home message when the persisted user differs from the %s', async timing => {
+  const h = await coldHome({ persisted: true });
+  if (timing === 'first summary') await h.succeed('user-2');
+  else {
+    await h.fail();
+    expect(host.textContent).not.toContain(h.prompt);
+    await h.refresh('user-2');
+  }
+  expect(getPrivateSwrIdentity()).toBe('user-2:ws-1');
+  expect(host.textContent).not.toContain(h.prompt);
+  expect(h.writes).toEqual([]);
+});
+
+it('retires a failed cold Home draft when another tab changes the scope before verification', async () => {
+  const h = await coldHome();
+  await h.fail();
+  expect(host.textContent).not.toContain(h.prompt);
+  await act(async () => {
+    const storageArea = safeLocalStorage()!;
+    storageArea.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'user-2:ws-1');
+    simulateBrowserEvent(window, new StorageEvent('storage', { key: PRIVATE_SCOPE_STORAGE_KEY, storageArea }));
+  });
+  expect(getPrivateSwrIdentity()).toBe('user-2:ws-1');
+  expect(host.textContent).not.toContain(h.prompt);
+  await h.refresh('user-2');
+  expect(h.editor().textContent).toBe('');
+  expect(h.writes).toEqual([]);
 });

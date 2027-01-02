@@ -472,3 +472,23 @@ it('keeps template, skill and catalog kit selections through Projects sign-in', 
     expect(host.querySelector('.om-design-composer-dock')?.textContent).toContain('Clay');
   }
 });
+
+it('discards an unverified workspace Brand Kit on first sign-in without losing the guest brief', async () => {
+  const response = { kits: [{ id: 'private', name: 'Private kit', state: 'ready' }] };
+  await mount(response);
+  const open = () => act(async () => Array.from(host.querySelectorAll('button')).find(b => b.textContent === 'Brand Kit')!.click());
+  await open();
+  await act(async () => document.querySelector<HTMLButtonElement>('.om-design-bk-row-btn')!.click());
+  await editBrief('Guest design');
+  expect(host.textContent).toContain('Private kit');
+  vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('Denied'));
+  await act(async () => Array.from(host.querySelectorAll('button')).find(b => b.textContent === 'Copy to Agent')!.click());
+  expect(host.querySelector<HTMLTextAreaElement>('textarea[readonly]')?.value).toContain('designSystemId=private');
+  response.kits = [];
+  await act(async () => { setPrivateSwrIdentity({ userId: 'first', workspaceId: 'one' }); });
+  expect(brief().value).toBe('Guest design');
+  expect(host.textContent).not.toContain('Private kit');
+  expect(host.querySelector('textarea[readonly]')).toBeNull();
+  await open();
+  expect(document.body.textContent).not.toContain('Private kit');
+});

@@ -58,7 +58,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
   const drafts = useRef(new Map<string, AssetDraft>());
   const draftKey = prefix + toolId;
   const sharedKey = `${prefix}__shared__`;
-  const content = useRef<Pick<AssetDraft, 'prompt' | 'references'> | undefined>(undefined);
+  const content = useRef<Pick<AssetDraft, 'prompt' | 'references' | 'privateEpoch'> | undefined>(undefined);
   const initialDraft = useMemo(() => {
     const persisted = readPersistedStudioDrafts<AssetDraft>();
     const seedDraft = (tool?.sound ?? tool?.scene) === toolId ? seed : undefined;
@@ -70,6 +70,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       ...seedDraft,
       ...saved,
       modality: kind === 'music' ? 'audio' as const : kind,
+      privateEpoch: shared.privateEpoch,
       prompt: shared.prompt,
       references: editorScene === 'image-to-video' ? asFramePair(shared.references) : shared.references,
       ...(!isUnsent(shared as AssetDraft) && !isUnsent((saved ?? shared) as AssetDraft) ? { submittedContentKey: saved?.submittedContentKey ?? (shared as AssetDraft).submittedContentKey } : {}),
@@ -94,6 +95,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
     }
     const sharedDraft: AssetDraft = {
       modality: draft.modality,
+      privateEpoch: draft.privateEpoch,
       prompt: draft.prompt,
       references: draft.references,
     };
@@ -109,11 +111,14 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       clearGuestStudioAutoSubmit(key);
     }
   };
+  // Verification replaces the media store. Deliver to its live callback with the tool used at submission.
+  const onJobsRef = useRef(onJobs);
+  onJobsRef.current = onJobs;
   const receiveJobs = (jobs: GenerationJob[], submittedDraft?: AssetDraft) => {
     const accepted = jobs.some(job => job.state !== 'failed' && job.state !== 'cancelled');
     if (!accepted) {
       // Never clear the Create draft or navigate away when the submission immediately failed or was cancelled.
-      if (threadId) onJobs?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
+      if (threadId) onJobsRef.current?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
       return;
     }
     const matchesSubmitted = (candidate: Pick<AssetDraft, 'prompt' | 'references'> | undefined) => {
@@ -145,7 +150,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       }
       clearGuestStudioAutoSubmit(draftKey);
     }
-    onJobs?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
+    onJobsRef.current?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
   };
   const model = models[toolId] === undefined ? initialDraft?.model ?? initialDraft?.chosenModel ?? null : models[toolId];
   const destination = useMemo(() => mediaEditorDestination(editorScene, model), [editorScene, model]);
@@ -190,7 +195,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
     destination, catalog, guestPreview, soundTab: audioTool?.id, draftKey, initialDraft,
     remember: draft => {
       if (drafts.current.get(draftKey) === draft) return;
-      content.current = { prompt: draft.prompt, references: draft.references };
+      content.current = { privateEpoch: draft.privateEpoch, prompt: draft.prompt, references: draft.references };
       drafts.current.set(draftKey, draft);
       if (!draft.prompt.trim() && draft.references.length === 0) {
         for (const [entryKey, entry] of drafts.current.entries()) {

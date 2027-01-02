@@ -1,6 +1,6 @@
-import { getPrivateAccountLeaveEpoch } from '../motion/swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
 import { isDeferredP2Error } from '../motion/p2Deferred';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useInsertionEffect, useMemo, useRef, useState } from 'react';
 import {
   findScenario,
   scenarioDefinitions,
@@ -131,8 +131,14 @@ export function useScenarioRun({
 
   const runRef = useRef<ScenarioRun | null>(null);
   const mountedRef = useRef(true);
-  // Both brief editors flush on unmount, including when the workspace is retired.
+  // Guest sign-in can keep the editor, but a queued write still belongs to its original session.
   const ownerEpoch = useRef(getPrivateAccountLeaveEpoch());
+  const storageEpoch = getPrivateStorageEpoch();
+  const isCurrentOwner = useCallback(() =>
+    ownerEpoch.current === getPrivateAccountLeaveEpoch() && isCurrentPrivateStorageEpoch(storageEpoch), [storageEpoch]);
+  const assertOwner = useCallback(() => {
+    if (!isCurrentOwner()) throw new DOMException('The active workspace changed.', 'AbortError');
+  }, [isCurrentOwner]);
   const ensurePromiseRef = useRef<Promise<ScenarioRun> | null>(null);
   const newRunPromiseRef = useRef<Promise<ScenarioRun> | null>(null);
   const createRequestIdRef = useRef<string>(makeScenarioRequestId('create'));
@@ -150,7 +156,8 @@ export function useScenarioRun({
   const tRef = useRef(t);
   tRef.current = t;
 
-  useEffect(() => {
+  // Activity disconnects passive effects during verification, but the editor still owns pending results.
+  useInsertionEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
@@ -199,7 +206,7 @@ export function useScenarioRun({
   }, []);
 
   // Reset per-scenario draft request state when switching scenarios.
-  useEffect(() => {
+  useInsertionEffect(() => {
     createRequestIdRef.current = makeScenarioRequestId('create');
     intentRequestsRef.current.clear();
     ensurePromiseRef.current = null;
@@ -210,13 +217,16 @@ export function useScenarioRun({
     const intent = 'create-new-run';
     beginBusy(intent);
     const create = async () => {
+      assertOwner();
       await briefSaveRef?.current?.();
+      assertOwner();
       const res = await scenarioClient.create({
         requestId: makeScenarioRequestId('new'),
         ...(options?.brief ? { brief: options.brief } : {}),
         scenarioId,
         locale,
       });
+      assertOwner();
       createRequestIdRef.current = makeScenarioRequestId('create');
       intentRequestsRef.current.clear();
       ensurePromiseRef.current = null;
@@ -230,14 +240,19 @@ export function useScenarioRun({
       endBusy(intent);
     });
     return newRunPromiseRef.current;
-  }, [applyRun, beginBusy, endBusy, briefSaveRef, locale, scenarioId]);
+  }, [applyRun, assertOwner, beginBusy, endBusy, briefSaveRef, locale, scenarioId]);
 
   const startNewRunRef = useRef(startNewRun);
   startNewRunRef.current = startNewRun;
 
-  // Initial load & runId changes.
+  // Reconnecting Activity must not replace an unsaved blank form with the latest run.
+  const loadedRef = useRef<string | null>(null);
   useEffect(() => {
+    const key = JSON.stringify([scenarioId, runId, resumeLatest, reloadToken]);
+    if (loadedRef.current === key) return;
+    loadedRef.current = null;
     if (!runId && !resumeLatest) {
+      loadedRef.current = key;
       applyRun(null, false);
       setError(null);
       setLoading(false);
@@ -260,6 +275,7 @@ export function useScenarioRun({
         if (runId) {
           const res = await scenarioClient.get(runId);
           if (cancelled) return;
+          loadedRef.current = key;
           applyRun(res.run, false);
           setLoading(false);
           return;
@@ -272,6 +288,7 @@ export function useScenarioRun({
         if (latest && latest.archivedAt === null && Date.now() - latest.updatedAt <= FOURTEEN_DAYS_MS) {
           const res = await scenarioClient.get(latest.id);
           if (cancelled) return;
+          loadedRef.current = key;
           applyRun(res.run, false);
           setLoading(false);
           onRunCreatedRef.current(res.run.id, true);
@@ -296,6 +313,7 @@ export function useScenarioRun({
           return;
         }
 
+        loadedRef.current = key;
         // Draft mode: run stays null until first mutation.
         applyRun(null, false);
         setLoading(false);
@@ -321,7 +339,7 @@ export function useScenarioRun({
   }, [applyRun, reloadToken, resumeLatest, runId, scenarioId]);
 
   const ensureRun = useCallback(async (): Promise<ScenarioRun> => {
-    if (ownerEpoch.current !== getPrivateAccountLeaveEpoch()) throw new DOMException('The active workspace changed.', 'AbortError');
+    assertOwner();
     if (runRef.current && runRef.current.scenarioId === scenarioId) {
       return runRef.current;
     }
@@ -336,6 +354,7 @@ export function useScenarioRun({
           scenarioId,
           locale,
         });
+        assertOwner();
         applyRun(res.run, false);
         onRunCreatedRef.current(res.run.id, true);
         return res.run;
@@ -346,7 +365,7 @@ export function useScenarioRun({
     })();
     ensurePromiseRef.current = promise;
     return promise;
-  }, [applyRun, beginBusy, endBusy, locale, scenarioId]);
+  }, [applyRun, assertOwner, beginBusy, endBusy, locale, scenarioId]);
 
   const refresh = useCallback((options?: { throwOnError?: boolean }): Promise<void> => {
     if (refreshPromiseRef.current) {
@@ -354,13 +373,13 @@ export function useScenarioRun({
       return options?.throwOnError ? refreshPromiseRef.current : refreshPromiseRef.current.catch(() => {});
     }
     const current = runRef.current;
-    if (!current) return Promise.resolve();
+    if (!current || !isCurrentOwner()) return Promise.resolve();
     const promise = (async () => {
       try {
         const hasPending = countPendingJobs(current) > 0;
         const res = hasPending ? await scenarioClient.sync(current.id) : await scenarioClient.get(current.id);
         if (!mountedRef.current) return;
-        if (runRef.current?.id === res.run.id) {
+        if (runRef.current?.id === res.run.id && res.run.revision >= runRef.current.revision) {
           applyRun(res.run, true);
         }
       } finally {
@@ -370,7 +389,7 @@ export function useScenarioRun({
     refreshPromiseRef.current = promise;
     // fail-open: Passive refresh stays quiet; task reconciliation sets throwOnError to surface failed reads.
     return options?.throwOnError ? promise : promise.catch(() => {});
-  }, [applyRun]);
+  }, [applyRun, isCurrentOwner]);
 
   const mutate = useCallback(
     async <T = { run: ScenarioRun }>(
@@ -381,7 +400,7 @@ export function useScenarioRun({
       beginBusy(intent);
       try {
         const current = await ensureRun();
-        if (ownerEpoch.current !== getPrivateAccountLeaveEpoch()) throw new DOMException('The active workspace changed.', 'AbortError');
+        assertOwner();
         const signature = stableArgsSignature(command, args);
         let requestId = typeof args.requestId === 'string' && args.requestId ? args.requestId : '';
         if (!requestId) {
@@ -413,7 +432,7 @@ export function useScenarioRun({
         }
         return result;
       } catch (err) {
-        if (err instanceof ScenarioApiError && err.code === 'SCENARIO_CONFLICT') {
+        if (isCurrentOwner() && err instanceof ScenarioApiError && err.code === 'SCENARIO_CONFLICT') {
           const current = runRef.current;
           if (current) {
             try {
@@ -438,7 +457,7 @@ export function useScenarioRun({
         endBusy(intent);
       }
     },
-    [applyRun, beginBusy, endBusy, ensureRun],
+    [applyRun, assertOwner, beginBusy, endBusy, ensureRun, isCurrentOwner],
   );
 
   const pendingJobs = useMemo(() => countPendingJobs(run), [run]);
@@ -452,7 +471,7 @@ export function useScenarioRun({
     let cancelled = false;
 
     const tick = async () => {
-      if (cancelled || syncInFlightRef.current || document.visibilityState !== 'visible') return;
+      if (cancelled || !isCurrentOwner() || syncInFlightRef.current || document.visibilityState !== 'visible') return;
       syncInFlightRef.current = true;
       try {
         const res = await scenarioClient.sync(activeRunId);
@@ -502,7 +521,7 @@ export function useScenarioRun({
       stopPolling();
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [active, activeRunId, applyRun, pendingJobs]);
+  }, [active, activeRunId, applyRun, isCurrentOwner, pendingJobs]);
 
   // Cross-tab refresh on window focus and tab visibility restore.
   useEffect(() => {

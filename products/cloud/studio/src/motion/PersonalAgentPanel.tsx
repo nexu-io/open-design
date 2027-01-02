@@ -1,7 +1,7 @@
 import { OdiGuestLoginModal } from './personal-agent/OdiGuestLoginModal';
 import { type DrawerIntent, type GuestSettings, useOdiGuestLogin } from './personal-agent/useOdiGuestLogin';
-import { RouteBriefsContext, useUnsentContent, type RouteBriefs } from './unsentContent';
-import { Suspense, useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState } from 'react';
+import { RouteBriefsContext, useUnsentContent, type OdiDraft, type RouteBriefs } from './unsentContent';
+import { Suspense, useCallback, useContext, useLayoutEffect, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { recordPerformanceMetric } from '../../../packages/observability/browser';
 import type { ChannelPlatform, ChannelSummary } from '../../../shared/channels';
 import {
@@ -17,13 +17,15 @@ import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { useOdiActivitySync } from './personal-agent/useOdiActivitySync';
 import { useI18n } from '../i18n/I18n';
 import { readCloudAuthGate, useCloudAuthGate, useSequencedLoadAbort } from './channels/cloudAuthGate';
-import { gatewayRequest, type CloudApiError } from './gatewayClient';
+import { gatewayRequest, type CloudApiError, type GatewayRequestOptions } from './gatewayClient';
 import { isOdSilentSignInPending } from './odSilentSignIn';
 import { trackV2ElementClicked } from './trackingV2';
 import {
+  getPrivateAccountLeaveEpoch,
   getPrivateSwrIdentity,
   isPrivateAccountSignOutDispatch,
   subscribePrivateAccountChanged,
+  subscribePrivateStorageInvalidation,
   subscribePrivateSwrIdentity,
 } from './swrCache';
 import { OdiMaterialProvider } from './personal-agent/OdiMaterial';
@@ -66,7 +68,8 @@ export type PersonalAgentPanelProps = {
 };
 
 export function PersonalAgentPanel(props: PersonalAgentPanelProps = {}) {
-  return <OdiMaterialProvider><PersonalAgentContent {...props} /></OdiMaterialProvider>;
+  const ownerEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch, () => 0);
+  return <OdiMaterialProvider key={ownerEpoch}><PersonalAgentContent {...props} /></OdiMaterialProvider>;
 }
 
 function PersonalAgentContent({
@@ -82,7 +85,7 @@ function PersonalAgentContent({
       path: string,
       method: string,
       body?: unknown,
-      options?: { suppressAuthRecovery?: boolean; timeoutMs?: number; signal?: AbortSignal },
+      options?: GatewayRequestOptions,
     ) => {
       const upper = method.toUpperCase();
       const hasQueryLocale = /[?&]locale=/.test(path);
@@ -128,18 +131,27 @@ function PersonalAgentContent({
   const [paletteDismissed, setPaletteDismissed] = useState(false);
   const [paletteIndex, setPaletteIndex] = useState(0);
   const [attachedTarget, setAttachedTarget] = useState<AttachedTarget | null>(briefs.odi?.target ?? null);
+  const savedBrief = useRef(briefs.odi);
+  const restoreDraft = useCallback((draft: OdiDraft) => {
+    savedBrief.current = draft;
+    setComposerText(draft.text);
+    setCursorPos(draft.text.length);
+    setAttachedTarget(draft.target);
+  }, []);
   useLayoutEffect(() => {
+    // A turn can fail while this panel is hidden. Show its draft before this empty composer replaces it.
+    if (briefs.odi && briefs.odi !== savedBrief.current) {
+      restoreDraft(briefs.odi);
+      return;
+    }
     briefs.odi = composerText.trim() || attachedTarget ? { text: composerText, target: attachedTarget } : undefined;
-  }, [briefs, composerText, attachedTarget]);
+    savedBrief.current = briefs.odi;
+  }, [briefs, composerText, attachedTarget, restoreDraft]);
   // A failed turn can arrive while Odi is away or after a new panel has mounted.
   useLayoutEffect(() => {
-    briefs.restoreOdi = draft => {
-      setComposerText(draft.text);
-      setCursorPos(draft.text.length);
-      setAttachedTarget(draft.target);
-    };
+    briefs.restoreOdi = restoreDraft;
     return () => { briefs.restoreOdi = undefined; };
-  }, [briefs]);
+  }, [briefs, restoreDraft]);
   useUnsentContent(() => Boolean(composerText.trim() || attachedTarget));
   const [composerFocused, setComposerFocused] = useState(false);
   const { typing, setTyping, reaction, setReaction } = useOdiReactions(composerText);

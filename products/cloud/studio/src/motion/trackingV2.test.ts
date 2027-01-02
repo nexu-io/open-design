@@ -482,6 +482,7 @@ describe('OpenDesign Tracking v2 — Frontend SDK, Cookies, Direct Replacement &
   });
 
   it('stamps the Pricing entry with the same click ID and expires template attribution after 24 hours', async () => {
+    vi.mocked(gatewayRequest).mockResolvedValueOnce({ authenticated: false });
     const sent: Array<{ event_name: string; properties: Record<string, unknown> }> = [];
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
       sent.push(...JSON.parse(String(init?.body)).events);

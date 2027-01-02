@@ -11,11 +11,13 @@ import { RemixIcon } from '../icons/RemixIcons';
 import type { AssetDraft } from '../motion/AssetComposer';
 import { assetPromptForReuse, extractPresetOptionsFromPrompt } from '../motion/assetPromptForReuse';
 import { assetRequest } from '../motion/assetClient';
+import { captureChatSubmission, generationSubmission } from '../motion/chatOwner';
 import { requestStudioGeneration } from '../motion/studioAssetGeneration';
 import { clearPersistedStudioDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import { isFeatureScene, mediaEditorDestination } from '../motion/creativeStudios';
 import { loadGateway } from '../motion/gatewayClient';
 import { getPrivateCacheEpoch } from '../motion/swrCache';
+import { useGenerationSubmit } from '../motion/useStudioDraftBoundary';
 import { assertRetryEpoch, buildRetryAssetRequest } from '../motion/videoSubmissionDefaults';
 import HomeMediaComposer from './HomeMediaComposer';
 import { MediaResultCaption, type OutputMetadata } from './MediaResultCaption';
@@ -136,7 +138,7 @@ export default function MediaConversation({ thread, media, active, headerNavigat
   const feed = useRef<HTMLDivElement>(null);
   const dock = useRef<HTMLDivElement>(null);
   const [agentVisited, setAgentVisited] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { busy, beginGeneration } = useGenerationSubmit(true);
   const [error, setError] = useState('');
   const last = thread.turns[thread.turns.length - 1];
   const latest = media.jobs.get(last.ids[0]);
@@ -175,35 +177,46 @@ export default function MediaConversation({ thread, media, active, headerNavigat
       };
     });
   };
+  // A verified refresh can replace the store while a job action is pending.
+  const mediaRef = useRef(media);
+  mediaRef.current = media;
   const action = async (job: GenerationJob, source: MediaTool, command: 'cancel' | 'resume' | 'retry' | 'retry_save') => {
-    setBusy(true);
+    const submission = command === 'cancel' ? undefined : captureChatSubmission();
+    const generation = beginGeneration(submission);
+    if (!generation) return;
+    const { isCurrent, draftEpoch, finish } = generation;
     setError('');
     try {
       if (command === 'cancel') {
         const { job: current } = await assetRequest<{ job: GenerationJob }>({ action: 'cancel', jobId: job.id });
-        media.merge([current]);
+        if (isCurrent()) mediaRef.current.merge([current]);
       } else if (command === 'resume') {
-        const epoch = getPrivateCacheEpoch();
         const { job: current } = await assetRequest<{ job: GenerationJob }>({
           action: 'resume',
+          ...(submission ? { [generationSubmission]: submission } : {}),
           jobId: job.id,
           requestId: 'resume-' + job.id,
         });
-        if (epoch !== getPrivateCacheEpoch()) return;
-        media.merge([current]);
+        await generation.waitForOwner();
+        if (isCurrent()) mediaRef.current.merge([current]);
       } else {
         const epoch = getPrivateCacheEpoch();
         const request = command === 'retry_save' ? { action: command, jobId: job.id, requestId: 'save-' + job.id }
           : await buildRetryAssetRequest(job, [], getPrivateCacheEpoch, async () => (await loadGateway()).models);
+        if (!generation.canStart()) return;
         assertRetryEpoch(epoch, getPrivateCacheEpoch);
+        const ownedRequest = { ...request, draftEpoch, ...(submission ? { [generationSubmission]: submission } : {}) };
         const { job: next } = command === 'retry_save'
-          ? await assetRequest<{ job: GenerationJob }>(request)
-          : await requestStudioGeneration({ destination: mediaEditorDestination(source.scene) }, request);
-        if (command === 'retry_save') media.merge([next]);
-        else media.append(thread.id, [next], source);
+          ? await assetRequest<{ job: GenerationJob }>(ownedRequest)
+          : await requestStudioGeneration({ destination: mediaEditorDestination(source.scene) }, ownedRequest);
+        await generation.waitForOwner();
+        if (!isCurrent()) return;
+        if (command === 'retry_save') mediaRef.current.merge([next]);
+        else mediaRef.current.append(thread.id, [next], source);
       }
-    } catch (reason) { setError((reason as Error).message); }
-    finally { setBusy(false); }
+    } catch (reason) {
+      if (isCurrent()) setError((reason as Error).message);
+    } finally { finish(); }
   };
   return <section className="om-sa-stream mc-thread">
     <header className="om-sa-stream-head">

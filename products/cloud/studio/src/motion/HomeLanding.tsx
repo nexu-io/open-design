@@ -14,6 +14,7 @@ import { isSeedance26, useSeedanceImpression } from './seedanceTracking';
 import { sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import { homeBriefHandoff, queueSuperAgentHandoff } from './superAgentHandoff';
 import { clearAuthPendingDraft, isHomeBriefDraftAction, matchesAuthReturnPath, readAuthPendingDraft } from './authRecoveryStore';
+import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from './swrCache';
 import { readInitialPendingBrief, usePendingBriefAutoResume } from './usePendingBriefAutoResume';
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
 import { modelHubCardById, modelHubCards, type ModelHubCardMeta } from './modelHubCards';
@@ -72,8 +73,10 @@ function AgentCard({ active, cloudMode, homeBriefRef, onSubmit }: { active: bool
   const hint = AGENT_HINTS[useRotatingIndex(AGENT_HINTS.length) % AGENT_HINTS.length];
   useUnsentContent(() => Boolean(draft.trim()));
   const label = t('Create anything');
+  const draftEpoch = getPrivateStorageEpoch();
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
+    if (!isCurrentPrivateStorageEpoch(draftEpoch)) return;
     const prompt = draft.trim();
     if (!prompt) {
       onSubmit({

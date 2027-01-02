@@ -22,14 +22,13 @@ import type { AssetDraft } from './AssetComposer';
 import type { StudioCreation } from './CreativeWorkspace';
 import { emptyParameters, type ParameterDraft } from './GenerationParameters';
 import { ResizablePane } from './ResizablePane';
+import { getPrivateStorageEpoch } from './swrCache';
 import { requestStudioGeneration } from './studioAssetGeneration';
 import { resolveFailureCardGate } from './monetization/monetizationGateBus';
 import { SoundComposer, resolveSoundModels } from './SoundComposer';
 import { SoundPlayerDock, useSoundPlayer, type SoundPlayableTrack } from './SoundPlayerDock';
 import {
-  SOUND_MUSIC_RECIPES,
-  SOUND_SFX_STARTERS,
-  SOUND_SPEECH_SCRIPTS,
+  SOUND_MUSIC_RECIPES, SOUND_SFX_STARTERS, SOUND_SPEECH_SCRIPTS,
   deterministicWaveform,
   estimateSpeechSeconds,
   resampleWaveform,
@@ -866,7 +865,7 @@ export function SoundStudioWorkspace({
     }
 
     const nextDraft = asPrefilled({
-      modality: 'audio', prompt, model: matchedModel?.id ?? modelId, parameters: sanitizedParams, references: [],
+      privateEpoch: draftEpoch, modality: 'audio', prompt, model: matchedModel?.id ?? modelId, parameters: sanitizedParams, references: [],
     });
 
     if (targetTab !== activeTab && studio.selectSoundTab) {
@@ -885,7 +884,7 @@ export function SoundStudioWorkspace({
 
     if (matchedModel) studio.chooseModel(matchedModel.id);
     setDraft(current => asPrefilled({
-      ...current, prompt, model: matchedModel?.id ?? current.model,
+      ...current, privateEpoch: draftEpoch, prompt, model: matchedModel?.id ?? current.model,
       parameters: sanitizedParams, chosenParameterKeys: undefined,
     }));
     setMobileView('create');
@@ -925,6 +924,7 @@ export function SoundStudioWorkspace({
     onCreated(job);
   };
 
+  const draftEpoch = getPrivateStorageEpoch();
   const retryFailedSoundJob = async (job: GenerationJob) => {
     if (onRetryJob) {
       const next = await onRetryJob(job);
@@ -932,7 +932,7 @@ export function SoundStudioWorkspace({
       return;
     }
     const result = await requestStudioGeneration(studio, {
-      action: 'generate',
+      action: 'generate', draftEpoch,
       requestId: crypto.randomUUID(),
       modality: 'audio',
       prompt: job.prompt,

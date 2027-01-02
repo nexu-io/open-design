@@ -895,6 +895,7 @@
   "Queue message": "キューに追加",
   "Queued message updated": "キュー内のメッセージを更新しました",
   "Queued for next turn": "キューに追加しました（現在のターン完了後に実行されます）",
+  "This message is no longer queued. Your edits are in the composer. Nothing was sent.": "このメッセージはすでにキューにありません。編集内容は入力欄に残っています。送信されていません。",
   "Could not update queued message": "キュー内のメッセージを更新できませんでした",
   "Could not delete queued message": "キュー内のメッセージを削除できませんでした",
   "Could not send queued message": "キュー内のメッセージを送信できませんでした",

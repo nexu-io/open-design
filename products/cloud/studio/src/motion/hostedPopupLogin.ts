@@ -3,7 +3,7 @@ import { claimHostedPopup, hostedPopupApi } from '../utils/hostedPopup';
 import { publicUrl } from '../utils/publicBase';
 import { hostedPopupClient, signInAttribution, socialProviders, type Provider } from '../api/hostedPopup';
 import { buildLoginUrl } from './accountLogin';
-import { cancelAuthPendingIntent, recordAuthReturnExpectation } from './authRecoveryStore';
+import { beginGuestRecoveryLogin, cancelAuthPendingIntent, recordAuthReturnExpectation, readAuthPendingDraft } from './authRecoveryStore';
 import { isSignInTrackingSuppressed, markOdSilentSignInResolved, odSilentSignInFrame, silentSignInFrameUrl } from './odSilentSignIn';
 import { createAuthPopupAttemptId, openAuthPopup } from './popupAuth';
 import { getV2ActivePageContext } from './trackingV2';
@@ -56,6 +56,7 @@ export function beginStudioLogin(options: Options) {
     // An interrupted email exchange or unrelated header sign-in must never auto-resume on fallback.
     if (!options.preserveAutoSubmit || emailSelected) cancelAuthPendingIntent();
     options.beforeRedirect();
+    beginGuestRecoveryLogin();
     const login = loginUrl();
     // An interrupted email exchange must never silently adopt a different browser account.
     if (emailSelected) login.searchParams.set('prompt', 'login');
@@ -70,6 +71,7 @@ export function beginStudioLogin(options: Options) {
   }
   markOdSilentSignInResolved();
   if (!options.preserveAutoSubmit) cancelAuthPendingIntent();
+  beginGuestRecoveryLogin(signal);
   const unsubscribe = subscribePrivateAccountChanged(cancel);
   let waitingForProvider = false;
   let exchanging = false;
@@ -128,6 +130,7 @@ export function beginStudioLogin(options: Options) {
       const emailOwnerEpoch = expectedEmail && confirmed.userId && typeof confirmed.user?.email === 'string'
         && confirmed.user.email.trim().toLowerCase() === expectedEmail.trim().toLowerCase()
         ? getPrivateStorageEpoch() : undefined;
+      readAuthPendingDraft(); // Bind a manual guest recovery before retiring this popup.
       abort();
       if (!options.preserveAutoSubmit) cancelAuthPendingIntent();
       dispatchPrivateAccountChanged(false);

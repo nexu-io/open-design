@@ -102,7 +102,7 @@ export function DesignScenePage({
   const scenario = scene === 'projects' ? null : findDesignScenario(scene) ?? null;
 
   const {
-    brief, setBrief, selectedBrandKit, setSelectedBrandKit, selectedSkills, setSelectedSkills,
+    kitEpoch, kitReady, brief, setBrief, selectedBrandKit, setSelectedBrandKit, selectedSkills, setSelectedSkills,
     selectedTemplates, setSelectedTemplates, manualPrompt, setManualPrompt, mention, setMention, resetBrief,
   } = useDesignBrief(scenario?.id);
   const [placeholderIndex, setPlaceholderIndex] = useState(0);
@@ -669,7 +669,7 @@ export function DesignScenePage({
             <section className="om-design-template-section" aria-label={t('Design brief')}>
               <div className="om-design-section-head">
                 <h2 className="om-design-section-title">{t('Design brief')}</h2>
-                <Button type="button" size="sm" variant="secondary" loading={creating} icon={<RiAddLine size={15} />} onClick={() => void handleCreateBlank()}>
+                <Button type="button" size="sm" variant="secondary" loading={creating} disabled={!kitReady} icon={<RiAddLine size={15} />} onClick={() => void handleCreateBlank()}>
                   {t('Create blank project')}
                 </Button>
               </div>
@@ -765,7 +765,8 @@ export function DesignScenePage({
                       </span>
 
                       {/* Brand Kit picker backed by Motion Brand Kits */}
-                      <BrandKitPicker selected={selectedBrandKit} onSelect={setSelectedBrandKit} />
+                      <BrandKitPicker key={kitEpoch} selected={selectedBrandKit}
+                        onSelect={kit => setSelectedBrandKit(kit?.isCustom ? { ...kit, privateEpoch: kitEpoch } : kit)} />
 
                       {/* Multi-select Design Skill picker */}
                       <Popover.Root modal={false} open={skillOpen} onOpenChange={setSkillOpen}>
@@ -839,9 +840,10 @@ export function DesignScenePage({
       {previewTemplate && (
         <SectionErrorBoundary section="design-template-detail" resetKey={previewTemplate.id}>
           <DesignTemplateDetailModal
+            key={kitEpoch}
             templates={templates}
             index={Math.max(0, templates.findIndex(tItem => tItem.id === previewTemplate.id))}
-            remixing={remixingId === previewTemplate.id}
+            remixing={!kitReady || remixingId === previewTemplate.id}
             studioActions
             onNavigate={nextIdx => { const next = templates[nextIdx]; if (next) setPreviewTemplate(next); }}
             onClose={closePreview}

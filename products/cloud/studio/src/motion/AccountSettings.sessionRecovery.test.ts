@@ -31,7 +31,12 @@ vi.mock('./entitlementModalBus', async importOriginal => ({
 
 import { safeLocalStorage, safeSessionStorage } from '../utils/safeStorage';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
-import { getHostedAccountState, resetAccountSummaryCacheForTest, syncHostedAccountAfterSignIn, useAccountSummary } from './AccountSettings';
+import {
+  getHostedAccountState, readHostedAccountSummary, resetAccountSummaryCacheForTest,
+  syncHostedAccountAfterSignIn, syncHostedActiveWorkspace, useAccountSummary,
+} from './AccountSettings';
+import { chatHeaders } from '../../../shared/chat-submission';
+import { captureChatSubmission } from './chatOwner';
 import { markOdSilentSignInResolved, resetOdSilentSignInForTest } from './odSilentSignIn';
 import { readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
 import { STUDIO_DRAFT_OWNER_KEY } from '../../../shared/draft-carry';
@@ -239,6 +244,60 @@ it('rejects an unbound exchange before publishing the account or claiming drafts
     expect(result === null).toBe(true);
     expect(getHostedAccountState() === 'signed-in').toBe(false);
   }
+});
+
+it.each([false, true])('does not reuse a display-only summary for ownership (billing=%s)', async billing => {
+  hooks.request.mockResolvedValueOnce({ ...signedIn, user: { id: '' } }).mockResolvedValueOnce(signedIn);
+  expect((await readHostedAccountSummary(billing, true)).userId).toBeUndefined();
+  expect((await readHostedAccountSummary(billing, true)).userId).toBe('u1');
+});
+
+it('keeps the saved owner when a popup returns an inconclusive legacy summary', async () => {
+  setPrivateSwrIdentity({ userId: 'u1', workspaceId: 'ws' });
+  hooks.request.mockResolvedValueOnce({ state: 'signed-in', user: { id: null } });
+  expect(await syncHostedAccountAfterSignIn()).toBeNull();
+  expect(getPrivateSwrIdentity()).toBe('u1:ws');
+});
+
+it.each([signedIn, switched])('restricts a rejected prompt to the new user while their workspace loads ($user.id)', async next => {
+  const activeWorkspace = { id: 'ws' };
+  hooks.request.mockResolvedValueOnce({ ...signedIn, activeWorkspace });
+  await syncHostedAccountAfterSignIn();
+  const original = captureChatSubmission(true)!;
+  expect(original.binding.owner).toEqual({ user: 'u1', workspace: 'ws' });
+
+  hooks.request.mockResolvedValueOnce(signedIn);
+  await syncHostedAccountAfterSignIn();
+  expect(captureChatSubmission(true)?.binding).toBe(original.binding);
+  expect(captureChatSubmission(true)?.session).toBe(original.session);
+
+  hooks.request.mockResolvedValueOnce({ ...switched, activeWorkspace: { id: ' ' } });
+  await syncHostedAccountAfterSignIn();
+  const draft = captureChatSubmission()!;
+  expect(draft.binding.owner).toBeUndefined();
+  expect(draft.binding).not.toBe(original.binding);
+  expect(draft.session).not.toBe(original.session);
+  await expect(chatHeaders(draft)).rejects.toThrow('Could not update account');
+  expect(draft.canRestoreDraft?.()).toBe('pending');
+
+  if (next === switched) {
+    syncHostedActiveWorkspace({ ...activeWorkspace, slug: 'team', name: 'Team', role: 'owner' });
+  } else {
+    hooks.request.mockResolvedValueOnce({ ...next, activeWorkspace });
+    await syncHostedAccountAfterSignIn();
+  }
+  expect(draft.canRestoreDraft?.()).toBe(next === switched);
+});
+
+it('does not bind a chat to an invalid workspace from a switch response', async () => {
+  hooks.request.mockResolvedValueOnce(signedIn);
+  await syncHostedAccountAfterSignIn();
+  const workspace = { slug: 'team', name: 'Team', role: 'owner' } as const;
+  syncHostedActiveWorkspace({ ...workspace, id: 'ws\0' });
+  expect(getPrivateSwrIdentity()).toBe('u1:default');
+  expect(captureChatSubmission(true)?.binding.owner).toBeUndefined();
+  syncHostedActiveWorkspace({ ...workspace, id: 'ws' });
+  expect(captureChatSubmission(true)?.binding.owner).toEqual({ user: 'u1', workspace: 'ws' });
 });
 
 it('keeps the signed-in menu on a full-page return without using the email as a private identity', async () => {

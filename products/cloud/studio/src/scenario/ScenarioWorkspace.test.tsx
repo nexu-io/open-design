@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { Activity, act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl } from '../../../shared/api-paths';
@@ -8,11 +8,13 @@ import { apiUrl } from '../../../shared/api-paths';
 import type { ScenarioRun, ScenarioRunSummary, StepIteration } from '../../../shared/scenario-runs';
 import { findScenario, scenarioDefinitions, scenarioSkills } from '../../../shared/scenarios';
 import { studioScenes } from '../../../shared/studio-catalog';
+import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from '../motion/swrCache';
 import { I18nProvider } from '../i18n/I18n';
 import { clearAdsStudioSeed, peekAdsStudioSeed, saveRunVisualSeed, setAdsStudioSeed } from './adsStudioSeed';
 import { IterationHistory } from './IterationHistory';
 import { ScenarioHub } from './ScenarioHub';
 import { buildShowcaseSlides } from './ScenarioStage';
+import { setFieldValue } from './steps/stepTestHelpers';
 import { ScenarioWorkspace } from './ScenarioWorkspace';
 import { clearScenarioListCache } from './scenarioClient';
 
@@ -84,6 +86,91 @@ afterEach(() => {
 });
 
 describe('ScenarioWorkspace', () => {
+  const renderEditor = (hidden: boolean, mode?: 'manual') => act(async () => root.render(
+    <Activity mode={hidden ? 'hidden' : 'visible'}>
+      <I18nProvider initialLocale="en">
+        <ScenarioWorkspace scenarioId="black-friday" runId={RUN_ID} stepId={mode ? 'brief' : null} mode={mode} active
+          onRoute={vi.fn()} onExplore={vi.fn()} onOpenHub={vi.fn()} onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn(async () => true)}
+          onOpenModelHub={vi.fn()} onOpenBlackFriday={vi.fn()} onOpenTemplateLibrary={vi.fn()} onOpenStudioScene={vi.fn()}
+          onOpenProviders={vi.fn()} onOpenMcp={vi.fn()} />
+      </I18nProvider>
+    </Activity>,
+  ));
+
+  it('keeps the draft title when verification blurs the rename field', async () => {
+    const owner = { userId: 'first', workspaceId: 'one' };
+    setPrivateSwrIdentity(owner);
+    const run = makeRun();
+    const writes: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const request = JSON.parse(String(init?.body ?? '{}')).arguments?.scenario;
+      if (request?.command === 'update_run') writes.push(request.changes.title);
+      return jsonResponse({ run, runs: [] });
+    });
+    const field = () => container.querySelector<HTMLInputElement>('.om-scenario-rename-input')!;
+    try {
+      await renderEditor(false, 'manual');
+      await act(async () => container.querySelector<HTMLButtonElement>('[data-scenario-run-switcher]')!.click());
+      await act(async () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].find(item => item.textContent.includes('Rename draft'))!.click());
+      await act(async () => setFieldValue(field(), 'Private draft'));
+      await act(async () => {
+        beginPrivateOwnerVerification();
+        field().blur();
+      });
+      await renderEditor(true, 'manual');
+      setPrivateSwrIdentity(owner);
+      await renderEditor(false, 'manual');
+      expect(writes).toEqual([]);
+      expect(field().value).toBe('Private draft');
+      await act(async () => field().blur());
+      expect(writes).toEqual(['Private draft']);
+    } finally {
+      await act(async () => { setPrivateSwrIdentity(null); });
+    }
+  });
+
+  it('keeps an interrupted generation retry with the same owner', async () => {
+    const owner = { userId: 'first', workspaceId: 'one' };
+    setPrivateSwrIdentity(owner);
+    const run = makeRun();
+    run.pool.push({ id: ITER_2, kind: 'image', source: 'generated', stepId: 'product-images', addedAt: 1,
+      label: 'Photo', pinned: false, tags: [], ref: { type: 'asset', assetId: ITER_2, versionId: ITER_3 } });
+    const step = run.steps['sales-film'];
+    step.activeIterationId = ITER_1;
+    step.iterations.push({
+      id: ITER_1, number: 1, createdAt: 1, inputs: [], outputs: [], source: 'generated', prompt: 'Film',
+      job: { jobId: 'job', state: 'failed', modality: 'video', model: 'fixture' },
+    });
+    const first = Promise.withResolvers<Response>();
+    const ids: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const request = JSON.parse(String(init?.body ?? '{}')).arguments?.scenario;
+      if (request?.command === 'generate') {
+        ids.push(request.requestId);
+        if (ids.length === 1) return first.promise;
+      }
+      return jsonResponse({ run, runs: [] });
+    });
+    const retry = () => act(async () => container.querySelector<HTMLButtonElement>('[data-retry-step="sales-film"]')!.click());
+    try {
+      await renderEditor(false);
+      await retry();
+      expect(ids).toHaveLength(1);
+      beginPrivateOwnerVerification();
+      await renderEditor(true);
+      await act(async () => first.reject(new TypeError('Response lost')));
+      setPrivateSwrIdentity(owner);
+      await renderEditor(false);
+      await retry();
+      expect(ids).toEqual([ids[0], ids[0]]);
+      await retry();
+      expect(ids).toHaveLength(3);
+      expect(ids[2]).not.toBe(ids[0]);
+    } finally {
+      await act(async () => { setPrivateSwrIdentity(null); });
+    }
+  });
+
   it('renders Black Friday steps in order, updates route on stepper click, exports bundle on Export all click, and renders toasts in feedback layer', async () => {
     const run = makeRun();
     const commands: string[] = [];
@@ -200,6 +287,59 @@ describe('ScenarioWorkspace', () => {
       .map(el => el.textContent)
       .join('\n');
     expect(feedbackText).toContain('Copied. Paste into your Agent.');
+  });
+
+  it.each(['offer', 'productName'])('keeps both editors\' brief changes when switching steps after %s changed elsewhere', async remoteField => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let run = makeRun();
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        if (String(input).includes('/motion-api/integration')) return jsonResponse({});
+        const args = JSON.parse(String(init?.body ?? '{}')).arguments?.scenario;
+        if (args?.command === 'update_brief') {
+          if (args.expectedRevision !== run.revision) return jsonResponse({ error: 'SCENARIO_CONFLICT: changed elsewhere' }, 409);
+          run = { ...run, revision: run.revision + 1, brief: { ...run.brief, ...args.brief } };
+        }
+        return jsonResponse({ run, runs: [] });
+      });
+      const nextStep = findScenario('black-friday')!.steps[1].id;
+      function Page() {
+        const [step, setStep] = useState<string | null | undefined>('brief');
+        return <I18nProvider initialLocale="en">
+          <ScenarioWorkspace scenarioId="black-friday" runId={RUN_ID} stepId={step ?? null} mode="manual" active
+            onRoute={route => setStep(route.step)} onExplore={vi.fn()} onOpenHub={vi.fn()} onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn(async () => true)}
+            onOpenModelHub={vi.fn()} onOpenBlackFriday={vi.fn()} onOpenTemplateLibrary={vi.fn()} onOpenStudioScene={vi.fn()}
+            onOpenProviders={vi.fn()} onOpenMcp={vi.fn()} />
+          <button id="next-step" onClick={() => container.querySelector<HTMLButtonElement>('.om-scenario-primary-cta')!.click()} />
+          <button id="first-step" onClick={() => setStep('brief')} />
+        </I18nProvider>;
+      }
+      const click = (id: string) => act(async () => {
+        container.querySelector<HTMLButtonElement>(id)!.click();
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      const field = () => container.querySelector<HTMLInputElement>('#brief-black-friday-productName');
+      await act(async () => root.render(<Page />));
+      await act(async () => setFieldValue(field()!, 'Local'));
+      run = { ...run, revision: run.revision + 1, brief: { ...run.brief, [remoteField]: 'Remote' } };
+      await act(async () => { await vi.advanceTimersByTimeAsync(810); });
+      await click('#next-step');
+      if (remoteField === 'productName') {
+        // The competing value stays saved, and the editor stays open with the local text.
+        expect(run.brief.productName).toBe('Remote');
+        expect(field()?.value).toBe('Local');
+        await act(async () => setFieldValue(field()!, 'Mine'));
+        await click('#next-step');
+      }
+      expect(field()).toBeNull();
+      expect(container.querySelector(`[data-step-id="${nextStep}"], .om-scenario-stage`)).toBeTruthy();
+      await click('#first-step');
+      const local = remoteField === 'offer' ? 'Local' : 'Mine';
+      expect(field()?.value).toBe(local);
+      expect(run.brief).toEqual(remoteField === 'offer' ? { productName: local, offer: 'Remote' } : { productName: local });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('validates the image-to-video first frame before Next and lets both asset pickers reopen', async () => {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type MutableRefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react';
 import type { GameCard } from '../../../shared/game-contract';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
 import { sanitizeV2EntityId, sanitizeV2Uuid } from '../../../tracking/v2/contract.ts';
@@ -112,7 +112,8 @@ export function useGuestSendDraftLifecycle(params: {
   awaitingCloudIdentity: boolean;
   hasMessages: boolean;
   draftStudio: DraftStudio | null;
-  identity: string;
+  content: string;
+  localMotionFiles: readonly File[];
   canSubmit: boolean;
   submittingRef: MutableRefObject<boolean>;
   activeModeId: SuperAgentCreationModeId | null | undefined;
@@ -127,7 +128,8 @@ export function useGuestSendDraftLifecycle(params: {
     awaitingCloudIdentity,
     hasMessages,
     draftStudio,
-    identity,
+    content,
+    localMotionFiles,
     canSubmit,
     submittingRef,
     activeModeId,
@@ -138,7 +140,11 @@ export function useGuestSendDraftLifecycle(params: {
   } = params;
   const permission = useGuestSendPermission();
   const [pending, setPending] = useState<string | null>(null);
-  const expected = useRef<string | null>(null);
+  // Compare the selection by reference, even for batched replacements with identical metadata.
+  const identity = useMemo(() => ({ content, localMotionFiles }), [content, localMotionFiles]);
+  const latest = useRef(identity);
+  latest.current = identity;
+  const expected = useRef<typeof identity | null>(null);
   // Guest text stays in this editor after sign-in, so a refresh must keep it until it is sent.
   // Signing out or changing accounts moves the revision and ends that.
   const [mountRevision] = useState(logoutRevision);
@@ -148,7 +154,7 @@ export function useGuestSendDraftLifecycle(params: {
   }, [cloudGuest]);
   const latestStudio = useRef(draftStudio);
   latestStudio.current = draftStudio;
-  useGuestDraftBackup(active, identity, () => (cloudGuest
+  useGuestDraftBackup(active, content, () => (cloudGuest
     || (carried.current && !hasMessages && mountRevision !== undefined && mountRevision === logoutRevision()))
     // Media modes without a studio hand their live text to the next page.
     && (draftStudio !== null || latestStudio.current === null)
@@ -172,7 +178,10 @@ export function useGuestSendDraftLifecycle(params: {
 
   // One-shot idempotent auto-send after a guest signs in from an explicit Send click.
   useEffect(() => {
-    if (!pending) return;
+    if (!pending) {
+      expected.current = null;
+      return;
+    }
     expected.current ??= identity;
     if (!active || hasMessages || expected.current !== identity) {
       permission?.revoke(pending);
@@ -236,5 +245,8 @@ export function useGuestSendDraftLifecycle(params: {
     }, { viewKey: `guest_draft_resumed:${restoredEntryId ?? restoredWorkId ?? saved.modeId ?? 'default'}`, studio: picked ? 'game' : routeCtx.studio });
   }
 
-  return { startAutoSend, clearPendingAutoSend, onGuestDraftRestored, verifyingLogin: permission?.verifying };
+  return {
+    startAutoSend, clearPendingAutoSend, onGuestDraftRestored, verifyingLogin: permission?.verifying,
+    isUnchanged: () => latest.current === identity,
+  };
 }

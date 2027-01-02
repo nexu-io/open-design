@@ -11,6 +11,7 @@ import {
 } from '../../../shared/draft-carry';
 import { applyDraftCarry, expectDraftCarry, mergedHostReturnTo, takeCarriedProducts } from './draftCarry';
 import { safeLocalStorage, safeSessionStorage } from './safeStorage';
+import { setPrivateSwrIdentity } from '../motion/swrCache';
 import { currentReturnToPath, savePersistedStudioDraft, matchesAuthReturnPath, readAuthPendingDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 
 const PENDING = 'openmotion.auth.pending-draft.v1';
@@ -471,6 +472,7 @@ describe('draft carry write-back on the merged host', () => {
     expect(mergedHostReturnTo('/agent\u007f', base)).toBe('/');
 
     addMeta();
+    setPrivateSwrIdentity(null); // This guest fixture has no account scope.
     const host = oldHost();
     host.sessionStorage.setItem(PENDING, JSON.stringify(pendingDraft({ returnTo: '//evil.example/x' })));
     host.sessionStorage.setItem(GUEST, JSON.stringify(guestDraft({ returnTo: 'https://apps.example.test/studios/game' })));
@@ -504,6 +506,7 @@ describe('draft carry write-back on the merged host', () => {
 
   it('never lets a carried pending draft resume on its own', () => {
     addMeta();
+    setPrivateSwrIdentity(null); // This guest fixture has no account scope.
     const host = oldHost();
     host.sessionStorage.setItem(PENDING, JSON.stringify(pendingDraft({ action: 'create_project', autoResume: true, returnTo: '/explore' })));
     land(`/studio/explore#og_carry=${collectDraftCarry(host).value}`);

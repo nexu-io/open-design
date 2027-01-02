@@ -1,3 +1,4 @@
+import { parseWorkspaceRetry, workspaceRetryKey } from "../../../../../shared/chat-submission.ts";
 import type { ShellSdk } from "@opendesignai/shell-sdk";
 import type { Area, Change, GameHost } from "../types.ts";
 import { bridgeKey, initialKeys, storageOwner, targetKey } from "./keys.ts";
@@ -6,6 +7,7 @@ import { installCache } from "./swrCache.ts";
 export { gameStorageConfig } from "./keys.ts";
 
 const areas = ["local", "session"] as const;
+const retryTarget = targetKey("session", workspaceRetryKey);
 const reactions = "om.game-feed.reactions.v2:";
 const agent = "motion.super-agent.";
 
@@ -33,7 +35,7 @@ type Storage = GameHost["storage"] & {
 };
 
 export async function createGameStorage(
-  { storage }: Pick<ShellSdk, "storage">, account: GameHost["account"], signal: AbortSignal,
+  { storage }: Pick<ShellSdk, "storage">, account: GameHost["account"] & { read?(): { state: string } }, signal: AbortSignal,
   focusTarget: EventTarget | undefined = typeof window === "undefined" ? undefined : window,
 ): Promise<Storage> {
   signal.throwIfAborted();
@@ -58,6 +60,18 @@ export async function createGameStorage(
   let owner = account.owner();
   let scope = storageOwner(account);
   let initializing = true;
+  const unavailable = () => account.read?.().state === "unavailable";
+  let deferred = unavailable();
+  const identity = () => {
+    if (!owner) return;
+    try {
+      const pair = JSON.parse(owner);
+      if (Array.isArray(pair) && typeof pair[0] === "string") return { user: pair[0], workspace: pair[1] };
+    } catch {
+      // fail-open: An opaque owner cannot authorize a draft.
+    }
+  };
+  let user = identity()?.user;
 
   const indexKey = () => "agent.index.v1:" + (scope ?? "guest");
   const reactionIndex = "feed.reactions.index.v1";
@@ -89,6 +103,14 @@ export async function createGameStorage(
     signal.throwIfAborted();
     const snapshot = values[area];
     await Promise.all([...new Set(names)].map(name => get(area, targetKey(area, name), value => {
+      if (name === workspaceRetryKey && value !== null) {
+        const saved = parseWorkspaceRetry(value);
+        const active = identity();
+        if (!active || saved?.user !== active.user) {
+          if (!deferred) queue("session", retryTarget, null, true);
+          value = null;
+        } else if (saved?.workspace !== active.workspace) value = null;
+      }
       if (value === (snapshot.get(name) ?? null)) return;
       if (value === null) snapshot.delete(name);
       else snapshot.set(name, value);
@@ -102,6 +124,11 @@ export async function createGameStorage(
     const started = generation;
     await Promise.all(areas.map(async area => {
       const names = initialKeys(area, account);
+      if (area === "session" && user && !deferred) {
+        await pending.get("session:" + retryTarget)?.done;
+        if (started !== generation || signal.aborted) return;
+        names.push(workspaceRetryKey);
+      }
       await Promise.all([
         get(area, indexKey(), raw => {
           for (const name of parseIndex(area, agent, raw)) {
@@ -147,6 +174,16 @@ export async function createGameStorage(
     signal.throwIfAborted();
     const key = targetKey(area, name);
     const snapshot = values[area];
+    if (name === workspaceRetryKey) {
+      const saved = parseWorkspaceRetry(value);
+      if (value !== null && (!user || user !== saved?.user || deferred)) return;
+      // Serialize with retirement even when the workspace changes before this write starts.
+      queue(area, key, value, true);
+      if (value && saved?.workspace === identity()?.workspace) snapshot.set(name, value);
+      else snapshot.delete(name);
+      changed();
+      return;
+    }
     if (value === null) snapshot.delete(name);
     else snapshot.set(name, value);
     queue(area, key, value);
@@ -176,12 +213,19 @@ export async function createGameStorage(
   }
 
   const reload = () => { void refresh().catch(error => { if (!signal.aborted) console.warn(error); }); };
+  if (!owner && !deferred) queue("session", retryTarget, null, true);
   const off = account.subscribe(() => {
-    if (owner === account.owner()) return;
+    if (owner === account.owner() && deferred === unavailable()) return;
     const previous = scope;
     owner = account.owner();
     scope = storageOwner(account);
     generation++;
+    deferred = unavailable();
+    if (!deferred) {
+      const next = identity()?.user;
+      if (!next || (user && next !== user)) queue("session", retryTarget, null, true);
+      user = next;
+    }
     for (const [id, failure] of failures) if (!failure.cleanup) failures.delete(id);
     versions.clear();
     for (const area of areas) values[area].clear();

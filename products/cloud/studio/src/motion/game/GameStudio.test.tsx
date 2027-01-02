@@ -180,7 +180,7 @@ describe('GameStudio end-to-end transport: monetization gates, 401 sign-in modal
         const override = await customFetchHandler(url, method, init);
         if (override) return override;
       }
-      if (url === '/motion-api/settings/account' && method === 'GET') {
+      if ((url === '/motion-api/settings/account' || url === '/motion-api/account/summary') && method === 'GET') {
         return jsonResponse(currentAccount);
       }
       if (url === '/motion-api/settings/account?refresh=true' && method === 'GET') {

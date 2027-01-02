@@ -9,6 +9,7 @@ import {
   saveCachedAssetHistory,
   uploadLibraryAsset,
 } from './assetClient';
+import { generationSubmission } from './chatOwner';
 import { findMediaStudio, findTechniqueStudio } from '../../../shared/studio-catalog';
 import { studioDestination } from './studioDestinations';
 import { requestStudioGeneration } from './studioAssetGeneration';
@@ -17,7 +18,7 @@ import { MAX_ASSET_BYTES } from '../../../shared/asset-limits';
 import { MULTIPART_DEFAULT_PART_BYTES, MULTIPART_STORAGE_PREFIX, MULTIPART_THRESHOLD_BYTES, UPLOAD_COMMIT_MAX_WAIT_MS } from '../hooks/cloudDirectUpload';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { setClientCacheOverrideForTest } from '../utils/clientCacheMode';
-import { setPrivateSwrIdentity } from './swrCache';
+import { beginPrivateOwnerVerification, dispatchPrivateAccountChanged, getPrivateStorageEpoch, setPrivateSwrIdentity } from './swrCache';
 
 const uploadTicketsPath = '/motion-api/assets/uploads/tickets';
 
@@ -56,6 +57,16 @@ it.each([
   }
 });
 
+it('keeps the click owner separate from workbench routing and tool arguments', async () => {
+  const studio = { destination: studioDestination(findMediaStudio('design')!) };
+  const submission = { binding: { owner: { user: 'first', workspace: 'team' } } };
+  setCachedCloudDisklessMode(true);
+  await requestStudioGeneration(studio, { action: 'generate', modality: 'image', [generationSubmission]: submission });
+  expect(gatewayRequest).toHaveBeenCalledWith('phase1/call', 'POST', {
+    name: 'openmotion_assets_use', channel: 'gui', arguments: { action: 'generate', modality: 'image' }, mediaWorkbench: 'design',
+  }, { submission, rejectRedirects: true });
+});
+
 it('only tags explicit Game generation outside the tool arguments', async () => {
   const args = { action: 'generate', modality: 'image', parameters: { mediaWorkbench: 'design' } };
   await assetRequest(args, 'game');
@@ -68,6 +79,14 @@ it('only tags explicit Game generation outside the tool arguments', async () => 
   for (const call of vi.mocked(gatewayRequest).mock.calls.slice(1)) {
     expect(call[2]).not.toHaveProperty('mediaWorkbench');
   }
+});
+
+it('routes Game generation with the click owner kept outside the tool arguments', async () => {
+  const submission = { binding: { owner: { user: 'first', workspace: 'team' } } };
+  await assetRequest({ action: 'generate', [generationSubmission]: submission }, 'game');
+  expect(gatewayRequest).toHaveBeenCalledWith('phase1/call', 'POST', {
+    name: 'openmotion_assets_use', channel: 'gui', arguments: { action: 'generate' }, mediaWorkbench: 'game',
+  }, { submission, rejectRedirects: true });
 });
 
 const file = () => new File(['media'], 'network error ENOENT.png', { type: 'image/png' });
@@ -496,4 +515,42 @@ describe('deleteLibraryAsset', () => {
       name: 'AbortError',
     });
   });
+});
+
+it.each(['pending', 'switched'])('blocks generation before reaching the gateway when ownership is %s', async state => {
+  setPrivateSwrIdentity({ userId: 'first' });
+  const draftEpoch = getPrivateStorageEpoch();
+  beginPrivateOwnerVerification();
+  if (state === 'switched') setPrivateSwrIdentity({ userId: 'second' });
+  await expect(assetRequest({ action: 'generate', prompt: 'unsent', draftEpoch })).rejects.toMatchObject({ name: 'AbortError' });
+  expect(gatewayRequest).not.toHaveBeenCalled();
+});
+
+it('allows same-owner generation without serializing the local draft epoch', async () => {
+  setPrivateSwrIdentity({ userId: 'first' });
+  const draftEpoch = getPrivateStorageEpoch();
+  beginPrivateOwnerVerification();
+  setPrivateSwrIdentity({ userId: 'first' });
+  await assetRequest({ action: 'generate', prompt: 'unsent', draftEpoch });
+  expect(vi.mocked(gatewayRequest).mock.calls[0][2]).toMatchObject({ arguments: { prompt: 'unsent' } });
+  expect(vi.mocked(gatewayRequest).mock.calls[0][2]).not.toHaveProperty('arguments.draftEpoch');
+});
+
+it.each(['same', 'different'])('holds an accepted generation response until verification confirms the %s owner', async next => {
+  const owner = { userId: 'first', workspaceId: 'team' };
+  setPrivateSwrIdentity(owner);
+  setCachedCloudDisklessMode(true);
+  const result = { job: { id: 'accepted' } };
+  vi.mocked(gatewayRequest).mockResolvedValueOnce(result);
+  const settled = vi.fn();
+  const studio = { destination: studioDestination(findMediaStudio('design')!) };
+  const request = requestStudioGeneration(studio, { action: 'generate', modality: 'image' }).finally(settled);
+  beginPrivateOwnerVerification();
+  dispatchPrivateAccountChanged(false);
+  await Promise.resolve();
+  expect(settled).not.toHaveBeenCalled();
+  setPrivateSwrIdentity(next === 'same' ? owner : { ...owner, userId: 'second' });
+  if (next === 'same') await expect(request).resolves.toEqual(result);
+  else await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+  expect(gatewayRequest).toHaveBeenCalledOnce();
 });

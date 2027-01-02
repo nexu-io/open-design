@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 // OPEND-6277: a cloud guest has no runnable Agent, so the send button signs them in instead of sitting
 // disabled with no explanation, and the prompt comes back after the sign-in page round trip.
+import { bindChatAccount } from '../motion/chatOwner';
+import { typeInComposer } from './motionComposer.test-utils';
+import { draftRoute, holdRejectedDraft, takeRejectedDraft } from './rejectedChatDraft';
+import type { ChatSend } from './chatSend';
+import { beginPrivateOwnerVerification, getPrivateAccountLeaveEpoch, setPrivateSwrIdentity } from '../motion/swrCache';
+import { setCachedCloudDisklessMode, setCloudAuthHint } from '../utils/cloudRuntime';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -19,11 +25,9 @@ import { preloadConversationPromptEditor } from './DeferredPromptEditor';
 import { preloadModeResourceShowcase, ConversationStream, type AgentSelection, type DraftStudio } from './ConversationStream';
 import { subscribeEntitlementModal, type EntitlementModalRequest } from '../motion/entitlementModalBus';
 import type { SuperAgentResourceAttachment } from '../../../shared/super-agent';
-import { setPrivateSwrIdentity } from '../motion/swrCache';
-import { completeRedirect, prepareRedirect, startRedirect } from '../../tests/guestLoginTestHarness';
+import { completeRedirect, prepareRedirect, signedIn as loginScope, startRedirect } from '../../tests/guestLoginTestHarness';
 import { consumeGuestDraft } from '../utils/guestDraftStore';
 import { safeLocalStorage } from '../utils/safeStorage';
-import { typeInComposer } from './motionComposer.test-utils';
 
 const cloudState = vi.hoisted(() => ({ guest: true }));
 vi.mock('../utils/cloudRuntime', async importOriginal => ({
@@ -80,6 +84,7 @@ function render(
   promptText?: string,
   gameTemplate?: GameCard,
   overrides?: {
+    scope?: number;
     draftOwner?: string;
     attachments?: SuperAgentResourceAttachment[];
     suppressed?: boolean;
@@ -92,7 +97,8 @@ function render(
   },
 ) {
   const id = seedId++;
-  const onSend = vi.fn(async () => true);
+  const onSend = vi.fn<ChatSend>(async () => true);
+  const onError = vi.fn();
   const onAttachmentsChange = vi.fn<(items: SuperAgentResourceAttachment[]) => void>();
   const route = overrides?.suppressed !== undefined ? {
     arrival: { arrivalKey: 'studio:motion', page: 'studio', scene: 'video', studio: 'motion', workType: 'motion' },
@@ -107,8 +113,12 @@ function render(
           active={overrides?.active ?? true}
           draftStudio={overrides?.studio ?? null}
           {...(overrides?.studio ? { composerScopeKey: ['create', 'game', 'motion', 'design'].indexOf(overrides.studio) } : {})}
+          {...(overrides?.scope === undefined ? {} : {
+            composerScopeKey: overrides.scope, composerRoute: 0,
+            draftStudio: overrides.mode === 'motion' ? 'motion' as const : 'game' as const,
+          })}
           chat={null}
-          draftOwner={overrides?.draftOwner}
+          draftOwner={overrides?.draftOwner ?? (overrides?.scope === undefined ? undefined : `cloud:${getPrivateAccountLeaveEpoch()}`)}
           requestedMode={overrides?.mode === undefined ? 'game' : overrides.mode}
           requestedDesignModule={null}
           loading={false}
@@ -140,13 +150,13 @@ function render(
           onCopyText={vi.fn()}
           onOpenAgentSettings={vi.fn()}
           onOpenMcp={vi.fn()}
-          onError={vi.fn()}
+          onError={onError}
         />
         </V2RouteContext.Provider>
       </I18nProvider>,
     );
   });
-  return { onSend, onAttachmentsChange };
+  return { onSend, onError, onAttachmentsChange };
 }
 
 const starterView = { event_name: 'element_viewed', properties: { element: 'starter_prompt' } };
@@ -528,24 +538,48 @@ it('keeps the plain disabled send for a signed-in visitor without a runnable Age
   expect(startAccountLogin).not.toHaveBeenCalled();
 });
 
+const cloudRuntime: AgentRuntimeInfo = {
+  id: PILOT_RUNTIME_ID,
+  kind: 'remote-service',
+  name: 'Cloud',
+  status: 'online',
+  agents: [{
+    id: PILOT_AGENT_ID,
+    label: 'Cloud',
+    bin: PILOT_AGENT_ID,
+    icon: 'cloud',
+    website: '',
+    installed: true,
+    auth: 'signed-in',
+    models: [{ id: 'vela/claude-haiku-5.5', label: 'Claude Haiku 5.5', source: 'cli', default: true }],
+  }],
+  runnableAgentIds: [PILOT_AGENT_ID],
+};
+
+it.each([null, 'motion'] as const)('blocks a queued Send while the draft owner is being verified in mode %s', async mode => {
+  cloudState.guest = false;
+  const owner = { userId: 'current', workspaceId: 'workspace' };
+  setPrivateSwrIdentity(owner);
+  try {
+    const { onSend } = render('Unsent request', undefined, { runtimes: [cloudRuntime], mode });
+    await flush();
+    const button = sendButton()!;
+    expect(button.disabled).toBe(false);
+    await act(async () => {
+      beginPrivateOwnerVerification();
+      button.click();
+    });
+    expect(onSend).not.toHaveBeenCalled();
+    await act(async () => { setPrivateSwrIdentity(owner); });
+    expect(container!.querySelector('.om-sa-composer-editor')?.textContent).toBe('Unsent request');
+    await act(async () => { button.click(); });
+    expect(onSend).toHaveBeenCalledTimes(1);
+  } finally {
+    setPrivateSwrIdentity(null);
+  }
+});
+
 it('shows cloud models to a cloud guest while still triggering sign-in on send button click', async () => {
-  const cloudRuntime: AgentRuntimeInfo = {
-    id: PILOT_RUNTIME_ID,
-    kind: 'remote-service',
-    name: 'Cloud',
-    status: 'online',
-    agents: [{
-      id: PILOT_AGENT_ID,
-      label: 'Cloud',
-      bin: PILOT_AGENT_ID,
-      icon: 'cloud',
-      website: '',
-      installed: true,
-      auth: 'signed-in',
-      models: [{ id: 'vela/claude-haiku-5.5', label: 'Claude Haiku 5.5', source: 'cli', default: true }],
-    }],
-    runnableAgentIds: [PILOT_AGENT_ID],
-  };
   const { onSend } = render('Build a space shooter', undefined, {
     runtimes: [cloudRuntime],
     selection: { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'vela/claude-haiku-5.5', reasoning: 'default' },
@@ -824,27 +858,10 @@ it('preserves the typed prompt across a guest page refresh while the login modal
 it('auto-sends exactly once after in-place embedded/popup sign-in succeeds', async () => {
   const modalRequests: EntitlementModalRequest[] = [];
   const unsubscribe = subscribeEntitlementModal(req => modalRequests.push(req));
-  const cloudRuntime: AgentRuntimeInfo = {
-    id: PILOT_RUNTIME_ID,
-    kind: 'remote-service',
-    name: 'Cloud',
-    status: 'online',
-    agents: [{
-      id: PILOT_AGENT_ID,
-      label: 'Cloud',
-      bin: PILOT_AGENT_ID,
-      icon: 'cloud',
-      website: '',
-      installed: true,
-      auth: 'signed-in',
-      models: [{ id: 'vela/claude-haiku-5.5', label: 'Claude Haiku 5.5', source: 'cli', default: true }],
-    }],
-    runnableAgentIds: [PILOT_AGENT_ID],
-  };
   try {
     const guest = render('Auto-send after in-place modal sign-in', undefined, {
       key: 7,
-      runtimes: [cloudRuntime],
+      runtimes: [readyRuntime],
       selection: { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'vela/claude-haiku-5.5', reasoning: 'default' },
     });
     await flush();
@@ -857,7 +874,7 @@ it('auto-sends exactly once after in-place embedded/popup sign-in succeeds', asy
     setPrivateSwrIdentity({ userId: 'A', workspaceId: 'team' });
     const signedIn = render(undefined, undefined, {
       key: 7,
-      runtimes: [cloudRuntime],
+      runtimes: [readyRuntime],
       selection: { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'vela/claude-haiku-5.5', reasoning: 'default' },
     });
     await act(async () => { await modalRequests[0].onAuthSuccess?.(); });
@@ -1230,6 +1247,112 @@ it('opens media sign-in in place and immediately persists the template model so 
   }
 });
 
+it.each(['same', 'account', 'workspace', 'expired', 'failed', 'cancelled', 'late callback', 'redirect', 'return', 'manual', 'scope', 'replace', 'clear'])(
+  'pins guest auto-send to the first confirmed login (%s)', async scenario => {
+    const ready = {
+      key: 91, runtimes: [readyRuntime],
+      selection: { runtimeId: PILOT_RUNTIME_ID, engine: PILOT_AGENT_ID, model: 'vela/claude-haiku-5.5', reasoning: 'default' },
+    };
+    const publish = (userId: string, workspaceId = 'shared') => {
+      cloudState.guest = !userId;
+      bindChatAccount(userId ? { state: 'signed-in', userId, activeWorkspace: { id: workspaceId } } as Parameters<typeof bindChatAccount>[0] : null);
+      setPrivateSwrIdentity(userId ? { userId, workspaceId } : null);
+    };
+    const requests: EntitlementModalRequest[] = [];
+    const unsubscribe = scenario === 'failed' ? () => {} : subscribeEntitlementModal(req => requests.push(req));
+    setCachedCloudDisklessMode(true);
+    try {
+      publish(scenario === 'expired' ? 'original' : '');
+      const scoped = (key = 91) => ({ key, scope: getPrivateAccountLeaveEpoch() });
+      const editor = () => container!.querySelector<HTMLElement>('.om-sa-composer-editor')!;
+      render('Only this login', undefined, { ...ready, ...scoped() });
+      await flush();
+      if (scenario === 'expired') {
+        publish('');
+        render(undefined, undefined, { ...ready, ...scoped() });
+      }
+      if (scenario === 'failed') startAccountLogin.mockRejectedValueOnce(new Error('offline'));
+      await act(async () => { sendButton()!.click(); });
+      await flush();
+      if (scenario === 'cancelled') await act(async () => { requests[0].onAuthCancel?.(); });
+      if (scenario === 'redirect') requests[0].onBeforeAuthRedirect?.();
+      if (scenario === 'expired') expect(readStorage('session', DRAFT_KEY)).toBeNull();
+      publish('first');
+      if (scenario === 'redirect') {
+        render(undefined, undefined, scoped(92));
+        await flush();
+        publish('second');
+        const after = render(undefined, undefined, { ...ready, ...scoped(92) });
+        await flush();
+        expect(after.onSend).not.toHaveBeenCalled();
+        expect(editor().textContent).toBe('');
+        return;
+      }
+      if (scenario === 'failed') {
+        const after = render(undefined, undefined, { ...ready, ...scoped() });
+        await flush();
+        expect(after.onSend).not.toHaveBeenCalled();
+        expect(container!.textContent).toContain('Only this login');
+        return;
+      }
+      if (scenario === 'late callback') publish('second');
+      render(undefined, undefined, scoped());
+      await act(async () => { await requests[0].onAuthSuccess?.(); });
+      if (['account', 'return', 'manual'].includes(scenario)) publish('second');
+      if (scenario === 'workspace') publish('first', 'other');
+      const scope = scoped();
+      if (scenario === 'scope') scope.scope++;
+      if (['return', 'manual', 'scope', 'replace', 'clear'].includes(scenario)) {
+        const replaced = scenario === 'replace';
+        render(replaced ? 'Replacement' : undefined, undefined, scope);
+        await flush();
+        if (scenario === 'clear') await typeInComposer(editor(), '', { clear: true });
+        if (!replaced) expect(editor().textContent).toBe('');
+        if (scenario === 'return') {
+          publish('first');
+          render(undefined, undefined, scoped());
+        }
+        const after = render(undefined, undefined, { ...ready, ...(scenario === 'return' ? scoped() : scope) });
+        if (!replaced) await typeInComposer(editor(), 'New private text');
+        await flush();
+        expect(after.onSend).not.toHaveBeenCalled();
+        if (scenario === 'manual') {
+          await act(async () => { sendButton()!.click(); });
+          expect(after.onSend).toHaveBeenCalledTimes(1);
+          const [text, meta] = after.onSend.mock.calls[0];
+          expect(text).toBe('New private text');
+          const route = draftRoute(null, 'game');
+          publish('first');
+          holdRejectedDraft(route, { text, submission: meta?.submission });
+          publish('first');
+          expect.soft(takeRejectedDraft(route)).toBeUndefined();
+          expect(meta?.submission?.binding.owner).toEqual({ user: 'second', workspace: 'shared' });
+          publish('second');
+          expect(takeRejectedDraft(route)?.text).toBe(text);
+          expect(takeRejectedDraft(route)).toBeUndefined();
+        }
+        return;
+      }
+      const after = render(undefined, undefined, { ...ready, ...scoped() });
+      await act(async () => { await requests[0].onAuthSuccess?.(); });
+      await flush();
+      if (scenario === 'same') {
+        expect(after.onSend).toHaveBeenCalledTimes(1);
+        expect(after.onSend).toHaveBeenCalledWith('Only this login', expect.objectContaining({
+          submission: expect.objectContaining({ binding: { owner: { user: 'first', workspace: 'shared' } } }),
+        }));
+      } else {
+        expect(after.onSend).not.toHaveBeenCalled();
+        if (scenario === 'cancelled') expect(editor().textContent).toContain('Only this login');
+        else expect(editor().textContent).toBe('');
+      }
+    } finally {
+      unsubscribe();
+      publish('');
+      setCachedCloudDisklessMode(null);
+    }
+  },
+);
 it.each(['text', 'mode', 'attachment', 'template', 'unchanged'])('checks %s while waiting for an Agent runtime after in-place login', async change => {
   const requests: EntitlementModalRequest[] = [];
   const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
@@ -1256,6 +1379,175 @@ it.each(['text', 'mode', 'attachment', 'template', 'unchanged'])('checks %s whil
   }
 });
 
+it.each(['during lookup', 'once', 'three times', 'after placeholder', 'after user change'])('uploads the original three files only on Retry after the account refreshes %s', async refresh => {
+  const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+  resetAccountSummaryCacheForTest();
+  cloudState.guest = false;
+  setCachedCloudDisklessMode(true);
+  onTestFinished(() => {
+    resetAccountSummaryCacheForTest();
+    setCachedCloudDisklessMode(null);
+  });
+  const files = ['one', 'two', 'three'].map(name => new File([name], name));
+  const uploads: RequestInit[] = [];
+  const bind = (userId = 'first') => bindChatAccount({
+    state: 'signed-in', userId, activeWorkspace: { id: 'shared' },
+  } as Parameters<typeof bindChatAccount>[0]);
+  vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (String(url).includes('/account/summary')) {
+      if (refresh === 'during lookup') bind();
+      throw new TypeError('Offline');
+    }
+    if (!String(url).endsWith('/super-agent/uploads')) return Response.json({ items: [] });
+    uploads.push(init);
+    const title = new Headers(init.headers).get('x-file-name');
+    return Response.json({ attachment: { kind: 'file', title, id: title } });
+  });
+  const hydrate = refresh.startsWith('after');
+  const redraw = () => render(undefined, undefined, { key: 94, scope: getPrivateAccountLeaveEpoch() });
+  if (hydrate) {
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'default' });
+    redraw();
+  } else render();
+  await flush();
+  const input = container!.querySelector<HTMLInputElement>('input[type="file"]:not([webkitdirectory])')!;
+  Object.defineProperty(input, 'files', { value: files });
+  await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(container!.querySelectorAll('.om-sa-upload-status-item-retry')).toHaveLength(3);
+  if (hydrate) {
+    const userId = refresh === 'after user change' ? 'second' : 'first';
+    setPrivateSwrIdentity({ userId, workspaceId: 'shared' });
+    bind(userId);
+    redraw();
+    expect(uploads).toHaveLength(0);
+    if (userId === 'second') {
+      expect(container!.querySelector('.om-sa-upload-status')).toBeNull();
+      return;
+    }
+    expect(container!.querySelectorAll('.om-sa-upload-status-item-retry')).toHaveLength(3);
+  } else if (refresh !== 'during lookup') await act(async () => bind());
+  if (refresh === 'three times') {
+    await act(async () => bind());
+    await act(async () => bind());
+  }
+  expect(uploads).toHaveLength(0);
+  await act(async () => container!.querySelector<HTMLButtonElement>('.om-sa-upload-status-retry')!.click());
+  expect(uploads).toHaveLength(3);
+  uploads.forEach(({ body, headers }, index) => {
+    expect(body).toBe(files[index]);
+    expect(new Headers(headers).get('x-studio-draft-user-id')).toBe('first');
+    expect(new Headers(headers).get('x-studio-draft-workspace-id')).toBe('shared');
+  });
+  expect(container!.querySelector('.om-sa-upload-status')).toBeNull();
+});
+
+it.each(['remove', 'replace', 'same metadata', 'add', 'redirect', 'unchanged'])(
+  'requires the original local Motion selection for guest auto-send (%s)', async change => {
+    const requests: EntitlementModalRequest[] = [];
+    const unsubscribe = subscribeEntitlementModal(request => requests.push(request));
+    const uploaded: string[] = [];
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:local');
+    const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      if (!String(url).endsWith('/super-agent/uploads')) return Response.json({ games: [], items: [] });
+      const headers = new Headers(init?.headers);
+      const title = headers.get('x-file-name')!;
+      uploaded.push(title);
+      expect(headers.get('x-studio-draft-user-id')).toBe(loginScope.userId);
+      expect(headers.get('x-studio-draft-workspace-id')).toBe(loginScope.workspaceId);
+      return Response.json({ attachment: { kind: 'file', title, id: title, mimeType: 'image/png', previewUrl: '/' + title } });
+    }));
+    setCachedCloudDisklessMode(true);
+    setCloudAuthHint('guest');
+    try {
+      const options = { key: 98, mode: 'motion' as const, scope: getPrivateAccountLeaveEpoch() };
+      const prompt = 'Animate this photo';
+      const guest = render(prompt, undefined, options);
+      await flush();
+      const picker = container!.querySelector('.om-sa-motion-media')!;
+      const input = picker.querySelector('input')!;
+      const choose = (name: string, content: string) => {
+        const file = new File([content], name, { type: 'image/png', lastModified: 123 });
+        Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+      const thumb = () => picker.querySelector<HTMLButtonElement>('.om-sa-motion-media-thumb');
+      const remove = () => picker.querySelector<HTMLButtonElement>('[aria-label="Remove first.png"]')!.click();
+      await act(async () => choose('first.png', 'one'));
+      expect(thumb()).toBeTruthy();
+      await act(async () => sendButton()!.click());
+      expect(requests).toHaveLength(1);
+      if (change === 'replace' || change === 'same metadata') {
+        await act(async () => thumb()!.click());
+        // Both edits can commit together. Even identical file metadata does not identify the selected bytes.
+        await act(async () => {
+          remove();
+          choose(change === 'replace' ? 'second.png' : 'first.png', 'two');
+        });
+        expect(picker.querySelectorAll('.om-sa-motion-media-thumb')).toHaveLength(1);
+      }
+      if (change === 'add') {
+        await act(async () => choose('second.png', 'two'));
+        expect(picker.querySelectorAll('.om-sa-motion-media-thumb')).toHaveLength(2);
+      }
+      expect(uploaded).toEqual([]);
+      expect(guest.onSend).not.toHaveBeenCalled();
+      if (change === 'redirect') {
+        requests[0].onBeforeAuthRedirect?.();
+        prepareRedirect(requests[0].entryId!);
+        act(() => root!.unmount());
+        root = createRoot(container!);
+        await completeRedirect();
+        options.key++;
+      }
+      cloudState.guest = false;
+      bindChatAccount({ state: 'signed-in', userId: loginScope.userId, activeWorkspace: { id: loginScope.workspaceId } } as Parameters<typeof bindChatAccount>[0]);
+      act(() => {
+        setCloudAuthHint('authenticated');
+        setPrivateSwrIdentity(loginScope);
+      });
+      const waiting = render(undefined, undefined, options);
+      await flush();
+      if (change !== 'redirect') await act(async () => requests[0].onAuthSuccess?.());
+      if (change === 'remove') {
+        await act(async () => thumb()!.click());
+        await act(async () => remove());
+        expect(thumb()).toBeNull();
+      }
+      expect(waiting.onSend).not.toHaveBeenCalled();
+      expect(container!.querySelector('.om-sa-composer-editor')?.textContent).toBe(prompt);
+      const { onSend } = render(undefined, undefined, { ...options, runtimes: [readyRuntime] });
+      if (change !== 'redirect') await act(async () => requests[0].onAuthSuccess?.());
+      await flush();
+      if (change === 'unchanged') {
+        expect(uploaded).toEqual(['first.png']);
+        expect(onSend).toHaveBeenCalledOnce();
+        expect(onSend).toHaveBeenCalledWith(prompt, expect.objectContaining({
+          overrideAttachments: [expect.objectContaining({ title: 'first.png' })],
+          submission: expect.objectContaining({ binding: { owner: { user: loginScope.userId, workspace: loginScope.workspaceId } } }),
+        }));
+      } else {
+        expect(uploaded).toEqual([]);
+        expect(onSend).not.toHaveBeenCalled();
+        if (change === 'same metadata' || change === 'remove') {
+          await act(async () => sendButton()!.click());
+          await flush();
+          expect(onSend).toHaveBeenCalledOnce();
+          expect(uploaded).toEqual(change === 'remove' ? [] : ['first.png']);
+        }
+      }
+    } finally {
+      unsubscribe();
+      bindChatAccount(null);
+      act(() => {
+        setCloudAuthHint(null);
+        setCachedCloudDisklessMode(null);
+      });
+      createUrl.mockRestore();
+      revokeUrl.mockRestore();
+    }
+  },
+);
 it.each([
   ['/agent', null], ['/studios/game', 'game'], ['/agent?mode=motion', 'motion'],
 ] as const)('keeps the still-mounted %s composer out of Design on pagehide', async (path, mode) => {

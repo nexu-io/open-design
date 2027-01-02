@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../i18n/I18n';
 import { findScenario } from '../../../shared/scenarios';
 import type { ScenarioRun } from '../../../shared/scenario-runs';
+import { bindChatAccount } from '../motion/chatOwner';
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { ScenarioHub } from './ScenarioHub';
 import { ScenarioStudioView } from './ScenarioStudioView';
 import { clearAdsStudioSeed, peekAdsStudioSeed } from './adsStudioSeed';
@@ -111,6 +113,10 @@ describe('OpenAds relaxed URL-first launch flow', () => {
     const scenario = findScenario('black-friday')!;
     const run = makeRun({ pageUrl: 'https://brand.example.com/p/serum', productSource: 'link-only' });
     const startedIdeas: Array<string | undefined> = [];
+    const bind = (userId: string) => bindChatAccount({
+      state: 'signed-in', userId, activeWorkspace: { id: 'shared' },
+    } as Parameters<typeof bindChatAccount>[0]);
+    let owner: string | undefined;
 
     await act(async () => {
       root.render(
@@ -130,7 +136,8 @@ describe('OpenAds relaxed URL-first launch flow', () => {
             onOpenDesignProject={() => {}}
             onOpenMotionProject={async () => true}
             onCopyAgentPrompt={async () => true}
-            onRunInSuperAgent={async (idea) => {
+            onRunInSuperAgent={async (idea, submission) => {
+              owner = submission?.binding.owner?.user;
               startedIdeas.push(idea);
               return { chatId: 'chat-url-1', runId: run.id };
             }}
@@ -145,11 +152,19 @@ describe('OpenAds relaxed URL-first launch flow', () => {
     const cta = container.querySelector('.om-ads-demo-link') as HTMLButtonElement | null;
     expect(cta).toBeTruthy();
 
-    await act(async () => {
-      cta!.click();
-    });
-
-    expect(startedIdeas).toHaveLength(1);
+    setCachedCloudDisklessMode(true);
+    try {
+      bind('first');
+      await act(async () => {
+        cta!.click();
+        bind('second');
+      });
+      expect(startedIdeas).toHaveLength(1);
+      expect(owner).toBe('first');
+    } finally {
+      bindChatAccount(null);
+      setCachedCloudDisklessMode(null);
+    }
   });
 
   it('auto-applies a newly pasted valid URL on an empty draft and launches immediately', async () => {
