@@ -514,6 +514,17 @@ it('defines moderation and category choices and sends styled text as untrusted u
   assert.equal(JSON.parse(user.content).textExcerpt, text);
 });
 
+it('requests neutral wording across all SEO output fields', async () => {
+  let prompt = '';
+  await enrichHtmlSubmissionSeo(sampleItem(), serviceConfig(async (_, init) => {
+    prompt = JSON.parse(String(init?.body)).messages[0].content;
+    return completion();
+  }));
+  assert.match(prompt, /every output field.*omit links, contact details, guarantees.*exaggerated claims/i);
+  assert.match(prompt, /never describe.*page, brand.*author as official, verified.*authorized.*官方、官网、认证/i);
+  assert.match(prompt, /rephrase.*user input neutrally/i);
+});
+
 it('disables reasoning and omits blank provider IDs on primary and fallback requests', async () => {
   const requests: Record<string, unknown>[] = [];
   const config = serviceConfig(async (_, init) => {
