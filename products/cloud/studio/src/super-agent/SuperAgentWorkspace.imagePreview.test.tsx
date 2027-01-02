@@ -7,6 +7,7 @@ import {
   type SuperAgentArtifact,
   type SuperAgentChat,
 } from '../../../shared/super-agent';
+import { PILOT_SAVE_UNCONFIRMED_MESSAGE } from '../../../shared/pilot-errors';
 import { storageKeys, writeStorage } from '../gameHostBoundary/storage';
 import { I18nProvider } from '../i18n/I18n';
 import { loadExecutionTimelineComponent } from './executionTimelinePreload';
@@ -120,6 +121,35 @@ describe('SuperAgentWorkspace standalone image auto-preview readiness (OPEND-862
     ));
     await flush();
   };
+
+  it('keeps a failed replacement separate from its archived card when loading the workspace', async () => {
+    const chatId = '88540000-0000-4000-8000-000000000001';
+    const archived: SuperAgentArtifact = {
+      id: 'asset:old:v1', kind: 'asset-image', title: 'Previous image',
+      assetId: 'old', versionId: 'v1', createdAt: 500, updatedAt: 500,
+    };
+    const replacement = {
+      ...archived, id: `pilot-asset:${chatId}:assets/cover.png`, updatedAt: 1500, title: 'New cover',
+      url: `${SUPER_AGENT_API}/file-content?chatId=${chatId}&rootKey=workspace%3A${chatId}&path=assets%2Fcover.png&raw=1&v=settled-request`,
+    };
+    const chat = baseChat(chatId, {
+      state: 'failed', error: PILOT_SAVE_UNCONFIRMED_MESSAGE, updatedAt: 1600,
+      artifacts: [archived, replacement], activeArtifactId: replacement.id,
+    });
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === `${SUPER_AGENT_API}/chats/${chatId}`) return Response.json({ conversation: chat });
+      if (url === `${SUPER_AGENT_API}/chats`) return Response.json({ conversations: [] });
+      if (url.endsWith('/old/versions/v1/file')) return new Response(null, { headers: { 'Content-Type': 'image/png' } });
+      return Response.json({});
+    });
+
+    await renderWorkspace(chatId);
+    const card = container.querySelector('.om-sa-unconfirmed-result');
+    expect(card?.textContent).toContain('New cover');
+    expect(card?.querySelector('a')?.textContent).toBe('Open previous version');
+    expect(container.querySelector('img[src*="settled-request"]')).toBeNull();
+  });
 
   it('defers standalone image auto-preview while the turn is running with an uncommitted pilot-asset URL and opens after Shelf commit', async () => {
     const chatId = '86210000-0000-4000-8000-000000000001';

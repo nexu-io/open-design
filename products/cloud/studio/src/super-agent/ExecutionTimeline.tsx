@@ -64,7 +64,8 @@ import { DeliverablesTurnGroup } from './DeliverableKitBundleCard';
 import { isLightboxMediaArtifact } from './MediaPreviewLightbox';
 import { LiveMediaShelf, formatLiveMediaStageLabel } from './SupportingAssetsSection';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
-import { computeMotionExportVersionMeta, dedupeTurnProjectArtifacts, partitionTurnDeliverables, presentedAssetIds, resolveMotionExportTurnOwnership } from './assetPresentation';
+import { UnconfirmedResultCard } from './UnconfirmedResultCard';
+import { splitUnconfirmedResults, computeMotionExportVersionMeta, dedupeTurnProjectArtifacts, partitionTurnDeliverables, presentedAssetIds, resolveMotionExportTurnOwnership } from './assetPresentation';
 import { FilesChangedCard, UnifiedDiffView } from './ChangedFilesTree';
 import { InlineMentionChip } from './MentionNode';
 import { ResourceThumbImage, resourceIcon, resourceImagePreviewUrl, resourceKey } from './ResourcePickerDialog';
@@ -2701,7 +2702,16 @@ export function ExecutionTimeline({
   const cloud = useCloudDisklessMode();
   const opentvCloudEnabled = useCloudFeatureEnabled('opentvCloud');
   const motionExportMetaById = useMemo(() => computeMotionExportVersionMeta(chat.artifacts), [chat.artifacts]);
-  const turns = useMemo(() => groupMessagesIntoTurns(chat, isChatActive), [chat, isChatActive]);
+  const { turns, unconfirmed } = useMemo(() => {
+    const { artifacts, unconfirmed } = splitUnconfirmedResults(chat);
+    if (!unconfirmed.length) return { turns: groupMessagesIntoTurns(chat, isChatActive), unconfirmed };
+    // A work-log shortcut would bypass the previous-version check.
+    const hidden = new Set(unconfirmed.map(item => item.id));
+    const messages = chat.messages.map(message => message.toolEvent?.artifactId && hidden.has(message.toolEvent.artifactId)
+      ? { ...message, toolEvent: { ...message.toolEvent, artifactId: undefined } }
+      : message);
+    return { turns: groupMessagesIntoTurns({ ...chat, artifacts, messages }, isChatActive), unconfirmed };
+  }, [chat, isChatActive]);
   const pendingAdaptation = useMemo(() => latestBackgroundAdaptation(turns), [turns]);
   const latestTuningCardId = useMemo(() => {
     for (let i = turns.length - 1; i >= 0; i--) {
@@ -3048,6 +3058,10 @@ export function ExecutionTimeline({
                       ))}
                     </div>
                   )}
+
+                  {isLastTurn && unconfirmed.map(artifact => (
+                    <UnconfirmedResultCard key={artifact.id} artifact={artifact} />
+                  ))}
 
                   {presentations.length > 0 && (
                     <div className="om-sa-presented-assets">

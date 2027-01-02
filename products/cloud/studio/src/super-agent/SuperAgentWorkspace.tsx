@@ -30,7 +30,7 @@ import { ensureActiveLocaleNamespaces } from '../i18n/messages';
 import { motionApi } from '../motion/useWorkspace';
 import { detectGameAssetPreview } from '../../../shared/game-asset-preview';
 import { selectedGameRevision } from '../../../shared/taptap-publish';
-import { modeChatIntent, assetKindForModality, isMediaArtifact, mediaArtifactAttachment, presentChatArtifacts, presentedAssetIds } from './assetPresentation';
+import { modeChatIntent, assetKindForModality, isMediaArtifact, mediaArtifactAttachment, presentChatArtifacts, presentedAssetIds, splitUnconfirmedResults } from './assetPresentation';
 import { createCompanionOpenGuard, resolveExternalSelectionOutcome } from './companionOpenGuard';
 import { isVisualMediaArtifact } from './imagePreviewReadiness';
 import {
@@ -430,6 +430,11 @@ function availableArtifacts(artifacts: SuperAgentArtifact[]) {
   if (modelCatalogAvailable && opentvCloudEnabled) return artifacts;
   return artifacts.filter(item => (modelCatalogAvailable || item.kind !== 'model-catalog')
     && (opentvCloudEnabled || !isTvStudioArtifact(item)));
+}
+
+function presentWorkspaceArtifacts(chat: SuperAgentChat | null | undefined) {
+  const { artifacts, unconfirmed } = chat ? splitUnconfirmedResults(chat) : { artifacts: [], unconfirmed: [] };
+  return { ...presentChatArtifacts(availableArtifacts(artifacts), chat?.messages), unconfirmed };
 }
 
 function hasAutoPreviewContent(chat: SuperAgentChat) {
@@ -1072,15 +1077,17 @@ export function SuperAgentWorkspace({
     lastArtifactStateRef.current = { ...EMPTY_ARTIFACT_TRACKING_STATE };
   }, [releasePreviewWebTabs, resetVisualAutoPreview]);
   const chatArtifacts = useMemo(() => {
-    const result = presentChatArtifacts(availableArtifacts(effectiveActiveChat?.artifacts ?? []), effectiveActiveChat?.messages);
+    const result = presentWorkspaceArtifacts(effectiveActiveChat);
     if (result.artifacts.some(item => item.kind === 'model-catalog')) {
       result.artifacts = result.artifacts.map(item => item.kind === 'model-catalog' && ['3D model catalog', 'Game asset catalog', 'Free 3D models'].includes(item.title)
         ? { ...item, title: t('Game asset catalog') } : item);
     }
     return result;
-  }, [effectiveActiveChat?.artifacts, effectiveActiveChat?.messages, t]);
+  }, [effectiveActiveChat?.artifacts, effectiveActiveChat?.messages, effectiveActiveChat?.state, effectiveActiveChat?.error, t]);
   const presentedChat = useMemo(() => effectiveActiveChat && chatArtifacts.artifacts !== effectiveActiveChat.artifacts
-    ? { ...effectiveActiveChat, artifacts: chatArtifacts.artifacts }
+    ? { ...effectiveActiveChat, artifacts: chatArtifacts.unconfirmed.length
+      ? [...chatArtifacts.artifacts, ...chatArtifacts.unconfirmed]
+      : chatArtifacts.artifacts }
     : effectiveActiveChat, [effectiveActiveChat, chatArtifacts]);
   const externalPendingSubmission = useMemo(
     () => resolveExternalPendingSubmission({ active, cloudGuest, chatId, composerScopeKey, pendingAutoSends, pendingExternalHandoff }),
@@ -1587,7 +1594,7 @@ export function SuperAgentWorkspace({
       cancelPendingVisualPreviewProbe();
     }
 
-    const { artifacts, replaced } = presentChatArtifacts(availableArtifacts(next.artifacts), next.messages);
+    const { artifacts, replaced } = presentWorkspaceArtifacts(next);
     const activeId = next.activeArtifactId
       ? replaced.get(next.activeArtifactId) ?? next.activeArtifactId
       : undefined;
@@ -1913,7 +1920,7 @@ export function SuperAgentWorkspace({
       const restore = pendingViewerRestore.current;
       if (restore?.owner === chatOwner && restore.chatId === targetId) {
         pendingViewerRestore.current = null;
-        const { artifacts, replaced } = presentChatArtifacts(availableArtifacts(snapshot.artifacts), snapshot.messages);
+        const { artifacts, replaced } = presentWorkspaceArtifacts(snapshot);
         const tabId = replaced.get(restore.tabId) ?? restore.tabId;
         if (tabId !== NEW_VIEWER_TAB_ID && artifacts.some(artifact => artifact.id === tabId)) {
           setActiveTabId(tabId);
