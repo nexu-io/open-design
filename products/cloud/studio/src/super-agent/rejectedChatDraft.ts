@@ -1,8 +1,8 @@
+import { isAuthenticatedSummary } from '../motion/authenticatedSummary';
 import { currentReturnToPath } from '../motion/authRecoveryStore';
 import { captureChatSubmission } from '../motion/chatOwner';
 import type { CloudSummaryApiResponse } from '../motion/cloudAccountTypes';
 import { gatewayRequest } from '../motion/gatewayClient';
-import { isAuthenticatedSummary } from '../motion/normalizeAccountSummary';
 import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
 import type { ChatOwner, ChatSubmission } from '../../../shared/chat-submission';
 import type { SuperAgentPromptSegment, SuperAgentQueuedMessage, SuperAgentTurnInput } from '../../../shared/super-agent';

@@ -2,6 +2,9 @@ import type { CloudAccountSummary, CloudSummaryApiResponse } from './cloudAccoun
 import { parseImageResolutionLimits } from '../../../shared/image-resolution-cap';
 import { parseSignupGrant, parseSignupGrantUsage } from '../../../shared/signup-grant';
 import { DEFAULT_CONSOLE_URL } from './accountOffer';
+import { isAuthenticatedSummary } from './authenticatedSummary';
+
+export { isAuthenticatedSummary };
 
 function normalizeBalance(value: string | number | null | undefined): string | null | undefined {
   if (value === undefined || value === null) return value;
@@ -19,11 +22,6 @@ export function privateAccountIdentity(value: CloudAccountSummary, previousScope
 }
 
 export class InvalidAccountSummary extends Error {}
-
-export function isAuthenticatedSummary(raw: CloudSummaryApiResponse) {
-  return raw?.authenticated === true && !!raw.user && typeof raw.user === 'object' && !Array.isArray(raw.user)
-    && (raw.state === undefined || raw.state === 'signed-in');
-}
 
 export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAccountSummary {
   // The gateway returns an empty object when it cannot read the response body.
