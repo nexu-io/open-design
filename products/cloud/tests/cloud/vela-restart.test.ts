@@ -51,7 +51,7 @@ function fixture(video = false, completeImage = false) {
       return receipt;
     } },
   };
-  const run = (enabled = true, terminalBusy = false, canDelay = true) => {
+  const run = (enabled = true, terminalBusy = false, canDelay = true, quota = false) => {
     const gateway = new OpenDesignModelGateway({
       apiUrl: 'https://amr-api.open-design.ai', linkUrl: 'https://link.example.test',
       ...(enabled ? { velaClient: () => client } : {}),
@@ -77,6 +77,7 @@ function fixture(video = false, completeImage = false) {
     };
     return processMediaGenerateJob({
       library: new FakeLibraryFileStore(), generateThumbnailBuffer: async () => null,
+      ...(quota ? { libraryQuotaHardBlockEnabled: true } : {}),
       db, storage: { getObjectBuffer: async () => Buffer.from('image') } as never, gateway, workerId: 'worker', logger: SILENT_LOGGER,
       eventBus: {
         publish: async () => 1,
@@ -199,6 +200,31 @@ for (const state of ['running', 'cancelling'] as const) {
     assert.deepEqual(calls, []);
   });
 }
+
+it('recovers the accepted ID and releases quota after an early redelivery of a cancelled submission', async () => {
+  const { row, db, run, calls, delays, interrupt } = fixture();
+  await interrupt();
+  const released: unknown[] = [];
+  Object.assign(db, { async execute(statement: SQL) {
+    const query = new PgDialect().sqlToQuery(statement);
+    if (query.sql.includes('library_quota_reservations')) released.push(query.params);
+    return [];
+  } });
+  Object.assign(row, { state: 'cancelling', stage: 'cancelling', updatedAt: new Date(Date.now() - 10_000) });
+  await run(true, false, true, true);
+  assert.equal(delays.length, 1);
+  assert.equal(row.state, 'cancelling');
+  assert.deepEqual([calls, released], [[], []]);
+
+  row.updatedAt = new Date(Date.now() - 61_000);
+  assert.equal((await run(true, false, true, true)).state, 'cancelled');
+  assert.equal(row.state, 'cancelled');
+  assert.equal(row.remoteId, receipt.taskId);
+  assert.equal(row.claimToken, null);
+  assert.equal(delays.length, 1);
+  assert.deepEqual(calls, ['images.GET']);
+  assert.deepEqual(released, [['released', WID, `generation:${JID}`]]);
+});
 
 it('discards the old checkpoint when a confirmed terminal busy response rotates the submission key', async () => {
   const { row, run, calls, interrupt } = fixture();

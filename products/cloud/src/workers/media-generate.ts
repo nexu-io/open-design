@@ -615,7 +615,7 @@ export async function processMediaGenerateJob<K extends MediaGenerateJobName>(
       staleClaimTimeoutMs,
       expectedSaveRetry,
       rejectSavePendingQueued: Boolean(deps.scheduleSavePendingRetry),
-      canDeferPollWakeup: Boolean(deps.delayJob) && !retrySave,
+      canDeferPollWakeup: Boolean(deps.delayJob),
     });
     if (claimOutcome.kind === 'skipped') {
       const recoveredToFailed = claimOutcome.pendingSaveRetry && deps.scheduleSavePendingRetry
