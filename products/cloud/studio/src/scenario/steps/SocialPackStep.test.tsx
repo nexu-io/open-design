@@ -369,6 +369,75 @@ describe('SocialPackStep', () => {
     }
   });
 
+  const withPosts = (id: string, versions: string[], active = versions.length - 1) => {
+    const run = makeBaseRun('black-friday', { steps: { social: {
+      iterations: versions.map((text, index) => ({
+        id: `v${index}`, number: index + 1, createdAt: index, source: 'manual', inputs: [],
+        outputs: [{ type: 'social', posts: [{ id: 'post', platform: 'x', text, hashtags: [], mediaPoolItemIds: [], aspect: '16:9' }] }],
+      })),
+      activeIterationId: versions.length ? `v${active}` : null,
+    } } });
+    return { ...run, id };
+  };
+
+  it.each(['', 'A', 'x'.repeat(500)])('starts a new draft without the previous posts after editing (%#)', async text => {
+    const mutateImpl = vi.fn(async () => { throw new Error('offline'); });
+    const first = createStepProps('black-friday', 'social', { run: withPosts('first', ['Saved']), mutateImpl });
+    const mounted = await mountStep(<SocialPackStep {...first.props} />);
+    try {
+      const field = () => mounted.container.querySelector<HTMLTextAreaElement>('[data-social-platform="x"] textarea');
+      await act(async () => setFieldValue(field()!, text));
+      const save = [...mounted.container.querySelectorAll('button')].find(b => b.textContent?.includes('Save edits'))!;
+      await act(async () => save.click());
+      expect(field()!.value).toBe(text);
+      const next = createStepProps('black-friday', 'social', { run: withPosts('second', []) });
+      await mounted.rerender(<SocialPackStep {...next.props} />);
+      expect(field()).toBeNull();
+      expect(next.mocks.mutate).not.toHaveBeenCalled();
+    } finally {
+      await mounted.unmount();
+    }
+  });
+
+  it('shows the selected version instead of edits to another version', async () => {
+    const first = createStepProps('black-friday', 'social', { run: withPosts('first', ['One', 'Two']) });
+    const mounted = await mountStep(<SocialPackStep {...first.props} />);
+    try {
+      const field = () => mounted.container.querySelector<HTMLTextAreaElement>('[data-social-platform="x"] textarea')!;
+      await act(async () => setFieldValue(field(), 'Edited two'));
+      const next = createStepProps('black-friday', 'social', { run: withPosts('first', ['One', 'Two'], 0) });
+      await mounted.rerender(<SocialPackStep {...next.props} />);
+      expect(field().value).toBe('One');
+      const save = [...mounted.container.querySelectorAll('button')].find(b => b.textContent?.includes('Save edits'))!;
+      expect(save.disabled).toBe(true);
+    } finally {
+      await mounted.unmount();
+    }
+  });
+
+  it('keeps text typed while its earlier edits are being saved', async () => {
+    const response = Promise.withResolvers<never>();
+    const first = createStepProps('black-friday', 'social', { run: withPosts('first', ['One']), mutateImpl: () => response.promise });
+    const mounted = await mountStep(<SocialPackStep {...first.props} />);
+    try {
+      const field = () => mounted.container.querySelector<HTMLTextAreaElement>('[data-social-platform="x"] textarea')!;
+      const save = [...mounted.container.querySelectorAll('button')].find(b => b.textContent?.includes('Save edits'))!;
+      await act(async () => setFieldValue(field(), 'Two'));
+      await act(async () => save.click());
+      await act(async () => setFieldValue(field(), 'Three'));
+      const run = withPosts('first', ['One', 'Two']);
+      await mounted.rerender(<SocialPackStep {...createStepProps('black-friday', 'social', { run }).props} />);
+      await act(async () => response.resolve({ run } as never));
+      expect(field().value).toBe('Three');
+      // Choosing the version just saved still replaces later edits.
+      const selected = createStepProps('black-friday', 'social', { run: withPosts('first', ['One', 'Two'], 0) });
+      await mounted.rerender(<SocialPackStep {...selected.props} />);
+      expect(field().value).toBe('One');
+    } finally {
+      await mounted.unmount();
+    }
+  });
+
   it('keeps Save edits enabled when add_iteration fails during drafting', async () => {
     const run = makeBaseRun('black-friday', {
       brief: { productName: 'Holiday Tote', salePrice: '$79' },
