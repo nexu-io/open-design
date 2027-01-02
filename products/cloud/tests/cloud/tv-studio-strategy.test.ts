@@ -227,7 +227,7 @@ describe('TV Studio SuperAgent Strategy (L1 / L2 / L3 / L4)', () => {
     assert.equal(mixedEscapes.includes('&am</'), false, 'must never split XML entities');
   });
 
-  it('L3 registers 9 skills with razor-sharp 3-way orthogonal video routing descriptions <= 450 chars', async () => {
+  it('L3 registers 9 skills and separates video deliverables within the 450-character budget', async () => {
     assert.equal(EXPECTED_SKILLS_V2.length, 9);
     assert.deepEqual([...CLOUD_SKILLS], [...EXPECTED_SKILLS_V2]);
     assert.ok((EXPECTED_SKILLS_V2 as readonly string[]).includes('tv'));
@@ -246,17 +246,35 @@ describe('TV Studio SuperAgent Strategy (L1 / L2 / L3 / L4)', () => {
       assert.ok(desc.length > 0 && desc.length <= 450, `${name} description ${desc.length} chars > 450`);
     }
 
-    // Orthogonal routing boundaries across all three video-adjacent skills
-    assert.match(mediaDesc, /standalone single media assets/i);
-    assert.match(mediaDesc, /Do NOT trigger for multi-shot narrative AI video canvases \(tv\), code-rendered motion videos \(video\)/i);
+    const [media, mediaExclusions] = mediaDesc.split(/Do NOT trigger for/i);
+    const [video, videoExclusions] = videoDesc.split(/Do NOT trigger for/i);
+    const [tv, tvExclusions] = tvDesc.split(/Do NOT trigger for/i);
 
-    assert.match(videoDesc, /code-rendered editable motion graphics/i);
-    assert.match(videoDesc, /kinetic typography, data explainers, UI demos/i);
-    assert.match(videoDesc, /Do NOT trigger for anime\/stylized AI videos or multi-shot narrative AI video canvases \(tv\), standalone AI video clips \(media\)/i);
+    const standalone = /standalone [^,()]*clips \(media\)/i;
+    const narrative = /multi-shot narrative [^,()]*\(tv\)/i;
+    const motion = /code-rendered motion [^,()]*\(video\)/i;
+    assert.match(media, /standalone AI video clips/i);
+    assert.match(media, /subject or visual style/i);
+    assert.match(mediaExclusions, narrative);
+    assert.match(mediaExclusions, motion);
 
-    assert.match(tvDesc, /multi-shot narrative AI video canvases in TV Studio/i);
-    assert.match(tvDesc, /short dramas.*motion comics.*commercial.*music MVs.*uploaded game captures.*drama adaptation.*3D white-box spatial blocking.*interactive/i);
-    assert.match(tvDesc, /Do NOT trigger for standalone single media clips \(media\) or code-rendered motion graphics \(video\)/i);
+    assert.match(video, /code-rendered editable motion graphics/i);
+    for (const category of [/kinetic typography/i, /data explainers/i, /UI demos/i, /motion templates/i]) {
+      assert.match(video, category);
+    }
+    assert.match(videoExclusions, narrative);
+    assert.match(videoExclusions, standalone);
+    assert.doesNotMatch(videoDesc, /\b(?:anime|manga|stylized|style|HTML|GSAP)\b/i);
+
+    assert.match(tv, /multi-shot narrative AI video/i);
+    for (const category of [
+      /short dramas/i, /stylized anime/i, /motion comics/i, /commercial/i, /music MVs/i,
+      /uploaded game captures/i, /drama adaptation/i, /3D white-box spatial blocking/i, /interactive/i,
+    ]) {
+      assert.match(tv, category);
+    }
+    assert.match(tvExclusions, standalone);
+    assert.match(tvExclusions, motion);
   });
 
   it('L3 skills-v2/tv includes 1 entry + 6 pure-semantic manuals with zero tool/model/desktop leaks and strict spend/asset boundaries', async () => {

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildPilotInstructions } from '../gateway/cloud/pilot/instructions.ts';
+import { buildPilotInstructions, PILOT_INSTRUCTIONS_MAX_BYTES } from '../gateway/cloud/pilot/instructions.ts';
 import {
   checkInlineReferencePaths,
   checkMarkdownAnchors,
@@ -471,18 +471,24 @@ test('FORBIDDEN_SKILL_PATTERNS catches cloud-incompatible leaks with zero false 
   }
 });
 
-test('video, tv, and media skills route stylized anime/AI videos away from code-rendered Motion Studio (OPEND-9736)', async () => {
-  const pkg = await buildSkillPackage(undefined, ['tv', 'video', 'media']);
-  const byName = new Map(pkg.skills.map(skill => [skill.name, skill]));
-  const tvSkill = byName.get('tv')!;
-  const videoSkill = byName.get('video')!;
-  const mediaSkill = byName.get('media')!;
+test('packaged Motion scope routes by deliverable before workflow selection (OPEND-9736)', async () => {
+  const { instructions, skills: [video] } = await buildSkillPackage(undefined, ['video']);
+  assert.ok(instructions && instructions.size <= PILOT_INSTRUCTIONS_MAX_BYTES);
+  const entry = video.files.find(file => file.path === 'video/SKILL.md')!;
+  const scope = entry.content.split(/^## .+$/m)[1].split(/^\d+\. /m)[0];
+  assert.doesNotMatch(scope, /\b(?:anime|manga|stylized|HTML|GSAP)\b/i);
+  assert.match(scope, /deliverable/i);
 
-  assert.match(tvSkill.description, /stylized anime/i);
-  assert.match(videoSkill.description, /Do NOT trigger for anime\/stylized AI videos/i);
-  assert.match(mediaSkill.description, /standalone AI video clips/i);
-
-  const videoBody = videoSkill.files.find(file => file.path === 'video/SKILL.md')!.content;
-  assert.match(videoBody, /Exclude generative anime & narrative AI videos/i);
-  assert.match(videoBody, /never substitute code-rendered HTML\/GSAP motion graphics/i);
+  const routes = scope.replaceAll('**', '').split(/^- /m);
+  const motion = routes.find(line => line.startsWith('Motion '))!;
+  const media = routes.find(line => line.startsWith('Media '))!;
+  const tv = routes.find(line => line.startsWith('TV Studio '))!;
+  assert.match(motion, /editable motion graphics/i);
+  assert.match(motion, /templates/i);
+  assert.match(motion, /edit.*existing Motion project/i);
+  assert.match(motion, /AI-generated footage.*input/i);
+  assert.match(media, /standalone AI video clips/i);
+  assert.match(media, /only.*subject.*style/i);
+  assert.match(media, /(?:never|do not).*code-rendered.*AI footage/i);
+  assert.match(tv, /multi-shot narrative AI video/i);
 });
