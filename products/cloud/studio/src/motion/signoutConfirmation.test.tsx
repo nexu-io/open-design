@@ -746,9 +746,8 @@ it.each([false, true])('accepts audio submitted immediately after switching mode
   await expectSignout(settings, false);
 });
 
-it('guards a note without a script in the drama workbench', async () => {
-  await click(await mount(['/apps/drama-ad', '.od-wa-note-toggle']));
-  await type(await element('.od-wa-textarea-sm'));
+it('guards visual requirements without a script in the drama workbench', async () => {
+  await type(await mount(['/apps/drama-ad', '.od-wa-visual textarea']));
   await expectSignout(false, true);
 });
 
@@ -788,7 +787,7 @@ it('guards a skill reference alone', async () => {
 
 const allInputs = [
   ...editors, ...createInputs,
-  ['/apps/drama-ad', '.od-wa-textarea-sm'],
+  ['/apps/drama-ad', '.od-wa-visual textarea'],
   ['/motion', '.om-sa-composer-editor'],
   ['/create/text-to-video', '#generation-negative_prompt'],
   ['/skills/manim', '.om-skill-options input'],
@@ -823,9 +822,7 @@ async function mountInput(editor: typeof allInputs[number], desktop: boolean) {
     await waitFor(() => host.textContent?.includes('Already sent'), 'existing chat');
     return element(editor[1]);
   }
-  if (editor[1] !== '.od-wa-textarea-sm') return mount(editor, desktop);
-  await click(await mount([editor[0], '.od-wa-note-toggle'], desktop));
-  return element(editor[1]);
+  return mount(editor, desktop);
 }
 
 it.each(leakRoutes)('leaves nothing behind after a confirmed sign-out on $path $selector (desktop=$desktop)', async ({ editor, desktop }) => {
@@ -1002,15 +999,14 @@ it('keeps drama inputs on Cancel and isolates photos and delayed script imports 
   setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
   await type(await mount(createInputs[2]));
   await type(await element('.od-wa-editor-title'), 'Private title');
-  await click(await element('.od-wa-note-toggle'));
-  await type(await element('.od-wa-textarea-sm'), 'Private note');
+  await type(await element('.od-wa-visual textarea'), 'Private note');
   vi.mocked(uploadLibraryAsset).mockResolvedValueOnce(dramaPhoto());
   await chooseFile('.od-wa-product-photo input', new File(['photo'], 'private.png', { type: 'image/png' }));
   await click((await entry(false)).action);
   await click(await find('.om-dialog button', 'Cancel'));
   expect(valueOf(await element('.od-wa-editor-body'))).toBe('Work in progress');
   expect(valueOf(await element('.od-wa-editor-title'))).toBe('Private title');
-  expect(valueOf(await element('.od-wa-textarea-sm'))).toBe('Private note');
+  expect(valueOf(await element('.od-wa-visual textarea'))).toBe('Private note');
   expect(host.querySelector('img[alt="private.png"]')).toBeTruthy();
   const file = new File(['Work in progress'], 'late.txt');
   const bytes = await file.arrayBuffer();

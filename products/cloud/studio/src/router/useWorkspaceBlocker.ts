@@ -11,7 +11,7 @@ import { publicUrl } from '../utils/publicBase';
 export type WorkspaceBlockerOptions = {
   enabled: boolean;
   actingRef: RefObject<boolean>;
-  waitForSaves: () => Promise<void>;
+  waitForSaves: (targetProject: string | null, signal: AbortSignal) => Promise<void>;
   onBlockedError: (message: string | null) => void;
   onProjectChangeProceed?: (targetHref?: string) => void;
 };
@@ -98,7 +98,7 @@ export function useWorkspaceBlocker({
 
   useEffect(() => {
     if (blocker.state !== 'blocked') return;
-    let cancelled = false;
+    const controller = new AbortController();
     const attempt = ++attemptRef.current;
     const sameProject = isSameProjectAndSession(latestLocation.current, blocker.location);
     const targetKey = locationKey(blocker.location);
@@ -106,8 +106,9 @@ export function useWorkspaceBlocker({
     void (async () => {
       try {
         if (actingRef.current) throw new Error(latestTranslate.current('Switching projects. Please try again shortly.'));
-        await latestWait.current();
-        if (cancelled || attempt !== attemptRef.current) return;
+        const { pathname, search, hash } = blocker.location;
+        await latestWait.current(requestedProject(search, hash, pathname), controller.signal);
+        if (controller.signal.aborted || attempt !== attemptRef.current) return;
         latestOnError.current(null);
         const game = gameShellTarget(blocker.location);
         if (game) {
@@ -131,7 +132,7 @@ export function useWorkspaceBlocker({
         if (!sameProject) pendingProceedKey.current = targetKey;
         blocker.proceed();
       } catch (err) {
-        if (cancelled || attempt !== attemptRef.current) return;
+        if (controller.signal.aborted || attempt !== attemptRef.current) return;
         pendingProceedKey.current = null;
         blocker.reset();
         latestOnError.current(err instanceof Error ? err.message : String(err));
@@ -139,7 +140,7 @@ export function useWorkspaceBlocker({
     })();
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [blocker, actingRef]);
 

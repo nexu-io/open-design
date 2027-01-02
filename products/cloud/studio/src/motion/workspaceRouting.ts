@@ -19,6 +19,16 @@ export function requestedProject(search: string, hash: string, pathname = ''): s
   return query ?? parseProjectIdFromHash(hash) ?? (hash.startsWith('#project/') ? '' : null);
 }
 
+type LookupTarget = { projectId: string | null; sessionId: string | null };
+
+export function locationTarget({ pathname, search, hash }: Pick<Location, 'pathname' | 'search' | 'hash'> = location): LookupTarget {
+  return { projectId: requestedProject(search, hash, pathname), sessionId: new URLSearchParams(search).get('session') };
+}
+
+export function sameTarget(a: LookupTarget, b: LookupTarget) {
+  return a.projectId === b.projectId && a.sessionId === b.sessionId;
+}
+
 export type OpenedPreview = { projectId?: string; revision?: string; sessionId?: string; artifact?: SessionArtifact | null };
 export type OpeningHead = { projectId: string; revision: string };
 export type WorkspaceRoute = { sessionId: string; artifact?: SessionArtifact; openingHead?: OpeningHead };

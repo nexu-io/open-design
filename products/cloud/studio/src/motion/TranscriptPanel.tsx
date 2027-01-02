@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { DirectoryModel } from '../../../shared/provider-directory';
 import type { TranscriptDocument, TranscriptionJob } from '../../../shared/transcript';
 import { useStudioShellContext } from '../contexts/StudioContext';
@@ -17,6 +17,7 @@ import { useDockLayoutStore } from '../components/dock/dockLayoutStore';
 import { usePlayerStore } from '../player/store/playerStore';
 import { projectMediaPath } from './timelineMediaSelection';
 import { TranscriptEditor } from './TranscriptEditor';
+import { RouteBriefsContext } from './unsentContent';
 import { TranscriptWorkflowBrief } from './TranscriptWorkflowBrief';
 import { useCaptionWorkspace } from './captionWorkspace';
 import { useCaptionSurfaceActive } from './useCaptionSurfaceActive';
@@ -36,6 +37,7 @@ function TranscriptContent({ projectId, onAddToTimeline }: { projectId: string; 
   const [models, setModels] = useState<DirectoryModel[]>([]), [model, setModel] = useState(''), [language, setLanguage] = useState('auto');
   const [listing, setListing] = useState<TranscriptList>({ documents: [], jobs: [] }), [doc, setDoc] = useState<TranscriptDocument | null>(null);
   const [loading, setLoading] = useState(true), [failed, setFailed] = useState(false), [deferred, setDeferred] = useState(false), [asrDeferred, setAsrDeferred] = useState(false), [busy, setBusy] = useState(false), [dirty, setDirty] = useState(false);
+  const briefs = useContext(RouteBriefsContext);
   const [brief, setBrief] = useState(false), [briefVisited, setBriefVisited] = useState(false), [view, setView] = useState<TranscriptView>('segments');
   const [settings, setSettings] = useState(false), [editorBusy, setEditorBusy] = useState(false);
   const selection = useCaptionWorkspace(s => s.selections[projectId]);
@@ -229,7 +231,7 @@ function TranscriptContent({ projectId, onAddToTimeline }: { projectId: string; 
     </>}
     <div className="flex shrink-0 items-center border-t border-border px-2 py-1.5">
       <Popover open={brief} onOpenChange={open => { setBrief(open); if (open) setBriefVisited(true); }} side="top" align="start" aria-label={t('Translate or create versions')} keepMounted={briefVisited} className="flex max-h-[min(740px,85dvh)] w-110 max-w-[calc(100vw-2rem)] flex-col overflow-hidden p-0" trigger={<Button variant="ghost" size="xs" className="min-w-0 max-w-full" disabled={disabled || dirty}><RiGlobalLine size={14} /><span className="truncate">{t('Translate or create versions')}</span><RiArrowRightSLine size={14} /></Button>}>
-        <TranscriptWorkflowBrief key={projectId} projectId={projectId} transcript={doc} sourcePaths={sources.map(s => s.path)} />
+        <TranscriptWorkflowBrief key={`${briefs?.epoch}:${projectId}`} projectId={projectId} transcript={doc} sourcePaths={sources.map(s => s.path)} />
       </Popover>
     </div>
   </section>;

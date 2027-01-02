@@ -21,7 +21,9 @@ import { isCloudFeatureEnabled, useCloudFeatureEnabled } from '../utils/cloudFea
 import { gameShellEnabled } from '../utils/gameShell';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { parseProjectIdFromHash } from '../utils/projectRouting';
-import type { WorkspaceRoute } from './workspaceRouting';
+import { getStudioSaveSnapshot, subscribeStudioSaves, type StudioSaveSnapshot } from '../utils/studioSaveState';
+import { MotionLoading } from './MotionLoading';
+import { locationTarget, projectHref, sameTarget, sessionHref, type WorkspaceRoute } from './workspaceRouting';
 import isMobile from 'ismobilejs';
 import { Button } from 'open-design-ui/button';
 import type { SkillCategory } from './skillCategories';
@@ -127,12 +129,13 @@ export { useWorkspaceChrome, useOptionalWorkspaceChrome, type EditorGuard } from
 const AUTO_RESUME_RETRY_DELAYS_MS = [1_000, 3_000, 6_000] as const;
 
 type WorkspaceFrameProps = {
+  switchingProject?: boolean;
   children: ReactNode; waitForSaves: () => Promise<void>; projectId?: string; sessionId?: string; blocked?: boolean; message?: string; saveState?: string; onLibraryClose?: () => void; onNavigate?: (targetHref?: string, opened?: WorkspaceRoute) => void; onInvalidProject?: (projectId: string) => void;
 };
 
 function WorkspaceBriefs({ epoch, children }: { epoch: number; children: ReactNode }) {
   const briefs = useMemo<RouteBriefs>(() => ({ epoch }), [epoch]);
-  useUnsentContent(() => Boolean(briefs.odi));
+  useUnsentContent(() => Boolean(briefs.odi || briefs.captions?.size || briefs.reviews?.size || briefs.workflows?.size));
   return <RouteBriefsContext.Provider value={briefs}>{children}</RouteBriefsContext.Provider>;
 }
 
@@ -142,7 +145,7 @@ export function WorkspaceFrame(props: WorkspaceFrameProps) {
   return inRouter ? frame : <StudioRouterProvider>{frame}</StudioRouterProvider>;
 }
 
-function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blocked = false, message = '', saveState = '', onLibraryClose, onNavigate, onInvalidProject }: WorkspaceFrameProps) {
+function WorkspaceFrameInner({ children, switchingProject = false, waitForSaves, projectId, sessionId, blocked = false, message = '', saveState = '', onLibraryClose, onNavigate, onInvalidProject }: WorkspaceFrameProps) {
   const { t, locale } = useI18n();
   const cloudDiskless = useCloudDisklessMode();
   const localAgentsEnabled = useCloudFeatureEnabled('localAgents');
@@ -339,15 +342,67 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   const handleBlockedError = useCallback((errorMessage: string | null) => {
     setBlockerError(errorMessage ? { message: errorMessage } : null);
   }, []);
+  const reportedFailure = useRef<StudioSaveSnapshot | null>(null);
+  const waitForProjectChange = useCallback((signal: AbortSignal) => new Promise<void>((resolve, reject) => {
+    if (!projectId) return resolve();
+    let unsubscribe: (() => void) | undefined;
+    let finished = false;
+    const cleanup = () => {
+      finished = true;
+      unsubscribe?.();
+      window.clearTimeout(timeout);
+      signal.removeEventListener('abort', cancel);
+    };
+    const cancel = () => { cleanup(); resolve(); };
+    const fail = () => {
+      if (finished) return;
+      cleanup();
+      // Report a rolled-back edit once without clearing the Not saved badge.
+      reportedFailure.current = getStudioSaveSnapshot(projectId);
+      reject(new Error(t('Changes could not be saved. Check the connection and project before continuing.')));
+    };
+    // Release only the navigation guard on timeout, leaving the writer alive.
+    const timeout = window.setTimeout(fail, 15_000);
+    signal.addEventListener('abort', cancel);
+    const checkProjectSaves = () => {
+      if (finished) return;
+      const snapshot = getStudioSaveSnapshot(projectId);
+      if (snapshot.pending) {
+        unsubscribe ??= subscribeStudioSaves(checkProjectSaves);
+        return;
+      }
+      if (snapshot.failed && snapshot !== reportedFailure.current) return fail();
+      cleanup();
+      resolve();
+    };
+    void beforeViewChange().then(checkProjectSaves, fail);
+  }), [projectId, beforeViewChange, t]);
   useWorkspaceBlocker({
     enabled: Boolean(onNavigate),
     actingRef: workspace.actingRef ?? fallbackActingRef,
-    waitForSaves: beforeViewChange,
+    waitForSaves: (target, signal) => projectId && target && target !== projectId
+      ? waitForProjectChange(signal) : beforeViewChange(),
     onBlockedError: handleBlockedError,
     onProjectChangeProceed: onNavigate,
   });
   const navigationError = blockerError ?? workspace.navigationError;
   const navigationToast = useToast();
+  const { showToast: showNavigationToast } = navigationToast;
+  useEffect(() => {
+    if (!switchingProject || !projectId || !onNavigate) return;
+    const target = locationTarget();
+    const controller = new AbortController();
+    const current = () => !controller.signal.aborted && sameTarget(locationTarget(), target);
+    void waitForProjectChange(controller.signal).then(() => {
+      if (current()) onNavigate(location.href);
+    }, error => {
+      if (!current()) return;
+      const previous = sessionId ? sessionHref(sessionId, projectId) : projectHref(projectId);
+      writeWorkspaceHistory(preservePresentation(previous, location.search), true);
+      showNavigationToast(error.message, 'error', 'feedback');
+    });
+    return () => controller.abort();
+  }, [switchingProject, routerLocation, projectId, sessionId, waitForProjectChange, onNavigate, showNavigationToast]);
   useEffect(() => {
     if (!navigationError) return;
     const id = navigationToast.showToast(navigationError.message, 'error', 'feedback');
@@ -411,7 +466,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
   }, [projectId, sessionId, settings, page, assetsOpen, skillsOpen, templatesPage, standaloneMcp]);
   const editorActive = editorRoute && !connectionsOpen;
   const mobileEditorGate = phone && mobileViewport && editorRoute && !hostChrome;
-  const desktopEditorVisible = editorRoute && !mobileEditorGate;
+  const desktopEditorVisible = editorRoute && !mobileEditorGate && !switchingProject;
   const motionTemplatesOpen = page.motion && !templatesPage && !settings;
   const previousOperationError = useRef('');
   useEffect(() => {
@@ -1422,6 +1477,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
     <V2RouteContext.Provider value={v2RouteContextValue}>
     <WorkspaceChromeContext.Provider value={value}>
     <SignoutConfirmation>
+    <WorkspaceBriefs epoch={draftBoundary.assetLibraryEpoch}>
     {cloudWeb && <WorkspaceGoogleOneTap
       bfBannerVisible={bfBannerVisible} hostChrome={hostChrome}
       stayOnPage={() => Boolean(editorActive || page.assetAccess || page.motion || page.shortDrama || page.gameId || page.superAgent || page.studio || page.designScene || page.designProject || page.specialty || page.cinemaLanding || page.scenario || page.scenarioHub || page.workflowApps || (page.explore && hasPreservedUnsavedDraft(null, readAuthPendingDraft())))}
@@ -1527,6 +1583,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
       {showProjectNavigation && !narrow && editorRoute && <div id="om-project-navigation" className="om-project-navigation om-collapsible" data-collapsed={!sidebarOpen || navigationCollapsed} aria-hidden={!sidebarOpen || navigationCollapsed} inert={!sidebarOpen || navigationCollapsed}>
         <WorkspaceSidebar archives={archives} currentId={projectId} close={() => setSidebarOpen(false)} query={projectQuery} setQuery={setProjectQuery} openSettings={openSettings} openTemplates={openMotionTemplates} />
       </div>}
+      {switchingProject && editorRoute && <MotionLoading label={t('Saving…')} />}
       <div className="motion-workspace-content" hidden={!desktopEditorVisible} aria-hidden={!desktopEditorVisible} inert={!desktopEditorVisible}>
         {visibleNotice && (agentLockNotice ? (
           <div key={noticeKey} className="motion-agent-lock-notice">
@@ -1555,7 +1612,6 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         <SessionHeaderActions settings={settings} openSettings={openSettings} trackingPage={navTrackingPage} onOpenMcp={gamePreviewHeader ? () => openPage('mcp') : undefined} />
       ) : null}>
       <MediaTabsHost.Provider value={mediaTabsHost}>
-      <WorkspaceBriefs epoch={draftBoundary.assetLibraryEpoch}>
       {checkingLogin ? <RouteLoadingFallback /> : <RouteViewport
         page={settings && lastAgentChat.current ? { ...page, superAgentChat: lastAgentChat.current } : page}
         routeTransitionPending={routeTransitionPending}
@@ -1606,7 +1662,6 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         selectAssetRoute={selectAssetRoute}
         onNotify={appNavProps.onNotify}
       />}
-      </WorkspaceBriefs>
       </MediaTabsHost.Provider>
       </SessionActionsContext.Provider>
       <OverlayLayer {...overlaySharedProps} placement="in-workspace" />
@@ -1634,6 +1689,7 @@ function WorkspaceFrameInner({ children, waitForSaves, projectId, sessionId, blo
         </Suspense>
       </OptionalModalErrorBoundary>
     )}
+    </WorkspaceBriefs>
   </SignoutConfirmation>
   </WorkspaceChromeContext.Provider>
   </V2RouteContext.Provider>

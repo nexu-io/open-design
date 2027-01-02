@@ -161,12 +161,13 @@ export function useEditorAssetReadiness({
   // The file tree belongs to this project. Each panel owns readiness of its own contents.
   const blocking = !suppress && !skipped && !fileTreeLoaded;
 
-  useEffect(() => {
-    usePlayerStore.getState().setEditorInputLocked(blocking);
+  // Global editor shortcuts can still receive key events outside an inert viewer.
+  useLayoutEffect(() => {
+    usePlayerStore.getState().setEditorInputLocked(blocking || !active);
     return () => {
       usePlayerStore.getState().setEditorInputLocked(false);
     };
-  }, [blocking]);
+  }, [active, blocking]);
 
   const skip = useCallback(() => {
     usePlayerStore.getState().skipAssetReadiness();

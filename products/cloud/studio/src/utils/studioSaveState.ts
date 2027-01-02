@@ -93,6 +93,28 @@ export function clearStudioSaveFailures(projectId: string) {
     if (state.snapshot.failed) state.snapshot = { ...state.snapshot, failed: false };
   });
 }
+// A rejected transform has no bytes to save. Return its original error to the panel.
+export class RejectedStudioTransform extends Error {}
+
+// Cover queued work and source reads. Only the file writer can confirm a save:
+// a successful preparation can also be a no-op.
+export async function trackStudioProjectMutation<T>(projectId: string, path: string, run: () => Promise<T>): Promise<T> {
+  update(projectId, state => { state.snapshot = { ...state.snapshot, pending: state.snapshot.pending + 1 }; });
+  let failed = false;
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof RejectedStudioTransform) throw error.cause;
+    failed = !wasDiscardedStudioEdit(error);
+    throw error;
+  } finally {
+    update(projectId, state => {
+      if (failed) state.failures.add(path);
+      state.snapshot = { ...state.snapshot, pending: state.snapshot.pending - 1, failed: state.failures.size > 0 };
+    });
+  }
+}
+
 export async function trackStudioProjectSave<T>(
   projectId: string,
   path: string,

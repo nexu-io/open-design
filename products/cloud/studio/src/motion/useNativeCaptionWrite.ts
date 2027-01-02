@@ -10,12 +10,13 @@ export function useNativeCaptionWrite() {
   latest.current = shell;
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const disabled = Boolean(shell.writeBlockedReason) || shell.renderQueue.isRendering;
-  async function write(input: StudioCaptionEdit) {
+  async function write(input: StudioCaptionEdit, onProjected?: () => void) {
     if (disabled) return false;
     const { projectId } = shell, compositionPath = shell.activeCompPath || 'index.html';
     const current = () => mounted.current && latest.current.projectId === projectId && (latest.current.activeCompPath || 'index.html') === compositionPath;
     try {
       await editStudioCaptions(shell, input, trackId => {
+        onProjected?.();
         if (!current()) return;
         useCaptionWorkspace.getState().open(projectId, { compositionPath, mode: 'style', trackId, selectClip: true });
         shell.showToast(t(input.textKind === 'text' ? 'Text added to the timeline' : 'Captions added to the video'), 'info');

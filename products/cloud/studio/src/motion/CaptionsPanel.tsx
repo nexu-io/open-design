@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useContext, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { DEFAULT_CAPTION_SETTINGS, type CaptionSettings } from '../../../shared/caption-style';
 import type { TranscriptDocument } from '../../../shared/transcript';
 import { Button } from 'open-design-ui/button';
@@ -7,6 +7,7 @@ import { Select } from '../components/ui/Select';
 import { Skeleton } from '../components/ui/Skeleton';
 import { Checkbox } from '../components/ui/Checkbox';
 import { AutoCaptionsPanel } from './AutoCaptionsPanel';
+import { RouteBriefsContext } from './unsentContent';
 import { ManualTextPanel } from './ManualTextPanel';
 import { CaptionAppearance } from './CaptionAppearance';
 import { useI18n } from '../i18n/I18n';
@@ -25,9 +26,13 @@ import { RiClosedCaptioningLine, RiFileTextLine, RiText } from 'open-design-ui/i
 
 export function CaptionsPanel() {
   const { projectId, activeCompPath } = useStudioShellContext();
-  return <CaptionControls key={`${projectId}:${activeCompPath}`} />;
+  const briefs = useContext(RouteBriefsContext);
+  const key = JSON.stringify([projectId, activeCompPath || 'index.html']);
+  return <CaptionControls key={`${briefs?.epoch}:${key}`} draftKey={key} />;
 }
-function CaptionControls() {
+function CaptionControls({ draftKey }: { draftKey: string }) {
+  const briefs = useContext(RouteBriefsContext);
+  const [restored] = useState(() => briefs?.captions?.has(draftKey) ?? false);
   const { t } = useI18n(), shell = useStudioShellContext(), files = useFileManagerContext();
   const visible = useCaptionSurfaceActive('captions');
   const transcriptServiceAvailable = useTranscriptServiceAvailable();
@@ -35,10 +40,10 @@ function CaptionControls() {
   const { tracks, loading, failed, refresh, change, disabled } = useCaptionTracks(visible, refreshKey);
   const selection = useCaptionWorkspace(s => s.selections[shell.projectId]);
   const request = useCaptionWorkspace(s => s.requests[shell.projectId]);
-  const appliedRequest = useRef(0), pendingTrack = useRef<string | undefined>(undefined), pendingClip = useRef<string | undefined>(undefined);
+  const appliedRequest = useRef(restored ? request?.nonce : 0), pendingTrack = useRef<string | undefined>(undefined), pendingClip = useRef<string | undefined>(undefined);
   const epoch = useCaptionWorkspace(s => s.epoch);
-  const [mode, setMode] = useState<'auto' | 'manual' | 'style'>(() => transcriptServiceAvailable ? 'auto' : 'manual');
-  const initialMode = useRef(false);
+  const [mode, setMode] = useState<'auto' | 'manual' | 'style'>(() => !restored && transcriptServiceAvailable ? 'auto' : 'manual');
+  const initialMode = useRef(restored);
   const manualForClip = useRef(false);
   const chooseMode = (next: typeof mode) => {
     // A newer user action supersedes selection waiting for a created clip to load.
@@ -142,7 +147,7 @@ function CaptionControls() {
       {modeTabs.map(([item, label]) => <Button key={item} size="xs" role="tab" aria-selected={mode === item} variant={mode === item ? 'secondary' : 'ghost'} onClick={() => chooseMode(item)}>{t(label)}</Button>)}
     </div>
     {transcriptServiceAvailable && <div className={mode === 'auto' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}><AutoCaptionsPanel visible={mode === 'auto'} /></div>}
-    {mode === 'manual' ? <ManualTextPanel kind="caption" allowSubtitleImport={!transcriptServiceAvailable} /> : mode === 'style' ? <>
+    {mode === 'manual' ? <ManualTextPanel kind="caption" draftKey={draftKey} allowSubtitleImport={!transcriptServiceAvailable} /> : mode === 'style' ? <>
     {(tracks.length > 0 || documents.length > 0 || loading || failed) && <div className="flex shrink-0 flex-col items-stretch gap-2 border-b border-border px-3 py-2 @min-[300px]:flex-row @min-[300px]:items-center" data-testid="caption-track-bar">
       <span className="text-step-11 font-medium text-text-2">{t('Caption track')}</span>
       <Select className="min-w-0 flex-1" label={t('Caption track')} value={current?.id || 'new'} disabled={blocked || loading || failed || (!tracks.length && !documents.length)} options={[...tracks.map(track => ({ value: track.id, label: `${captionTrackCode(track, tracks, timelineElements)} · ${captionTrackText(track, timelineElements) || t(track.label)}`, description: t('{count} caption cues', { count: track.cueCount }) })), ...(documents.length ? [{ value: 'new', label: t('Create from transcript') }] : [])]} onCommit={value => { pendingTrack.current = undefined; setTarget(value); if (value !== 'new') setSource(value); }} />

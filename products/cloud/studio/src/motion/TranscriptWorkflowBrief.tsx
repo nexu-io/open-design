@@ -1,5 +1,5 @@
 import { subtitleLanguages } from '../../../shared/subtitle-languages';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import type { TranscriptDocument } from '../../../shared/transcript';
 import { transcriptWorkflowPrompt } from '../../../shared/transcript-workflow';
 import { defaultPlatformExportTarget, platformExportTargets, type PlatformExportTarget } from '../../../shared/platform-export';
@@ -8,20 +8,38 @@ import { useStudioShellContext } from '../contexts/StudioContext';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
 import { RemixIcon } from '../icons/RemixIcons';
+import { RouteBriefsContext } from './unsentContent';
 import { useIntegrationInfo } from './useIntegrationInfo';
 import { SettingsError, SettingsLoading } from './settingsPrimitives';
 import { RiArrowDownSLine, RiArrowRightSLine, RiCheckLine, RiCheckboxCircleLine, RiClosedCaptioningLine, RiFileCopyLine, RiFileVideoLine, RiGlobalLine, RiScissorsCutLine, RiSettings3Line, RiSlideshowLine, RiVoiceprintLine, RiVolumeUpLine } from 'open-design-ui/icons';
 
 
 
+export type WorkflowDraft = {
+  platforms?: PlatformExportTarget[]; languages: string[]; goal: 'highlights' | 'adapt';
+  links: string; otherPlatforms: string; otherLanguages: string; notes: string;
+};
+
 export function TranscriptWorkflowBrief({ projectId, sourcePaths, transcript }: { projectId: string; sourcePaths: string[]; transcript: TranscriptDocument | null }) {
   const { t, locale } = useI18n(), shell = useStudioShellContext();
   const { info, failed, retry, retrying } = useIntegrationInfo();
-  const [platforms, setPlatforms] = useState<PlatformExportTarget[]>(() => [defaultPlatformExportTarget(locale)]);
-  const [languages, setLanguages] = useState<string[]>([]);
-  const [links, setLinks] = useState(''), [otherPlatforms, setOtherPlatforms] = useState(''), [otherLanguages, setOtherLanguages] = useState(''), [notes, setNotes] = useState('');
-  const [goal, setGoal] = useState<'highlights' | 'adapt'>('highlights'), [busy, setBusy] = useState(false), [manual, setManual] = useState('');
-  const [more, setMore] = useState(false);
+  const briefs = useContext(RouteBriefsContext);
+  const [restored] = useState(() => briefs?.workflows?.get(projectId));
+  const defaultPlatform = defaultPlatformExportTarget(locale);
+  const [selection, setSelection] = useState(restored?.platforms);
+  const chosenPlatforms = selection?.length === 1 && selection[0] === defaultPlatform ? undefined : selection;
+  const platforms = useMemo(() => chosenPlatforms ?? [defaultPlatform], [chosenPlatforms, defaultPlatform]);
+  const [languages, setLanguages] = useState<string[]>(restored?.languages ?? []);
+  const [links, setLinks] = useState(restored?.links ?? ''), [notes, setNotes] = useState(restored?.notes ?? '');
+  const [otherPlatforms, setOtherPlatforms] = useState(restored?.otherPlatforms ?? ''), [otherLanguages, setOtherLanguages] = useState(restored?.otherLanguages ?? '');
+  const [goal, setGoal] = useState<'highlights' | 'adapt'>(restored?.goal ?? 'highlights'), [busy, setBusy] = useState(false), [manual, setManual] = useState('');
+  const [more, setMore] = useState(Boolean(restored?.links || restored?.notes || restored?.otherPlatforms || restored?.otherLanguages));
+  useEffect(() => {
+    if (!briefs) return;
+    if (links || notes || otherPlatforms || otherLanguages || goal !== 'highlights' || languages.length || chosenPlatforms) {
+      (briefs.workflows ??= new Map()).set(projectId, { links, notes, otherPlatforms, otherLanguages, goal, platforms: chosenPlatforms, languages });
+    } else briefs.workflows?.delete(projectId);
+  }, [briefs, projectId, links, notes, otherPlatforms, otherLanguages, goal, chosenPlatforms, languages]);
   const alive = useRef(true), lock = useRef(false);
   const sourceIdentity = JSON.stringify(sourcePaths);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
@@ -36,7 +54,7 @@ export function TranscriptWorkflowBrief({ projectId, sourcePaths, transcript }: 
     ? <textarea className="om-field w-full resize-y text-step-12" aria-label={t(label)} disabled={busy} value={value} rows={2} maxLength={3000} onChange={event => change(event.target.value)} />
     : <Input size="small" className="w-full" aria-label={t(label)} disabled={busy} value={value} maxLength={500} onChange={event => change(event.target.value)} />}</label>;
   function togglePlatform(id: PlatformExportTarget) {
-    setPlatforms(current => current.includes(id) ? current.filter(value => value !== id) : [...current, id]);
+    setSelection(platforms.includes(id) ? platforms.filter(value => value !== id) : [...platforms, id]);
   }
   async function copy() {
     if (!info || lock.current || !targets) return; lock.current = true; setBusy(true);
