@@ -92,6 +92,8 @@ export async function requestSeoDraft(
   for (let attempt = 0; attempt < 2; attempt++) {
     const requestBody = fitRequest(user.textExcerpt, textExcerpt => JSON.stringify({
       model, provider_id: provider || undefined, response_format: responseFormat, max_tokens: 4096,
+      reasoning_effort: 'none',
+      temperature: 0,
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: JSON.stringify({ ...user, textExcerpt }) },
