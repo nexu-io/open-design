@@ -379,7 +379,8 @@ export function useDraftRecovery(
     const offChanged = subscribeAccountChanged(attempt);
     const offDraft = subscribeRejectedDraftReady(attempt);
     return () => { offBound(); offChanged(); offDraft(); };
-  }, [active, scope, ownerEpoch]);
+    // A new waiting draft needs a listener for the verification running now.
+  }, [active, scope, ownerEpoch, publication]);
   useEffect(() => { restore(ownerEpoch); }, [active, seed, scope, ownerEpoch, publication]);
   return publication;
 }
