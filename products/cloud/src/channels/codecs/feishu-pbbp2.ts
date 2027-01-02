@@ -74,7 +74,7 @@ function encodeVarintField(fieldNumber: number, value: bigint): Uint8Array {
   return out;
 }
 
-function concatBytes(chunks: readonly Uint8Array[]): Uint8Array {
+function concatBytes(chunks: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
   let total = 0;
   for (const chunk of chunks) total += chunk.byteLength;
   const out = new Uint8Array(total);
@@ -93,7 +93,7 @@ function encodeHeader(header: Pbbp2Header): Uint8Array {
   return concatBytes(parts);
 }
 
-export function encodePbbp2Frame(frame: Pbbp2Frame): Uint8Array {
+export function encodePbbp2Frame(frame: Pbbp2Frame): Uint8Array<ArrayBuffer> {
   const parts: Uint8Array[] = [];
   if (frame.seqId !== 0n) parts.push(encodeVarintField(1, frame.seqId));
   if (frame.logId !== 0n) parts.push(encodeVarintField(2, frame.logId));

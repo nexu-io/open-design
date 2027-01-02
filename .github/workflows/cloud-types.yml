@@ -1,0 +1,93 @@
+name: cloud-types
+
+# Runs TypeScript 5.9.3 (what products/cloud uses) and 7 (what the root uses) side by side.
+# Advisory: it is not a required check. Once both have agreed for a few days, 7 can replace 5.9.3 here.
+on:
+  push:
+    branches: [next]
+    paths: ["products/cloud/**", ".github/workflows/cloud-types.yml"]
+  pull_request:
+    branches: [next]
+    paths: ["products/cloud/**", ".github/workflows/cloud-types.yml"]
+
+permissions: {}
+
+concurrency:
+  group: cloud-types-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  types:
+    name: Cloud types (advisory)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+        working-directory: products/cloud
+    env:
+      CONFIGS: >-
+        studio/tsconfig.json tsconfig.backend.json tsconfig.cloud.json mcp-ui/tsconfig.json
+        packages/game/tsconfig.json packages/opentv-studio/web/tsconfig.json
+        packages/opendesign-share-web/tsconfig.json packages/workflow-apps-web/tsconfig.json
+        services/opentv-api/deploy/tsconfig.json services/opendesign-api/tsconfig.tests.json
+        services/workflow-apps-api/tsconfig.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: products/cloud/.node-version
+          package-manager-cache: false
+      - name: Install both compilers and the packages they check
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ts7" --no-audit --no-fund "typescript@$(jq -r .devDependencies.typescript ../../package.json)"
+          printf '%s\n' . packages/{game,opentv-studio,opendesign-share-web,workflow-apps-web} services/{opentv-api,opendesign-api,workflow-apps-api} |
+            xargs -P 4 -I{} npm ci --prefix {} --ignore-scripts --no-audit --no-fund --loglevel error
+          node packages/game/src/locales/plugin.ts
+      - name: Type-check with both versions
+        run: |
+          mkdir "$RUNNER_TEMP/out"
+          check() { # <5|7> <tree> <config>
+            log="$RUNNER_TEMP/out/$1-$2-${3//\//_}"
+            tsc=node_modules/typescript/bin/tsc
+            if [ "$1" = 7 ]; then tsc=$RUNNER_TEMP/ts7/$tsc; fi
+            start=$(date +%s%N)
+            (cd "$([ "$2" = head ] && echo . || echo "$RUNNER_TEMP/base/products/cloud")" && node "$tsc" -p "$3" --noEmit --pretty false) > "$log" 2>&1 ||
+              grep -q 'error TS' "$log" || echo "$3(1,1): error TS0: TypeScript $1 crashed on $2" >> "$log"
+            echo $((($(date +%s%N) - start) / 1000000)) > "$log.ms"
+          }
+          export -f check
+          for config in $CONFIGS; do echo "7 head $config"; done | xargs -P 2 -L 1 bash -c 'check "$@"' _
+          for config in $CONFIGS; do echo "5 head $config"; done | xargs -P 3 -L 1 bash -c 'check "$@"' _
+          # Without the private SDKs some files never type-check here, so errors are compared with the base.
+          git worktree add --quiet --detach "$RUNNER_TEMP/base" HEAD^1
+          find . -maxdepth 3 -name node_modules -prune | while read -r dir; do ln -s "$PWD/$dir" "$RUNNER_TEMP/base/products/cloud/$dir"; done
+          (cd "$RUNNER_TEMP/base/products/cloud" && node packages/game/src/locales/plugin.ts)
+          for config in $CONFIGS; do echo "7 base $config"; done | xargs -P 2 -L 1 bash -c 'check "$@"' _
+      - name: Report
+        run: |
+          cd "$RUNNER_TEMP/out"
+          errors() { grep -E '^([^ ].*)?error TS' "$1" | sort -u || true; }
+          lines() { errors "$1" | sed -E 's/,[0-9]+\): error.*/)/' | sort -u; }     # file(line
+          files() { errors "$1" | sed -E 's/\([0-9]+,.*//' | sort -u; }
+          texts() { errors "$1" | sed -E 's/\([0-9]+,[0-9]+\)//' | sort -u; }        # file: message
+          {
+            echo '| Config | 5.9.3 | 7 | Versions agree | Not compared | New errors |'
+            echo '| --- | --- | --- | --- | --- | --- |'
+            for config in $CONFIGS; do
+              f=${config//\//_}
+              # Files that already fail on the base (mostly for missing SDK types) say nothing about the versions.
+              files "7-base-$f" | sed 's/$/(/' > known
+              differ=$(diff <(lines "5-head-$f" | grep -vFf known) <(lines "7-head-$f" | grep -vFf known) | grep '^[<>]' || true)
+              added=$(comm -13 <(texts "7-base-$f") <(texts "7-head-$f"))
+              echo "| $config | $(cat "5-head-$f.ms") ms | $(cat "7-head-$f.ms") ms | $([ -z "$differ" ] && echo yes || echo NO) | $(wc -l < known) files | $(printf %s "$added" | grep -c . || true) |"
+              printf '%s\n' "$differ" "$added" | grep . >> details || true
+            done
+            if [ -s details ]; then printf '\n```\n'; head -c 60000 details; echo '```'; fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          [ ! -s details ]
