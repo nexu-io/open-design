@@ -120,13 +120,6 @@ export function SidebarUpgradeCard({
   const ready = readiness === 'ready';
   const isYearEndActive = campaign && ready;
 
-  const pricingHref = (persistAuthContext = false) => {
-    const context = { studioId: 'sidebar', campaign: isYearEndActive, neutral: !ready, persistAuthContext };
-    return handoff
-      ? campaignPricingHref(locale, source, entryId, true, { ...hostedPricingBinding(account), ...context })
-      : campaignPricingUrl(locale, source, entryId, { ...context, modality: 'all', account });
-  };
-
   // Annual-first strategy:
   // 1) Non-annual users (Guest/Free or monthly paid plans) -> unified upgrade/switch to Annual.
   // 2) Existing annual lower-tier subscribers -> upgrade to the next higher Annual tier.
@@ -137,6 +130,18 @@ export function SidebarUpgradeCard({
   const routeCtx = useV2RouteContext({ page: mapCreativePageToV2Page(trackingPage) });
   // Touchpoint 04: the offer each strategy recommends — the next annual tier, or annual on the current/entry tier.
   const targetTier: YearEndTargetTier | undefined = strategy === 'annual-max' ? 'ultra' : strategy === 'annual-pro' ? 'max' : strategy === 'annual-low' ? 'pro' : undefined;
+  const currentAnnualPlan = normalizedPlan === 'plus' || normalizedPlan === 'pro' || normalizedPlan === 'max' || normalizedPlan === 'ultra'
+    ? normalizedPlan : undefined;
+  const selection = ready && strategy !== 'non-annual-free'
+    ? { recommendedPlan: targetTier ?? currentAnnualPlan, billingCycle: 'yearly' as const }
+    : {};
+  const pricingHref = (persistAuthContext = false) => {
+    const context = { ...selection, studioId: 'sidebar', campaign: isYearEndActive, neutral: !ready, persistAuthContext };
+    return handoff
+      ? campaignPricingHref(locale, source, entryId, true, { ...hostedPricingBinding(account), ...context })
+      : campaignPricingUrl(locale, source, entryId, { ...context, modality: 'all', account });
+  };
+
   const yearEnd = ready
     ? { ...yearEndFields('ye_04', { account, campaign, targetTier, targetInterval: 'year' }), offer_variant: STRATEGY_VARIANT[strategy] }
     : yearEndFields('ye_04', { account, campaign: false });
@@ -274,7 +279,7 @@ export function SidebarUpgradeCard({
     if (cloudWeb) report('landing_pricing');
     else routeUpgradeClick(event, source, clickedEntryId, {
       signedIn: readiness === 'reauth' ? false : undefined,
-      context: { studioId: 'sidebar', modality: 'all', ...readActiveTemplateAttribution() },
+      context: { studioId: 'sidebar', modality: 'all', ...readActiveTemplateAttribution(), ...selection },
       report,
     });
     // The next visible entry receives its own exposure and click id.
