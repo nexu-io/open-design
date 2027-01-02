@@ -19,7 +19,7 @@ export function cleanBriefForSave(fields: readonly ScenarioBriefField[], values:
   return cleaned;
 }
 
-function sameValue(a: string | string[] | undefined, b: string | string[] | undefined) {
+export function sameValue(a: string | string[] | undefined, b: string | string[] | undefined) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 

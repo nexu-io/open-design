@@ -10,7 +10,7 @@ import {
 } from '../../../shared/scenarios';
 import type { IterationOutput, ScenarioCommand, ScenarioRun, ScenarioStepState } from '../../../shared/scenario-runs';
 import { ScenarioApiError, scenarioClient, scenarioRequest } from './scenarioClient';
-import { briefChanges, lostResponse } from './useBriefAutosave';
+import { briefChanges, lostResponse, sameValue } from './useBriefAutosave';
 import type { BriefSaveRef, ScenarioEdits, ScenarioRunApi } from './stepContract';
 import type { useToast } from '../hooks/useToast';
 
@@ -184,7 +184,8 @@ async function sendCommand<T>(
     const lost = edit.retry && 'requestId' in edit.retry ? edit.retry : undefined;
     if (lost) await readCurrent?.();
     const run = draft.run;
-    const saved = lost && run.steps[String(args.stepId)].iterations.find(item => item.requestId === lost.requestId);
+    const step = run.steps[String(args.stepId)];
+    const saved = lost && step.iterations.find(item => item.requestId === lost.requestId);
     if (saved) {
       if (edit.retry === lost) {
         edit.retry = undefined;
@@ -192,13 +193,21 @@ async function sendCommand<T>(
       }
       return { run, iteration: saved } as T;
     }
+    // Autosave had confirmed these fields before the version was sent. Any later change is another editor's.
+    if (lost && (step.activeIterationId !== lost.activeIterationId || Object.entries(lost.values).some(([id, value]) =>
+      !sameValue(run.brief[id], lost.base[id]) && !sameValue(run.brief[id], value)))) {
+      // The local text stays visible. Another click then saves it over what this conflict reported.
+      edit.retry = { ...lost, base: run.brief, activeIterationId: step.activeIterationId };
+      throw new ScenarioApiError('SCENARIO_CONFLICT', 'Brief changed elsewhere');
+    }
     // A retry owns only edited fields. A fresh snapshot also includes form defaults.
     const values = lost
-      ? { ...run.brief, ...briefChanges(versionBase ?? {}, lost.values, run.brief) }
+      ? { ...run.brief, ...lost.values }
       : { ...brief.values, ...run.brief };
     const outputs = iteration.outputs?.map(output => output === brief ? { ...brief, values } : output);
     args = { ...args, iteration: { ...iteration, outputs } };
   }
+  const confirmed = draft.run;
   const revision = draft.run?.revision ?? 0;
   const retain = RETAIN_REQUEST.has(command);
   const providedId = retain && typeof args.requestId === 'string' ? args.requestId : undefined;
@@ -290,7 +299,10 @@ async function sendCommand<T>(
       if (edit.versionBase === versionBase) {
         // Only fields edited here belong to the retry, even though a version stores the full form.
         const values = briefChanges({ ...brief.values, ...versionBase }, brief.values);
-        edit.retry = { requestId: request.requestId, values };
+        edit.retry = {
+          requestId: request.requestId, values, base: confirmed?.brief ?? {},
+          activeIterationId: confirmed?.steps[String(args.stepId)].activeIterationId,
+        };
       }
     }
     if (command === 'update_brief' && lostResponse(error)) {

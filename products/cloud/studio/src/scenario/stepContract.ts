@@ -23,7 +23,7 @@ export type BriefEdit = {
   base: Partial<ScenarioRun['brief']>;
   versionBase?: Partial<ScenarioRun['brief']>;
   retry?:
-    | { requestId: string; values: ScenarioRun['brief'] }
+    | { requestId: string; values: ScenarioRun['brief']; base: ScenarioRun['brief']; activeIterationId?: string | null }
     | { restoreId: string; values: ScenarioRun['brief'] };
   unanswered?: { revision: number; values: ScenarioRun['brief'] };
   conflict?: Error;
