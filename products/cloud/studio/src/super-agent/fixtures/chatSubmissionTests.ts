@@ -449,6 +449,8 @@ export function registerChatSubmissionTests(
 
   const incomplete = (activeWorkspace?: unknown) => () =>
     Response.json({ authenticated: true, user: { id: 'first' }, activeWorkspace });
+  const malformed = (user: unknown) => () =>
+    Response.json({ authenticated: true, user, activeWorkspace: { id: 'shared' } });
   const offline = () => { throw new TypeError('Offline'); };
   const unreadableSummary = () => new Response('{');
   const pendingLookups = [
@@ -457,6 +459,11 @@ export function registerChatSubmissionTests(
     { scenario: 'null workspace', sequence: [incomplete(null)] },
     { scenario: 'empty workspace', sequence: [incomplete({})] },
     { scenario: 'empty workspace id', sequence: [incomplete({ id: '' })] },
+    { scenario: 'blank workspace id', sequence: [incomplete({ id: ' ' })] },
+    { scenario: 'missing user id', sequence: [malformed({})] },
+    { scenario: 'null user id', sequence: [malformed({ id: null })] },
+    { scenario: 'empty user id', sequence: [malformed({ id: '' })] },
+    { scenario: 'malformed between reads', sequence: [offline, malformed({ id: ' ' }), incomplete({ id: ' ' }), malformed({})] },
     { scenario: 'unreadable then incomplete', sequence: [unreadableSummary, incomplete(), offline, incomplete({})] },
     { scenario: 'offline then incomplete', sequence: [offline, incomplete(null), unreadableSummary, incomplete()] },
     { scenario: 'incomplete then offline', sequence: [incomplete({}), offline, incomplete(null), unreadableSummary] },
