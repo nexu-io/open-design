@@ -854,12 +854,12 @@ interface ConsentPermissionGroup {
   detail: string;
 }
 
-function summarizeConsentScopes(scopes: readonly string[], productName: 'OpenDesign' | 'OpenGame' | 'OpenMotion', language?: string): ConsentPermissionGroup[] {
+function summarizeConsentScopes(scopes: readonly string[], productName: 'OpenDesign' | 'OpenGame' | 'OpenMotion'): ConsentPermissionGroup[] {
   const remaining = new Set(scopes);
   const groups: ConsentPermissionGroup[] = [];
 
   if (productName === 'OpenDesign' || productName === 'OpenGame') {
-    if (remaining.delete('assets:write')) groups.push(imageUploadConsent(language));
+    if (remaining.delete('assets:write')) groups.push(imageUploadConsent);
     if (remaining.delete('projects:read')) groups.push({ title: '读取我的游戏与设计项目', detail: '查看游戏与设计项目源码、分享状态和已分享的版本' });
     if (remaining.delete('projects:write')) groups.push({ title: '创建和修改我的游戏与设计项目', detail: '保存游戏与设计项目，创建任何人可打开的链接，或停止分享和恢复分享' });
     if (remaining.delete('mcp:tools')) groups.push({ title: '通过 MCP 连接 OpenDesign', detail: '在当前 Agent 中调用云端创作工具' });
@@ -952,7 +952,7 @@ export function renderOAuthConsentHtml(input: {
     .join('\n');
 
   const productName = input.productName ?? 'OpenMotion';
-  const permissionItems = summarizeConsentScopes(input.scopes, productName, input.language)
+  const permissionItems = summarizeConsentScopes(input.scopes, productName)
     .map(
       (item) => `<li class="perm-item">
           <span class="perm-check">${CHECK_ICON_SVG}</span>

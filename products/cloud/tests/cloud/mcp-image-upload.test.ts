@@ -58,13 +58,9 @@ function fixture() {
   return { ...upload, assets, row, queued, storage, confirm, put };
 }
 
-test('hosted upload consent names the new permission in all supported languages', () => {
-  const titles = ['en', ...NON_ENGLISH_LOCALES].map(locale => {
-    const permission = imageUploadConsent(locale + ',en;q=0.5');
-    assert.match(permission.detail, /assets:write.*PNG, JPEG, WebP, GIF.*16 MiB/);
-    return permission.title;
-  });
-  assert.equal(new Set(titles).size, titles.length);
+test('hosted upload consent names the permission and supported formats in Chinese', () => {
+  assert.equal(imageUploadConsent.title, '上传图片到此工作区的素材库');
+  assert.match(imageUploadConsent.detail, /assets:write · PNG, JPEG, WebP, GIF · ≤ 16 MiB/);
 });
 
 test('only a writable editor with explicit asset and MCP scopes can stage an image', async () => {
@@ -163,11 +159,8 @@ test('worker decodes the actual submitted image and rejects spoofed, malformed o
   }
 });
 
-test('consent explains default team visibility and storage use in every locale', () => {
-  const details = ['en', ...NON_ENGLISH_LOCALES].map(locale => imageUploadConsent(locale).detail);
-  assert.match(details[0], /storage.*visible to the team by default/);
-  assert.match(imageUploadConsent('zh-CN').detail, /存储空间.*默认对团队可见/);
-  assert.equal(new Set(details).size, details.length);
+test('consent explains default team visibility and storage use in Chinese', () => {
+  assert.match(imageUploadConsent.detail, /存储空间.*默认对团队可见/);
 });
 
 function animation(format: 'gif' | 'webp', frames: number) {
@@ -261,10 +254,9 @@ test('consent and hosted tool guidance state both GIF limits and exclude animate
   const { imageUploadGuide } = await import('../../shared/mcp-image-upload.ts');
   const { readFile } = await import('node:fs/promises');
   const translations = JSON.parse(await readFile(new URL('../../studio/src/i18n/mcp-image-upload.json', import.meta.url), 'utf8'));
-  for (const locale of ['en', ...NON_ENGLISH_LOCALES]) {
-    const detail = imageUploadConsent(locale).detail;
-    assert.match(detail, /WebP.*GIF.*120.*64/);
-    if (locale !== 'en') assert.match(Object.values(translations[locale]).join(' '), /WebP.*GIF.*120.*64/);
+  assert.match(imageUploadConsent.detail, /不支持动态 WebP。GIF 最多 120 帧，所有帧合计不超过 6400 万像素/);
+  for (const locale of NON_ENGLISH_LOCALES) {
+    assert.match(Object.values(translations[locale]).join(' '), /WebP.*GIF.*120.*64/);
   }
   assert.match(imageUploadGuide, /Animated WebP is unsupported/);
   assert.match(imageUploadGuide, /120 frames.*64 million total pixels/);
