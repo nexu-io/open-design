@@ -125,6 +125,10 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
     type: (text: string) => act(async () => { field().focus(); setFieldValue(field(), text); }),
     blur: () => act(async () => field().blur()),
     version: () => click('Save version'),
+    async remoteScript() {
+      await runs.addIteration({ runId: a, expectedRevision: (await stored()).revision, requestId: 'script',
+        stepId: 'brief', iteration: { source: 'manual', outputs: [{ type: 'script', text: 'Remote script' }] } });
+    },
     advance: (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); }),
     change: async (brief: Record<string, string>) => runs.updateBrief({
       runId: a, expectedRevision: (await stored()).revision, brief, requestId: 'remote',
@@ -639,6 +643,169 @@ it('does not confirm an overtaken save when its response arrives late', async ()
       page.network.release.resolve();
       await expect(pending).rejects.toMatchObject({ code: 'SCENARIO_CONFLICT' });
     });
+  } finally { await page.unmount(); }
+});
+
+it.each(['retry', 'refresh', 'reopen', 'rename', 'pin', 'unchanged'])('recovers a lost brief version without rewriting the brief (%s)', async timing => {
+  const page = await editor();
+  try {
+    await page.type('Local');
+    await page.advance(850);
+    page.network.lose = true;
+    await page.version();
+    expect((await page.stored()).steps.brief.iterations).toHaveLength(1);
+    if (timing !== 'unchanged') {
+      await page.remoteScript();
+      await page.change({ promoCode: '更新 🚀' });
+    }
+    if (['refresh', 'rename', 'pin'].includes(timing)) await page.refresh();
+    if (timing === 'rename' || timing === 'pin') {
+      await act(async () => {
+        const poolItemId = page.api().run!.pool[0].id;
+        if (timing === 'rename') await page.api().mutate('rename-run', 'update_run', { changes: { title: 'New' } });
+        else await page.api().mutate(`update-pool:${poolItemId}`, 'update_pool', { poolItemId, changes: { pinned: true } });
+      });
+    }
+    if (timing === 'reopen') await page.reopen();
+    const before = await page.stored();
+    page.calls.length = 0;
+    await page.version();
+    await page.reopen();
+    expect((await page.stored()).brief).toEqual(before.brief);
+    expect(page.api().run?.brief).toEqual(before.brief);
+    expect((await page.stored()).revision).toBe(before.revision);
+    expect(page.calls).not.toContain('add_iteration');
+    expect(page.stepToast).toHaveBeenCalledWith('Version saved', 'info', 'feedback');
+    expect(page.onToast).not.toHaveBeenCalled();
+  } finally { await page.unmount(); }
+});
+
+it.each([
+  { local: '', remote: 'Replacement', reopen: false },
+  { local: '  café 世界 ', remote: '  café 世界', reopen: true },
+  { local: '文'.repeat(3000), remote: 'Other notes', reopen: false },
+])('keeps the local brief on a competing version retry (case %#)', async ({ local, remote, reopen }) => {
+  const page = await editor(false, 'ai-influencer');
+  try {
+    const notes = () => page.container.querySelector<HTMLTextAreaElement>('#brief-ai-influencer-scriptOutline')!;
+    await page.change({ scriptOutline: 'Original' });
+    await page.refresh();
+    await page.click('All fields');
+    await act(async () => setFieldValue(notes(), local));
+    await page.advance(850);
+    page.network.lose = true;
+    await page.version();
+    expect((await page.stored()).brief.scriptOutline).toBe(local);
+    await page.remoteScript();
+    const run = await page.stored();
+    await page.runs.updateBrief({ runId: run.id, expectedRevision: run.revision, requestId: 'other',
+      brief: { scriptOutline: remote, personaName: 'Other editor' } });
+    if (reopen) {
+      await page.reopen();
+      await page.click('All fields');
+    }
+    await page.version();
+    expect((await page.stored()).brief.scriptOutline).toBe(remote);
+    expect((await page.stored()).revision).toBe(run.revision + 1);
+    expect(notes().value).toBe(local);
+    expect(page.onToast).toHaveBeenCalledWith('This workflow changed elsewhere. Showing the latest version.', 'error', 'feedback');
+    expect(page.stepToast).not.toHaveBeenCalledWith('Version saved', 'info', 'feedback');
+  } finally { await page.unmount(); }
+});
+
+it.each([false, true])('skips an already committed autosave on retry (Studio %s)', async studio => {
+  const page = await editor(studio);
+  try {
+    page.network.lose = true;
+    await page.type('Local');
+    await page.advance(850);
+    await page.change({ promoCode: 'Other' });
+    await page.refresh();
+    const before = await page.stored();
+    if (studio) await page.click('Retry');
+    else await page.blur();
+    expect((await page.stored()).revision).toBe(before.revision);
+    expect(page.calls.filter(command => command === 'update_brief')).toHaveLength(1);
+    expect(page.onToast).not.toHaveBeenCalled();
+  } finally { await page.unmount(); }
+});
+
+it('does not force a lost autosave over a conflict discovered while reopening', async () => {
+  const page = await editor();
+  try {
+    page.network.lose = true;
+    await page.type('Local');
+    await page.advance(850);
+    await page.change({ productName: 'Other' });
+    await page.reopen();
+    await page.version();
+    expect((await page.stored()).brief.productName).toBe('Other');
+    expect(page.field().value).toBe('Local');
+    expect(page.onToast).toHaveBeenCalledWith('This workflow changed elsewhere. Showing the latest version.', 'error', 'feedback');
+  } finally { await page.unmount(); }
+});
+
+it('snapshots the refreshed brief when Save version flushes a pending edit', async () => {
+  const page = await editor();
+  try {
+    await page.type('Local');
+    await page.change({ promoCode: 'Other' });
+    await page.version();
+    await page.reopen();
+    expect(page.api().run?.brief).toMatchObject({ productName: 'Local', promoCode: 'Other' });
+  } finally { await page.unmount(); }
+});
+
+it('keeps other fields when a lost version still needs a local change', async () => {
+  const page = await editor();
+  try {
+    await page.type('Local');
+    await page.advance(850);
+    page.network.lose = true;
+    await page.version();
+    await page.remoteScript();
+    await page.change({ productName: 'Original', promoCode: 'Other' });
+    await page.version();
+    await page.reopen();
+    const latest = await page.stored();
+    expect(latest.brief).toMatchObject({ productName: 'Local', promoCode: 'Other' });
+    expect(latest.steps.brief.iterations.at(-1)?.outputs[0]).toMatchObject({ type: 'brief', values: latest.brief });
+    expect(page.onToast).not.toHaveBeenCalled();
+  } finally { await page.unmount(); }
+});
+
+it('does not restore untouched fields again after losing a Restore response', async () => {
+  const page = await editor();
+  try {
+    await page.version();
+    await page.type('Changed');
+    await page.advance(850);
+    page.network.lose = true;
+    await page.click('Restore');
+    expect((await page.stored()).brief.productName).toBe('Original');
+    await page.change({ promoCode: 'Other' });
+    await page.reopen();
+    const before = await page.stored();
+    await page.click('Restore');
+    expect((await page.stored()).revision).toBe(before.revision);
+    expect((await page.stored()).brief.promoCode).toBe('Other');
+  } finally { await page.unmount(); }
+});
+
+it('stops an Agent launch when a lost autosave conflicts with a later edit', async () => {
+  const page = await editor(true);
+  try {
+    page.network.lose = true;
+    await page.type('Local');
+    await page.advance(850);
+    await page.refresh();
+    await page.change({ productName: 'Other' });
+    await page.refresh();
+    await page.click('make with Agent');
+    expect(page.copy).not.toHaveBeenCalled();
+    expect(page.field().value).toBe('Local');
+    expect(page.onToast).toHaveBeenCalledTimes(1);
+    expect((await page.stored()).brief.productName).toBe('Other');
   } finally { await page.unmount(); }
 });
 
