@@ -2,7 +2,7 @@ import type { CloudAccountSummary, CloudSummaryApiResponse } from './cloudAccoun
 import { parseImageResolutionLimits } from '../../../shared/image-resolution-cap';
 import { parseSignupGrant, parseSignupGrantUsage } from '../../../shared/signup-grant';
 import { DEFAULT_CONSOLE_URL } from './accountOffer';
-import { isAuthenticatedSummary } from './authenticatedSummary';
+import { cleanId, isAuthenticatedSummary } from './authenticatedSummary';
 
 export { isAuthenticatedSummary };
 
@@ -29,6 +29,8 @@ export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAcco
   const guest = raw?.authenticated === false && (raw.state === undefined || raw.state === 'signed-out');
   const legacy = raw?.authenticated === undefined && (raw?.state === 'signed-in' || raw?.state === 'signed-out');
   if (!authenticated && !guest && !legacy) throw new InvalidAccountSummary('Could not update account');
+  // A malformed workspace is incomplete, but its user still limits who may see a waiting draft.
+  const activeWorkspace = raw.activeWorkspace && !cleanId(raw.activeWorkspace.id) ? { ...raw.activeWorkspace, id: '' } : raw.activeWorkspace;
   const consoleUrl = raw.consoleUrl || DEFAULT_CONSOLE_URL;
   if (raw.state) {
     return {
@@ -57,7 +59,7 @@ export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAcco
       authMethod: raw.authMethod,
       upgradeHandoffEnabled: raw.upgradeHandoffEnabled,
       patAuthEnabled: Boolean(raw.patAuthEnabled),
-      activeWorkspace: raw.activeWorkspace,
+      activeWorkspace,
       workspaces: raw.workspaces,
       modelGateway: raw.modelGateway,
     };
@@ -85,7 +87,7 @@ export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAcco
     authMethod: raw.authMethod,
     upgradeHandoffEnabled: raw.upgradeHandoffEnabled,
     patAuthEnabled: Boolean(raw.patAuthEnabled),
-    activeWorkspace: raw.activeWorkspace ?? null,
+    activeWorkspace: activeWorkspace ?? null,
     workspaces: Array.isArray(raw.workspaces) ? raw.workspaces : [],
     mediaEntitlement: raw.billing?.mediaEntitlement,
     signupGrant: parseSignupGrant(raw.billing?.signupGrant),
