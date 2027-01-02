@@ -4,7 +4,7 @@ import { isHtmlCommunityPublishCall } from './html-community-tools.ts';
 import { publicToolName } from '../../shared/public-names.mjs';
 import { publishApprovalMcpResult, publishApprovalRetry } from '../../shared/mcp-publish-approval.ts';
 import { imageUploadBranches, imageUploadFields } from '../../shared/mcp-image-upload.ts';
-import { externalBillingTools, externalMediaTools } from '../../shared/external-media-mcp.ts';
+import { externalBillingTools, externalMediaTools, mediaApprovalGuide, mediaBatchGuidance, mediaUseName } from '../../shared/external-media-mcp.ts';
 import { externalGameTools } from '../../shared/external-game-mcp.ts';
 import { externalCatalogTools } from '../../shared/external-social-catalog-mcp.ts'; const [externalSocialCatalogTool] = externalCatalogTools;
 import { withQuoteAction } from './media-quote-schema.ts';
@@ -146,6 +146,39 @@ function discoverExternalTools(auth: AuthContext, htmlAgent: boolean) {
   ];
 }
 
+// Keep tool-specific details in tools/list. Claude Code truncates server instructions at 4096 characters.
+function hostedInstructions(tools: readonly { name: string }[]) {
+  if (!tools.length) return [];
+  const names = new Set(tools.map(tool => tool.name));
+  const guidance: string[] = [];
+  if (names.has(mediaUseName)) {
+    guidance.push(
+      `Before generating media, call get_balance_and_plans first, then ${mediaUseName} action=inspect and action=models for eligible live models and supported settings.`,
+      mediaApprovalGuide,
+    );
+  } else if (names.has(assetUseTool.name)) {
+    guidance.push('Do not start paid generation without a price quote and explicit user approval. Request access to media discovery and estimates first.');
+  }
+  if (names.has('opendesign_studio_action')) {
+    guidance.push('For TV production, preview the quote with stage_produce params.dryRun=true. Run a quoteId only after explicit user confirmation.');
+  }
+  if (names.has('opendesign_present')) {
+    guidance.push('For previews, open the returned studioUrl locally or give the user a clickable link. Use opendesign_present for public sharing only on explicit request. Publishing or stopping a link requires Studio approval.');
+  }
+  if (names.has('opendesign_publish')) {
+    guidance.push('Before using opendesign_publish, read opendesign://workflow/html-community/start. Publish, submit or withdraw only with browser approval.');
+  }
+  if (names.has('opendesign_present') || names.has('opendesign_publish')) {
+    guidance.push('On PUBLISH_APPROVAL_REQUIRED, give the user approvalUrl. Only after approval retry the unchanged call with top-level approvalId.');
+  }
+  if (names.has('opendesign_project_read')) {
+    guidance.push('For existing projects, call opendesign_project_read first to get the projectId and current version or revision.');
+  }
+  guidance.push('Check isError even on HTTP 200. Read structuredContent.error for code, status, message, applied and retryable. Never automatically retry a non-retryable or uncertain operation. Reuse requestId only for identical retries.');
+  if (names.has(assetUseTool.name)) guidance.push(mediaBatchGuidance);
+  return guidance;
+}
+
 /**
  * Constructs a lightweight per-request `@modelcontextprotocol/server@2.4.0` `Server`
  * hydrated with `(auth, sessionState)` so multi-replica `api` pods need ZERO sticky sessions
@@ -192,7 +225,7 @@ export function createPerRequestMcpServer(options: CreatePerRequestMcpServerOpti
         'Game and Design tools act only on projects mounted in this conversation, read-only for referenced projects, and read the Shelf revisions named by the X-Shelf-Revisions header.',
         'Workspace asset and presentation tools inspect/index library assets and return Studio preview handoffs; multimodal generation, async job, web search, and internet/stock image search & import tools are provided natively by the session runtime.',
       ]
-    : options.hostedOpenGame ? [envLine, ...tools.map(tool => tool.description)] : [
+    : options.hostedOpenGame ? [envLine, ...hostedInstructions(tools)] : [
         registry.instructions,
         envLine,
         cloudMcpLocalMigrationInstructions(options.publicOrigin),

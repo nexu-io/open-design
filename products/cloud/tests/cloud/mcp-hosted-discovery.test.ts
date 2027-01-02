@@ -6,14 +6,17 @@ import { PAT_SCOPES, type AuthContext } from '../../src/contracts/auth.ts';
 import { InMemoryMcpSessionStore, McpStreamableHttpHandler, McpToolDispatcher } from '../../src/mcp/index.ts';
 import { makeConfig } from './mcp-pilot-turn.fixture.ts';
 
-function hostedRpc() {
+function hostedRpc(htmlAgent = false) {
   const config = makeConfig();
   const auth: AuthContext = {
     workspaceId: randomUUID(), userId: randomUUID(), role: 'editor', entry: 'mcp',
     authMode: 'oidc', authMethod: 'oauth_bearer', scopes: PAT_SCOPES,
   };
+  class DiscoveryDispatcher extends McpToolDispatcher {
+    override get supportsHtmlAgent() { return htmlAgent; }
+  }
   const handler = new McpStreamableHttpHandler({
-    config, sessionStore: new InMemoryMcpSessionStore(), dispatcher: new McpToolDispatcher(config, {}),
+    config, sessionStore: new InMemoryMcpSessionStore(), dispatcher: new DiscoveryDispatcher(config, {}),
   });
   return async (method: string, params = {}, scopes = auth.scopes) => {
     const response = await handler.handle(new Request(config.APP_PUBLIC_ORIGIN + '/mcp', {
@@ -24,6 +27,36 @@ function hostedRpc() {
     return (await response.json()).result;
   };
 }
+
+test('hosted initialize and tool descriptions fit Claude Code for every scope and HTML combination', async () => {
+  for (const htmlAgent of [false, true]) {
+    const rpc = hostedRpc(htmlAgent);
+    for (let mask = 0; mask < 2 ** PAT_SCOPES.length; mask++) {
+      const scopes = PAT_SCOPES.filter((_, index) => mask & (1 << index));
+      const { instructions } = await rpc('initialize', {
+        protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' },
+      }, scopes);
+      const { tools } = await rpc('tools/list', {}, scopes);
+      assert.ok(instructions.length <= 4000, `${scopes} html=${htmlAgent}: ${instructions.length}`);
+      const names = new Set(tools.map(({ name }: { name: string }) => name));
+      assert.equal(instructions.includes('get_balance_and_plans'), names.has('get_balance_and_plans'));
+      assert.equal(instructions.includes('action=estimate'), names.has('openmotion_media_use'));
+      assert.equal(instructions.includes('stopBatch'), names.has('openmotion_assets_use'));
+      assert.equal(instructions.includes('opendesign_present'), names.has('opendesign_present'));
+      assert.equal(instructions.includes('opendesign_publish'), names.has('opendesign_publish'));
+      assert.equal(instructions.includes('structuredContent.error'), names.size > 0);
+      if (scopes.length === PAT_SCOPES.length) {
+        assert.equal(names.has('opendesign_publish'), htmlAgent);
+        assert.match(instructions, /explicit user approval/);
+        assert.match(instructions, /approvalUrl.*approvalId/);
+      }
+      // https://code.claude.com/docs/en/mcp#for-mcp-server-authors (upfront tools)
+      for (const { name, description } of tools) {
+        assert.ok(description.length <= 4096, `${name}: ${description.length}`);
+      }
+    }
+  }
+});
 
 test('hosted tools/list returns plain object schemas for every scope combination', async () => {
   const rpc = hostedRpc();
