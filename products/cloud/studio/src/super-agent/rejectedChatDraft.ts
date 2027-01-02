@@ -19,15 +19,17 @@ type Held = { draft: Draft; revision: number; expires: number; verifiedEpoch?: n
 const held = new WeakMap<NonNullable<ChatSubmission['session']>, Map<string, Held>>();
 const listeners = new Set<() => void>();
 
-// Unconfirmed submissions have no verified workspace key yet. Keep them in memory across editor mounts.
-type WaitingDraft = { route: string; seed: Draft; editingQueuedId?: string | null };
+// Keep submitted drafts in memory across editor mounts until the user sends or edits them.
+export type WaitingDraft = { route: string; task?: symbol; seed: Draft; editingQueuedId?: string | null };
 const waiting = new WeakMap<NonNullable<ChatSubmission['session']>, WaitingDraft[]>();
 
-export function waitForDraftOwner(route: string, seed: Draft, editingQueuedId?: string | null) {
+export function waitForDraftOwner(route: string, seed: Draft, task?: symbol, editingQueuedId?: string | null) {
   const session = seed.submission?.session;
   if (!session || expiredHandoff(seed.submission)) return;
   const drafts = waiting.get(session) ?? [];
-  drafts.push({ route, seed, editingQueuedId });
+  const draft = { route, task, seed, editingQueuedId };
+  if (seed.retryTurn) drafts.unshift(draft);
+  else drafts.push(draft);
   waiting.set(session, drafts);
   for (const listener of listeners) listener();
 }
@@ -37,22 +39,41 @@ function waitingDrafts() {
   return session && waiting.get(session);
 }
 
-export function moveWaitingDrafts(from: string, to: string) {
+export function moveWaitingDrafts(from: string, to: string, task?: symbol) {
   for (const draft of waitingDrafts() ?? []) {
-    if (draft.route === from) draft.route = to;
+    // A lost create response must retry on Home, even if a newer prompt created another chat.
+    if (draft.route === from && (!task || draft.task === task) && !draft.seed.retryTurn) draft.route = to;
   }
 }
 
-export function takeWaitingDraft(route: string) {
+export function removeWaitingDraft(draft: WaitingDraft) {
+  const drafts = waitingDrafts();
+  if (!drafts) return;
+  const index = drafts.indexOf(draft);
+  if (index >= 0) drafts.splice(index, 1);
+}
+
+function waitingStatus(draft: WaitingDraft, route: string) {
+  const submission = draft.seed.submission;
+  // A verified retry can share a session with another workspace.
+  return submission?.unconfirmed ? draftStatus(submission)
+    : currentDraftScope(route)?.submission.binding === submission?.binding;
+}
+
+export function canSendWaitingDraft(draft: WaitingDraft, route: string) {
+  return Boolean(waitingDrafts()?.includes(draft)) && waitingStatus(draft, route) === true;
+}
+
+export function peekWaitingDraft(route: string, task?: symbol) {
   const drafts = waitingDrafts();
   if (!drafts) return;
   for (let i = 0; i < drafts.length;) {
     const draft = drafts[i];
-    const status = draftStatus(draft.seed.submission);
+    const status = waitingStatus(draft, route);
     if (!status) drafts.splice(i, 1);
-    else if (draft.route !== route) i++;
+    else if (draft.route !== route || (task && draft.task !== task)) i++;
     else if (status === 'pending') return;
-    else return drafts.splice(i, 1)[0];
+    else return draft;
   }
 }
 
@@ -62,7 +83,11 @@ export function subscribeRejectedDraftReady(listener: () => void) {
 }
 
 export function draftRoute(chatId?: string | null, studio?: string | null) {
-  return JSON.stringify([currentReturnToPath(), chatId, studio]);
+  const url = new URL(currentReturnToPath(), 'https://studio.invalid');
+  for (const key of [...url.searchParams.keys()]) {
+    if (/^utm_/i.test(key)) url.searchParams.delete(key);
+  }
+  return JSON.stringify([url.pathname, url.searchParams.toString(), url.hash, chatId, studio]);
 }
 
 function key(owner: ChatOwner, route: string) {

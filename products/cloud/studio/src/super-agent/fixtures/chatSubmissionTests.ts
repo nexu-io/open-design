@@ -516,7 +516,7 @@ export function registerChatSubmissionTests(
     { route, scenario: 'workspace change', workspace: 'other' },
   ]);
 
-  async function setupLookup(existing: boolean, identity?: string, options: { twice?: boolean; followCreatedChat?: boolean } = {}) {
+  async function setupLookup(existing: boolean, identity?: string, options: { twice?: boolean; followCreatedChat?: boolean; firstPost?: Promise<Response> } = {}) {
     const { resetAccountSummaryCacheForTest, useAccountSummary } = await import('../../motion/AccountSettings');
     resetAccountSummaryCacheForTest();
     setPrivateSwrIdentity(identity ? { userId: 'first', workspaceId: identity } : null);
@@ -556,6 +556,7 @@ export function registerChatSubmissionTests(
       const body = JSON.parse(String(init.body));
       posts.push({ url, turn: body.turn ?? body,
         user: headers.get('x-studio-draft-user-id'), workspace: headers.get('x-studio-draft-workspace-id') });
+      if (posts.length === 1 && options.firstPost) return options.firstPost;
       return Response.json({ conversation: chat, turnStarted: true });
     };
     const editor = () => getComposerEditor(getContainer());
@@ -577,19 +578,26 @@ export function registerChatSubmissionTests(
   const waitingCases = ['Home', 'chat'].flatMap(route => [undefined, 'shared'].flatMap(identity => [
     'send newer', 'clear newer', 'two submissions', 'attachment', 'navigate', 'leave during lookup',
     'remount', 'unmount during lookup', 'handoff', 'discard', 'logout', 'change user', 'change workspace',
-    ...(route === 'Home' ? ['voice only'] : []),
+    'remount first', 'remount second', 'edit restored', 'campaign', '503 while typing', 'offline while typing',
+    ...(route === 'Home' ? ['voice only', 'new task'] : []),
   ].map(action => ({ route, identity, action }))));
 
   it.each(waitingCases)('recovers waiting drafts in $route ($identity, $action)', async ({ route, identity, action }) => {
     await preloadConversationPromptEditor();
     const existing = route === 'chat';
+    if (action === 'campaign') {
+      const original = window.location.href;
+      onTestFinished(() => window.history.replaceState(null, '', original));
+      window.history.replaceState(null, '', '?utm_source=news&mode=game&utm_medium=email#start');
+    }
+    const response = action.endsWith('while typing') ? Promise.withResolvers<Response>() : undefined;
     const { harness, first, editor, send, respond, refresh, account, posts, path, chatPath, expectPrivate } =
-      await setupLookup(existing, identity, { followCreatedChat: true });
+      await setupLookup(existing, identity, { followCreatedChat: true, firstPost: response?.promise });
     const id = existing ? harness.handoffChat.id : null;
     const prompt = 'a'.repeat(4057);
     const newer = 'b'.repeat(3504);
     const voice = { kind: 'asset', id: 'voice', title: 'voice.wav', modality: 'audio', versionId: 'v1' } as const;
-    const rich = action === 'two submissions' || action === 'handoff';
+    const rich = action === 'two submissions' || action === 'handoff' || action === 'remount first';
     respond(unreadableSummary);
     if (rich) {
       await act(async () => queueSuperAgentHandoff({
@@ -618,7 +626,10 @@ export function registerChatSubmissionTests(
       expectPrivate(newer);
     }
     if (action === 'navigate') await harness.render(harness.otherChat.id);
-    if (action === 'remount') await harness.unmount();
+    if (action === 'new task') {
+      await act(async () => getContainer().querySelector<HTMLButtonElement>('.om-sa-new-chat-btn')!.click());
+    }
+    if (action === 'remount' || action === 'campaign') await harness.unmount();
     respond();
     await act(async () => { await refresh(); });
     expect(posts).toEqual([]);
@@ -626,6 +637,50 @@ export function registerChatSubmissionTests(
       expectPrivate(prompt);
       expectPrivate(newer);
       await harness.render(id);
+    }
+
+    if (action === 'campaign') {
+      window.history.replaceState(null, '', '?mode=motion#start');
+      await harness.render(id);
+      expectPrivate(prompt);
+      await harness.unmount();
+      window.history.replaceState(null, '', '?mode=game#start');
+      await harness.render(id);
+    }
+    if (action === 'new task') {
+      expect(editor().textContent).toBe('');
+      await typeInComposer(editor(), 'Fresh task');
+      await send();
+      expect(posts.map(post => post.turn.text)).toEqual(['Fresh task']);
+      expect(editor().textContent).toBe('');
+      await harness.render(null);
+      expect(editor().textContent).toBe(prompt);
+      return;
+    }
+    if (action === 'remount first' || action === 'edit restored') {
+      expect(editor().textContent).toBe(prompt);
+      if (action === 'edit restored') await typeInComposer(editor(), ' edit');
+      await harness.unmount();
+      await harness.render(id);
+    }
+    if (response) {
+      expect(editor().textContent).toBe(prompt);
+      await send();
+      expect(posts).toHaveLength(1);
+      await typeInComposer(editor(), 'Still writing');
+      await act(async () => {
+        if (action.startsWith('503')) response.resolve(new Response(null, { status: 503 }));
+        else response.reject(new TypeError('Offline'));
+      });
+      expect(editor().textContent).toBe('Still writing');
+      await typeInComposer(editor(), '', { clear: true });
+      expect(editor().textContent).toBe(prompt);
+      expect(posts).toHaveLength(1);
+      await send();
+      expect(posts).toHaveLength(2);
+      expect(posts[1]).toEqual(posts[0]);
+      expect(editor().textContent).toBe(newer);
+      return;
     }
 
     if (action === 'logout' || action === 'change user' || action === 'change workspace') {
@@ -672,7 +727,14 @@ export function registerChatSubmissionTests(
       expect(posts).toEqual([]);
     }
     if (action === 'send newer') await resend(newer);
-    if (action !== 'discard') await resend(prompt);
+    expect(posts).toHaveLength(action === 'send newer' ? 1 : 0);
+    if (action !== 'discard' && action !== 'edit restored') await resend(prompt);
+    if (action === 'remount second') {
+      expect(editor().textContent).toBe(newer);
+      await harness.unmount();
+      await harness.render(harness.handoffChat.id);
+      expect(posts).toHaveLength(1);
+    }
     if (!occupied && !left) await resend(action === 'voice only' ? '' : newer);
     expect(new Set(posts.map(post => post.turn.requestId)).size).toBe(posts.length);
     expect(editor().textContent).toBe('');
