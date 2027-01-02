@@ -96,6 +96,10 @@ function SocialImagePreview({ src, label }: { src: string; label: string }) {
   return <img src={src} alt={label} loading="lazy" onError={() => setFailed(true)} />;
 }
 
+function postsKey(posts: readonly SocialPost[]): string {
+  return JSON.stringify(posts.map(post => [post.platform, post.title || null, post.text, post.hashtags, post.mediaPoolItemIds, post.link || null]));
+}
+
 export function SocialPackStep({
   scenario,
   step,
@@ -156,13 +160,29 @@ export function SocialPackStep({
   const [drafting, setDrafting] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // Edits belong to one workflow and version. An account check reconnects this effect without changing either.
+  const source = useRef({ runId: run?.id, iterationId: activeIteration?.id });
   const editedPosts = useRef<SocialPost[] | null>(null);
+  const submittedPosts = useRef<SocialPost[] | null>(null);
   useEffect(() => {
-    if (editedPosts.current) return;
-    setPosts(extractPostsFromIteration(activeIteration));
+    const previous = source.current;
+    source.current = { runId: run?.id, iterationId: activeIteration?.id };
+    const saved = extractPostsFromIteration(activeIteration);
+    if (editedPosts.current && (!previous.runId || previous.runId === run?.id)) {
+      if (previous.iterationId === activeIteration?.id) return;
+      // This editor's own save arrived after the user typed again.
+      if (submittedPosts.current && submittedPosts.current !== editedPosts.current
+        && postsKey(submittedPosts.current) === postsKey(saved)) {
+        submittedPosts.current = null;
+        return;
+      }
+    }
+    editedPosts.current = null;
+    submittedPosts.current = null;
+    setPosts(saved);
     setLastVariant(iterVariant);
     setDirty(false);
-  }, [activeIteration?.id, iterVariant]);
+  }, [run?.id, activeIteration?.id, iterVariant]);
 
   const boundMediaIds = state.bindings.postMedia ?? [];
 
@@ -195,6 +215,7 @@ export function SocialPackStep({
         locale: briefLocale,
       });
       editedPosts.current = generated;
+      submittedPosts.current = generated;
       setPosts(generated);
       setLastVariant(nextVariant);
       await api.mutate(`social-draft:${step.id}:v${nextVariant}`, 'add_iteration', {
@@ -220,6 +241,7 @@ export function SocialPackStep({
   const handleSaveEdits = async () => {
     if (!posts.length) return;
     setSaving(true);
+    submittedPosts.current = posts;
     try {
       await api.mutate(`social-save:${step.id}`, 'add_iteration', {
         stepId: step.id,

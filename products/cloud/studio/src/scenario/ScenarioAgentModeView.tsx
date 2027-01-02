@@ -213,7 +213,7 @@ export function ScenarioAgentModeView({
   }, [run?.brief, run?.revision, scenario.briefFields]);
 
   const { flushBrief, scheduleAutosave } = useBriefAutosave(
-    scenario.briefFields, api.mutate, dirtyFieldsRef, latestValuesRef, briefSaveRef,
+    scenario.briefFields, api.mutate, dirtyFieldsRef, latestValuesRef, run, briefSaveRef,
   );
 
   const updateField = (fieldId: string, value: string | string[]) => {

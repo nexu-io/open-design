@@ -150,7 +150,7 @@ export function BriefStep({
   }, [run?.brief, run?.revision, scenario.briefFields]);
 
   const { flushBrief: flushBriefSave, flushInBackground, scheduleAutosave } = useBriefAutosave(
-    scenario.briefFields, api.mutate, dirtyFieldsRef, latestValuesRef, briefSaveRef,
+    scenario.briefFields, api.mutate, dirtyFieldsRef, latestValuesRef, run, briefSaveRef,
   );
 
   const updateField = (fieldId: string, value: string | string[]) => {

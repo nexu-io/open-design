@@ -11,6 +11,7 @@ import { Menu, MenuGroup, MenuGroupLabel, MenuItem } from '../components/ui/Menu
 import type { useToast } from '../hooks/useToast';
 import { captureChatSubmission } from '../motion/chatOwner';
 import { usePoolUpload } from './poolUploadScope';
+import { useBriefResume } from './briefResume';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { useUnsentContent } from '../motion/unsentContent';
@@ -424,7 +425,8 @@ export function ScenarioStudioView({
   }, [runBrief]);
 
   const pendingSave = useRef<Promise<boolean> | null>(null);
-  const flush = useCallback((): Promise<boolean> => {
+  const resume = useBriefResume(run, dirty);
+  const flush = useCallback((baseRevision?: number): Promise<boolean> => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     if (pendingSave.current) return pendingSave.current.then(ok => (ok && dirty.current.size ? flushRef.current() : ok));
     if (!dirty.current.size) return Promise.resolve(true);
@@ -432,19 +434,24 @@ export function ScenarioStudioView({
       try {
         while (dirty.current.size) {
           const patch = Object.fromEntries([...dirty.current].map(id => [id, latest.current[id] ?? '']));
-          await api.mutate('studio-brief', 'update_brief', { brief: patch });
+          resume.sending(patch);
+          await api.mutate('studio-brief', 'update_brief', {
+            brief: patch, ...(baseRevision !== undefined && { expectedRevision: baseRevision }),
+          });
+          baseRevision = undefined;
           for (const id of Object.keys(patch)) if (latest.current[id] === patch[id]) dirty.current.delete(id);
         }
         setSaveState('saved');
         return true;
-      } catch {
+      } catch (error) {
+        resume.failed(error);
         setSaveState('error');
         return false;
       }
     };
     pendingSave.current = save().finally(() => { pendingSave.current = null; });
     return pendingSave.current;
-  }, [api]);
+  }, [api, resume]);
 
   const flushRef = useRef(flush);
   flushRef.current = flush;
@@ -460,18 +467,25 @@ export function ScenarioStudioView({
     return () => onRegisterFlush?.(null);
   }, [onRegisterFlush, t, toast]);
   useEffect(() => {
-    if (dirty.current.size) timer.current = setTimeout(() => void flushRef.current(), AUTOSAVE_DELAY_MS);
+    if (dirty.current.size) {
+      timer.current = setTimeout(() => {
+        const revision = resume.resume(latest.current);
+        if (revision !== null) void flushRef.current(revision);
+        else if (!dirty.current.size) setSaveState('saved');
+      }, AUTOSAVE_DELAY_MS);
+    }
     return () => {
       if (timer.current) clearTimeout(timer.current);
-      if (dirty.current.size && !isVerifyingPrivateOwner()) void flushRef.current();
+      if (dirty.current.size && !isVerifyingPrivateOwner() && !resume.held) void flushRef.current();
     };
-  }, []);
+  }, [resume]);
 
   const update = (patch: Record<string, string>) => {
     setSaveState('saving');
     for (const id of Object.keys(patch)) {
       if (briefFieldIds.has(id)) dirty.current.add(id);
     }
+    resume.edited();
     const next = { ...latest.current, ...patch };
     latest.current = next;
     setValues(next);
