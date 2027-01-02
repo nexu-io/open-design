@@ -24,7 +24,8 @@ export function useComposerDraftRestore(
     // Workspace verification can change the scope. An unconfirmed draft checks its route and owner when applied.
     if (draft.submission?.ownerMismatch || expiredHandoff(draft.submission)
       || (!draft.submission?.unconfirmed && scope.current !== draft.scopeKey)) return;
-    if (mounted.current) apply(draft);
+    // The shared waiting list keeps an unconfirmed draft even after this editor closes.
+    if (mounted.current || draft.submission?.unconfirmed) apply(draft);
     else pending.current = draft;
   };
 

@@ -4,7 +4,7 @@ import { SuperAgentConversations } from '../../../gateway/super-agent';
 import { fixture } from '../../../tests/fixtures';
 import { buildAutoSendTurnPayload, recoverRejectedHandoff } from './optimisticHandoff';
 import { expiredHandoff } from './composerDraft';
-import { draftForNewWorkspace, holdRejectedDraft, takeRejectedDraft, turnToRetry } from './rejectedChatDraft';
+import { draftForNewWorkspace, holdRejectedDraft, takeRejectedDraft, takeWaitingDraft, turnToRetry, waitForDraftOwner } from './rejectedChatDraft';
 import { chatHeaders, manualSubmission, type ChatSubmission } from '../../../shared/chat-submission';
 import { bindChatAccount, captureChatSubmission } from '../motion/chatOwner';
 import { STUDIO_LOGOUT_REVISION } from '../motion/privateAccountStorage';
@@ -201,6 +201,68 @@ it.each(['two failed reads', 'an unreadable response', 'an incomplete workspace'
       bindChatAccount(null);
       bind('first', 'shared');
       expect(expiredHandoff(draft)).toBe(true);
+    } finally {
+      await service.close();
+    }
+  });
+});
+
+it('keeps the partial user constraint even when the workspace cache has not caught up', async () => {
+  const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+  resetAccountSummaryCacheForTest();
+  bind('first', 'shared');
+  bind('second', '');
+  vi.stubGlobal('fetch', async () => new Response('{'));
+  const draft = captureChatSubmission()!;
+  await expect(chatHeaders(draft)).rejects.toThrow('Could not update account');
+  expect(draft.canRestoreDraft?.()).toBe('pending');
+  bind('first', 'shared');
+  setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+  expect(draft.canRestoreDraft?.()).toBe(false);
+});
+
+it('accepts both waiting prompts once under the new user after an incomplete account switch', async () => {
+  const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+  resetAccountSummaryCacheForTest();
+  bind('first', 'shared');
+  setPrivateSwrIdentity({ userId: 'second', workspaceId: 'default' });
+  bind('second', '');
+  await fixture(async store => {
+    const service = new SuperAgentConversations(store, {
+      resolveAgent: async () => '/fake/claude',
+      runClaude: async ({ onEvent }) => { await onEvent({ type: 'result', subtype: 'success', result: 'Done' }); },
+    });
+    try {
+      const chat = await service.create({ engine: 'claude' });
+      const runtime = { origin: 'http://localhost', phase1: () => { throw new Error('Unexpected tool'); } };
+      const writes: string[] = [];
+      vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+        if (init.method !== 'POST') return new Response(null, { status: 503 });
+        const headers = new Headers(init.headers);
+        writes.push(headers.get('x-studio-draft-user-id') + ':' + headers.get('x-studio-draft-workspace-id'));
+        const conversation = await service.start(chat.id, JSON.parse(String(init.body)), runtime);
+        return Response.json({ conversation });
+      });
+      const prompts = ['a'.repeat(4057), 'b'.repeat(3504)];
+      for (const text of prompts) {
+        const submission = captureChatSubmission();
+        await expect(startSuperAgentTurn(chat.id, { text }, submission)).rejects.toThrow('Could not update account');
+        waitForDraftOwner(chat.id, { text, submission });
+      }
+      expect(takeWaitingDraft(chat.id)).toBeUndefined();
+      bind('second', 'team');
+      setPrivateSwrIdentity({ userId: 'second', workspaceId: 'team' });
+      expect(writes).toEqual([]);
+      for (const requestId of ['one', 'two']) {
+        const { seed } = takeWaitingDraft(chat.id)!;
+        await startSuperAgentTurn(chat.id, { text: seed.text, requestId }, captureChatSubmission());
+        await service.active.get(chat.id)?.done;
+      }
+      expect(takeWaitingDraft(chat.id)).toBeUndefined();
+      expect(writes).toEqual(['second:team', 'second:team']);
+      const saved = await service.get(chat.id);
+      expect(saved.messages.filter(message => message.role === 'user').map(message => message.text)).toEqual(prompts);
+      expect(saved.requestReceipts?.map(receipt => receipt.requestId)).toEqual(['one', 'two']);
     } finally {
       await service.close();
     }

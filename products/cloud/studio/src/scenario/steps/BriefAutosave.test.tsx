@@ -29,6 +29,7 @@ afterEach(() => {
 
 async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influencer' = 'black-friday') {
   vi.useFakeTimers();
+  const network = { failReceipt: false, delay: '', lose: false as boolean | 'before' | 'body' | 'incomplete' | 503, holdResponse: false, release: Promise.withResolvers<void>() };
   const records = new Map<string, Record<string, unknown>>();
   const receipts = new Map<string, ScenarioReceipt>();
   const runs = new ScenarioRuns('/fixture', undefined, undefined, {
@@ -36,7 +37,13 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
     read: async id => structuredClone(records.get(id) ?? null),
     save: async run => { records.set(run.id, structuredClone(run)); },
     readReceipt: async (scope, id) => receipts.get(scope + id) ?? null,
-    writeReceipt: async (scope, id, receipt) => { receipts.set(scope + id, structuredClone(receipt)); },
+    writeReceipt: async (scope, id, receipt) => {
+      if (scope.startsWith('update-brief:') && network.failReceipt) {
+        network.failReceipt = false;
+        throw new TypeError('Receipt not recorded');
+      }
+      receipts.set(scope + id, structuredClone(receipt));
+    },
     withLock: work => work(),
     bundles: {} as never,
   });
@@ -59,7 +66,6 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
     resolveAsset: async () => ({ asset: { id: 'tote', modality: 'image' }, version: { id: 'v1' } }),
   } as ScenarioHost;
   const calls: string[] = [];
-  const network = { delay: '', lose: false as boolean | 'before' | 'body' | 'incomplete' | 503, holdResponse: false, release: Promise.withResolvers<void>() };
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
     const request = JSON.parse(String(init.body)).arguments.scenario;
     calls.push(request.command);
@@ -499,6 +505,24 @@ it.each(['Second', 'Original'])('recognizes the first unanswered save even after
   } finally { await page.unmount(); }
 });
 
+it('uses the last confirmed base across consecutive unanswered edits', async () => {
+  const page = await editor();
+  try {
+    page.network.lose = true;
+    await page.type('First');
+    await page.advance(850);
+    await page.refresh();
+    page.network.lose = 'before';
+    await page.type('Second');
+    await page.advance(850);
+    expect((await page.stored()).brief.productName).toBe('First');
+    await page.change({ promoCode: 'OTHER' });
+    await page.blur();
+    expect((await page.stored()).brief).toMatchObject({ productName: 'Second', promoCode: 'OTHER' });
+    expect(page.onToast).not.toHaveBeenCalled();
+  } finally { await page.unmount(); }
+});
+
 it('tracks unanswered autosaves per field and protects a competing edit', async () => {
   const page = await editor();
   try {
@@ -821,6 +845,27 @@ it('conflicts without a new revision when another editor restores notes and prom
   } finally { await page.unmount(); }
 });
 
+it('does not revive a version retry after newer input saved during its read', async () => {
+  const page = await editor();
+  try {
+    await page.type('First');
+    await page.blur();
+    page.network.lose = 'before';
+    await page.version();
+    page.network.delay = 'get';
+    await page.version();
+    expect(page.busy('brief-revision')).toBe(true);
+    await page.type('Replacement');
+    await page.advance(850);
+    expect((await page.stored()).brief.productName).toBe('Replacement');
+    await act(async () => page.network.release.resolve());
+    expect(page.field().value).toBe('Replacement');
+    await page.version();
+    await page.reopen();
+    expect((await page.stored()).brief.productName).toBe('Replacement');
+  } finally { await page.unmount(); }
+});
+
 it('reports a competing field when a lost version never committed', async () => {
   const page = await editor();
   try {
@@ -1024,6 +1069,115 @@ it('retries the snapshot when the pending blur save loses its response', async (
   } finally { await page.unmount(); }
 });
 
+const briefTexts = ['', 'x', '世界 🚀', 'x'.repeat(4000)];
+
+for (const studio of [false, true]) {
+  it.each(briefTexts)(`protects a restoration after a missing autosave receipt in ${studio ? 'Studio' : 'BriefStep'} (case %#)`, async text => {
+    const page = await editor(studio);
+    try {
+      page.network.failReceipt = true;
+      await page.type(text);
+      await page.advance(850);
+      expect((await page.stored()).brief.productName).toBe(text);
+      await page.change({ productName: 'Original', promoCode: 'OTHER' });
+      if (studio) await page.refresh();
+      const before = await page.stored();
+      page.calls.length = 0;
+      if (studio) await page.click('Retry');
+      else await page.blur();
+      expect(await page.stored()).toEqual(before);
+      expect(page.calls).not.toContain('update_brief');
+      expect(page.onToast).toHaveBeenCalledTimes(1);
+      await page.reopen();
+      expect(page.field().value).toBe(text);
+      expect(await page.stored()).toEqual(before);
+      if (studio) await page.click('Retry');
+      else await page.version();
+      await page.reopen();
+      expect((await page.stored()).brief).toMatchObject({ productName: text, promoCode: 'OTHER' });
+    } finally { await page.unmount(); }
+  });
+}
+
+for (const mode of ['studio', 'agent'] as const) {
+  const cases = briefTexts.flatMap(name => [true, false].map(visible => ({ name, visible })));
+  it.each(cases)(`saves only the idea in ${mode} after an interrupted Restore (name visible $visible, case %#)`, async ({ name, visible }) => {
+    const page = await editor();
+    try {
+      await page.version();
+      await page.type('Changed');
+      await page.blur();
+      page.network.lose = 'before';
+      await page.click('Restore');
+      expect(page.stepToast).not.toHaveBeenCalledWith('Brief restored', 'info', 'feedback');
+      await page.change({ productName: name });
+      if (visible) await page.refresh();
+      await page.mode(mode);
+      const studio = mode === 'studio';
+      const product = page.container.querySelector<HTMLInputElement>(studio ? '.om-studio-fields input' : '#agent-brief-black-friday-productName')!;
+      expect(product.value).toBe(visible ? name : 'Changed');
+      const idea = page.container.querySelector<HTMLTextAreaElement>(studio ? '[aria-label="Core idea"]' : '#agent-prompt-black-friday')!;
+      await act(async () => setFieldValue(idea, 'New idea'));
+      if (studio) page.network.lose = 'before';
+      await page.advance(850);
+      if (studio) await page.click('Retry');
+      expect(product.value).toBe(name);
+      await page.reopen();
+      expect((await page.stored()).brief).toMatchObject({ productName: name, idea: 'New idea' });
+      expect(page.field().value).toBe(name);
+    } finally { await page.unmount(); }
+  });
+}
+
+it('confirms a lost Restore from the saved snapshot without a second click', async () => {
+  const page = await editor();
+  try {
+    await page.version();
+    await page.type('Changed');
+    await page.blur();
+    page.network.lose = true;
+    await page.click('Restore');
+    expect(page.stepToast).toHaveBeenCalledWith('Brief restored', 'info', 'feedback');
+    await page.reopen();
+    expect(page.field().value).toBe('Original');
+  } finally { await page.unmount(); }
+});
+
+it.each(['rename', 'job'])('links the original Motion project after a concurrent %s update', async update => {
+  const page = await editor();
+  try {
+    if (update === 'job') await act(async () => {
+      await page.api().mutate('generate', 'generate', {
+        stepId: 'sales-film', modality: 'video', model: 'fixture', prompt: 'Film',
+      });
+    });
+    const projects = new Map<unknown, string>();
+    page.host.createMotionProject = async ({ requestId }) => {
+      if (!projects.size) {
+        if (update === 'job') {
+          await page.remoteSync('completed');
+          await page.api().refresh();
+        } else {
+          const run = await page.stored();
+          await page.runs.updateRun({ runId: run.id, expectedRevision: run.revision,
+            requestId: 'rename', changes: { title: 'Renamed' } });
+        }
+      }
+      const projectId = projects.get(requestId) ?? crypto.randomUUID();
+      projects.set(requestId, projectId);
+      return { projectId };
+    };
+    const save = () => page.api().mutate('create-motion:sales-film', 'create_motion', {
+      stepId: 'sales-film', projectType: 'natural_language', title: 'Film', requirements: 'Show the product',
+    });
+    await act(async () => { await expect(save()).rejects.toMatchObject({ code: 'SCENARIO_CONFLICT' }); });
+    await act(async () => { await save(); });
+    await page.reopen();
+    expect(projects.size).toBe(1);
+    expect((await page.stored()).steps['sales-film'].links.motionProjectId).toBe([...projects.values()][0]);
+  } finally { await page.unmount(); }
+});
+
 it.each(['uncommitted', 'reverted', 'two unrelated changes'])('reconciles a lost autosave after a revision advance (%s)', async outcome => {
   const page = await editor();
   try {
@@ -1037,10 +1191,14 @@ it.each(['uncommitted', 'reverted', 'two unrelated changes'])('reconciles a lost
       await page.type('Second');
     }
     await page.blur();
-    const reverted = outcome === 'reverted';
-    const expected = outcome === 'uncommitted' ? 'First' : 'Second';
-    expect((await page.stored()).brief).toMatchObject({ productName: reverted ? 'Original' : expected, promoCode: 'Other' });
-    expect(page.onToast).toHaveBeenCalledTimes(reverted ? 1 : 0);
+    const uncertain = outcome !== 'uncommitted';
+    expect((await page.stored()).brief).toMatchObject({ productName: uncertain ? 'Original' : 'First', promoCode: 'Other' });
+    expect(page.onToast).toHaveBeenCalledTimes(uncertain ? 1 : 0);
+    if (uncertain) {
+      expect(page.field().value).toBe('Second');
+      await page.version();
+      expect((await page.stored()).brief).toMatchObject({ productName: 'Second', promoCode: 'Other' });
+    }
   } finally { await page.unmount(); }
 });
 
@@ -1058,7 +1216,7 @@ it('checks a lost blur save before restoring the original brief', async () => {
   } finally { await page.unmount(); }
 });
 
-it('keeps an uncommitted Restore when another field is edited', async () => {
+it('leaves an uncommitted Restore out of edits to another field', async () => {
   const page = await editor();
   try {
     await page.version();
@@ -1072,7 +1230,9 @@ it('keeps an uncommitted Restore when another field is edited', async () => {
     await page.advance(850);
     await page.reopen();
     const latest = await page.stored();
-    expect(latest.brief).toMatchObject({ productName: 'Original', promoCode: 'NEW' });
+    expect(latest.brief).toMatchObject({ productName: 'Changed', promoCode: 'NEW' });
+    expect(page.field().value).toBe('Changed');
+    expect(page.stepToast).toHaveBeenCalledWith('Could not restore brief.', 'error', 'feedback');
     expect(latest.revision).toBe(before.revision + 1);
   } finally { await page.unmount(); }
 });
@@ -1091,7 +1251,7 @@ it.each([
     else await page.advance(850);
     if (remote !== 'Other') await page.refresh();
     await page.change({ productName: remote, promoCode: 'Remote' });
-    if (remote === 'Other') await page.refresh();
+    if (!restore && remote === 'Other') await page.refresh();
     const before = await page.stored();
     page.calls.length = 0;
     await page.click(action);
@@ -1101,7 +1261,7 @@ it.each([
     await page.click(action);
     await page.reopen();
     const latest = await page.stored();
-    expect(latest.brief).toMatchObject({ productName: restore ? 'Original' : 'Local', promoCode: 'Remote' });
+    expect(latest.brief).toMatchObject({ productName: restore ? 'Original' : 'Local', promoCode: restore ? '' : 'Remote' });
     expect(latest.revision).toBe(before.revision + 1);
     expect(page.calls.filter(call => call === 'update_brief')).toHaveLength(1);
     expect(page.onToast).toHaveBeenCalledTimes(1);
@@ -1145,7 +1305,7 @@ it.each(['template', 'blank'])('links the original %s project after a workflow c
   } finally { await page.unmount(); }
 });
 
-it('does not restore untouched fields again after losing a Restore response', async () => {
+it('leaves newer fields alone after confirming a lost Restore until another explicit Restore', async () => {
   const page = await editor();
   try {
     await page.version();
@@ -1155,11 +1315,14 @@ it('does not restore untouched fields again after losing a Restore response', as
     await page.click('Restore');
     expect((await page.stored()).brief.productName).toBe('Original');
     await page.change({ promoCode: 'Other' });
-    await page.reopen();
     const before = await page.stored();
-    await page.click('Restore');
+    await page.reopen();
+    await page.advance(850);
     expect((await page.stored()).revision).toBe(before.revision);
     expect((await page.stored()).brief.promoCode).toBe('Other');
+    await page.click('Restore');
+    expect((await page.stored()).revision).toBe(before.revision + 1);
+    expect((await page.stored()).brief.promoCode).toBe('');
   } finally { await page.unmount(); }
 });
 

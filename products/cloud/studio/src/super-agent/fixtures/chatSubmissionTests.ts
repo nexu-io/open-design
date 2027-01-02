@@ -20,15 +20,17 @@ import { setCachedCloudDisklessMode } from '../../utils/cloudRuntime';
 import { SA_GUEST_SEND_DRAFT_KEY } from '../../motion/authRecoveryStore';
 import { PRIVATE_SCOPE_STORAGE_KEY } from '../../motion/privateAccountStorage';
 import { beginPrivateOwnerVerification, dispatchPrivateAccountChanged, setPrivateSwrIdentity, subscribePrivateAccountChanged } from '../../motion/swrCache';
-import { bindChatAccount } from '../../motion/chatOwner';
+import { preloadConversationPromptEditor } from '../DeferredPromptEditor';
+import { bindChatAccount, captureHandoffSubmission } from '../../motion/chatOwner';
 import { installPrivateSession } from '../../motion/privateSession';
 import { queueSuperAgentHandoff } from '../../motion/superAgentHandoff';
 
 export function registerChatSubmissionTests(
   getContainer: () => HTMLDivElement,
   getComposerEditor: (element: ParentNode) => HTMLElement,
-  setup: () => {
+  setup: (followCreatedChat?: boolean) => {
     handoffChat: SuperAgentChat;
+    otherChat: SuperAgentChat;
     unmount: () => PromiseLike<unknown>;
     render: (id: string | null, strict?: boolean) => PromiseLike<unknown>;
     createStarted: () => boolean;
@@ -839,7 +841,7 @@ export function registerChatSubmissionTests(
     { scenario: 'another workspace', sequence: [incomplete(), unreadableSummary], workspace: 'other' },
     { scenario: 'sign-out', sequence: [incomplete()], logout: true },
   ];
-  it.each(['Home', 'chat'].flatMap(route => [
+  const lookupCases = ['Home', 'chat'].flatMap(route => [
     ...[undefined, 'default', 'shared'].flatMap(identity => pendingLookups.map(test => ({
       ...test, route, identity, scenario: `${identity ?? 'cold'} / ${test.scenario}`,
     }))),
@@ -865,10 +867,9 @@ export function registerChatSubmissionTests(
     { route, scenario: 'replacement text', overlap: true, long: true, replace: true },
     { route, scenario: 'account change', user: 'second' },
     { route, scenario: 'workspace change', workspace: 'other' },
-  ]))('recovers a failed initial account lookup only on explicit Send in $route ($scenario)', async ({
-    route, twice, long, overlap, replace, user, workspace, body, status, logout, sequence, identity, guarded, verifying,
-  }) => {
-    const existing = route === 'chat';
+  ]);
+
+  async function setupLookup(existing: boolean, identity?: string, options: { twice?: boolean; followCreatedChat?: boolean; guarded?: boolean } = {}) {
     const { resetAccountSummaryCacheForTest, useAccountSummary } = await import('../../motion/AccountSettings');
     resetAccountSummaryCacheForTest();
     setPrivateSwrIdentity(identity ? { userId: 'first', workspaceId: identity } : null);
@@ -882,15 +883,15 @@ export function registerChatSubmissionTests(
       setPrivateSwrIdentity(null);
       setCachedCloudDisklessMode(null);
     });
-    const harness = setup();
+    const harness = setup(options.followCreatedChat);
     const chat = harness.handoffChat;
     chat.messages = [{ id: 'old', role: 'user', text: 'Previous message', createdAt: 1 }];
     const path = SUPER_AGENT_API + '/chats';
     const chatPath = path + '/' + chat.id;
     const first = Promise.withResolvers<Response>();
     let reads = 0;
-    let pending: (() => Response) | undefined = sequence?.[1];
-    let account = { id: 'first', workspace: 'shared' };
+    let pending: (() => Response) | undefined;
+    const account = { id: 'first', workspace: 'shared' };
     const posts: { url: string; user: string | null; workspace: string | null; turn: SuperAgentTurnInput }[] = [];
     const fallback = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
@@ -898,7 +899,7 @@ export function registerChatSubmissionTests(
       if (url.endsWith('/account/summary')) {
         if (++reads === 1) return first.promise;
         if (pending) return pending();
-        if (twice && reads === 2) return new Response(null, { status: 503 });
+        if (options.twice && reads === 2) return new Response(null, { status: 503 });
         return Response.json({ authenticated: true, user: { id: account.id }, activeWorkspace: { id: account.workspace } });
       }
       if (url.endsWith('/agent-runtimes')) return cloudRuntimes();
@@ -910,43 +911,162 @@ export function registerChatSubmissionTests(
         user: headers.get('x-studio-draft-user-id'), workspace: headers.get('x-studio-draft-workspace-id') });
       return Response.json({ conversation: chat, turnStarted: true });
     };
-    if (guarded) onTestFinished(installPrivateSession(() => {}));
+    if (options.guarded) onTestFinished(installPrivateSession(() => {}));
     const editor = () => getComposerEditor(getContainer());
     const send = () => act(async () => getContainer().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
-    const prompt = sequence ? 'x'.repeat(4499) : 'Draw a purple fox.'.repeat(long ? 250 : 1);
     await act(async () => accountRoot.render(createElement(Account)));
     await harness.render(existing ? chat.id : null);
+    const expectPrivate = (prompt: string) => {
+      expect(getContainer().textContent).not.toContain(prompt);
+      expect(readStorage('session', workspaceRetryKey) ?? '').not.toContain(prompt);
+      expect(readStorage('session', SA_GUEST_SEND_DRAFT_KEY) ?? '').not.toContain(prompt);
+      expect(posts).toEqual([]);
+    };
+    return {
+      harness, first, editor, send, account, posts, path, chatPath, expectPrivate, refresh: () => refresh(),
+      reads: () => reads, respond: (response?: () => Response) => { pending = response; },
+    };
+  }
+
+  const waitingCases = ['Home', 'chat'].flatMap(route => [undefined, 'shared'].flatMap(identity => [
+    'send newer', 'clear newer', 'two submissions', 'attachment', 'navigate', 'leave during lookup',
+    'remount', 'unmount during lookup', 'handoff', 'discard', 'logout', 'change user', 'change workspace',
+    ...(route === 'Home' ? ['voice only'] : []),
+  ].map(action => ({ route, identity, action }))));
+
+  it.each(waitingCases)('recovers waiting drafts in $route ($identity, $action)', async ({ route, identity, action }) => {
+    await preloadConversationPromptEditor();
+    const existing = route === 'chat';
+    const { harness, first, editor, send, respond, refresh, account, posts, path, chatPath, expectPrivate } =
+      await setupLookup(existing, identity, { followCreatedChat: true });
+    const id = existing ? harness.handoffChat.id : null;
+    const prompt = 'a'.repeat(4057);
+    const newer = 'b'.repeat(3504);
+    const voice = { kind: 'asset', id: 'voice', title: 'voice.wav', modality: 'audio', versionId: 'v1' } as const;
+    const rich = action === 'two submissions' || action === 'handoff';
+    respond(unreadableSummary);
+    if (rich) {
+      await act(async () => queueSuperAgentHandoff({
+        prompt, newChat: false, hiddenInstructions: 'First tool', attachments: [voice],
+        ...(action === 'handoff' && { autoSend: true, existingChatId: id ?? undefined, submission: captureHandoffSubmission() }),
+      }));
+    } else await typeInComposer(editor(), prompt);
+    if (action !== 'handoff') await send();
+    if (action === 'leave during lookup') await harness.render(harness.otherChat.id);
+    if (action === 'unmount during lookup') await harness.unmount();
+    const initial = action === 'clear newer' ? incomplete() : () => new Response(null, { status: 503 });
+    await act(async () => first.resolve(initial()));
+    expectPrivate(prompt);
+
+    const left = action === 'leave during lookup' || action === 'unmount during lookup';
+    const occupied = action === 'send newer' || action === 'clear newer' || action === 'attachment';
+    if (action === 'attachment' || action === 'voice only') {
+      await act(async () => queueSuperAgentHandoff({ prompt: '', newChat: false, attachments: [voice] }));
+    } else if (!left) {
+      await typeInComposer(editor(), newer);
+    }
+    if (!occupied && !left) {
+      await send();
+      expect(editor().textContent).toBe('');
+      expectPrivate(prompt);
+      expectPrivate(newer);
+    }
+    if (action === 'navigate') await harness.render(harness.otherChat.id);
+    if (action === 'remount') await harness.unmount();
+    respond();
+    await act(async () => { await refresh(); });
+    expect(posts).toEqual([]);
+    if (action === 'navigate' || action === 'remount' || left) {
+      expectPrivate(prompt);
+      expectPrivate(newer);
+      await harness.render(id);
+    }
+
+    if (action === 'logout' || action === 'change user' || action === 'change workspace') {
+      expect(editor().textContent).toBe(prompt);
+      if (action === 'logout') respond(() => Response.json({ authenticated: false }));
+      if (action === 'change user') account.id = 'second';
+      if (action === 'change workspace') account.workspace = 'other';
+      await act(async () => { await refresh(); });
+      expectPrivate(prompt);
+      expectPrivate(newer);
+      respond();
+      account.id = 'first';
+      account.workspace = 'shared';
+      await act(async () => { await refresh(); });
+      await harness.unmount();
+      await harness.render(id);
+      expect(editor().textContent).toBe('');
+      await send();
+      expect(posts).toEqual([]);
+      return;
+    }
+
+    const resend = async (text: string) => {
+      expect(editor().textContent).toBe(text);
+      const index = posts.length;
+      await send();
+      expect(posts).toHaveLength(index + 1);
+      const post = posts[index];
+      expect(post.url).toBe(existing || index ? chatPath + '/turn' : path);
+      expect(post).toMatchObject({ user: 'first', workspace: 'shared', turn: {
+        text: text || '@voice.wav', requestId: expect.any(String),
+        attachments: !text || (rich && text === prompt) ? [voice] : [],
+      } });
+      expect(post.turn.hiddenInstructions).toBe(rich && text === prompt ? 'First tool' : undefined);
+    };
+    if (action === 'attachment') {
+      expectPrivate(prompt);
+      if (!existing) await act(async () => getContainer().querySelector<HTMLButtonElement>('.om-sa-motion-media-thumb')!.click());
+      await act(async () => getContainer().querySelector<HTMLButtonElement>('.om-sa-chip-remove, .om-sa-motion-media-remove')!.click());
+    }
+    if (action === 'clear newer' || action === 'discard') {
+      expect(editor().textContent).toBe(occupied ? newer : prompt);
+      await typeInComposer(editor(), '', { clear: true });
+      expect(posts).toEqual([]);
+    }
+    if (action === 'send newer') await resend(newer);
+    if (action !== 'discard') await resend(prompt);
+    if (!occupied && !left) await resend(action === 'voice only' ? '' : newer);
+    expect(new Set(posts.map(post => post.turn.requestId)).size).toBe(posts.length);
+    expect(editor().textContent).toBe('');
+  });
+
+  it.each(lookupCases)('recovers a failed initial account lookup only on explicit Send in $route ($scenario)', async ({
+    route, twice, long, overlap, replace, user, workspace, body, status, logout, sequence, identity, guarded, verifying,
+  }) => {
+    const existing = route === 'chat';
+    const { harness, first, editor, send, reads, respond, refresh, account, posts, path, chatPath, expectPrivate: checkPrivate } =
+      await setupLookup(existing, identity, { twice, guarded });
+    respond(sequence?.[1]);
+    const prompt = sequence ? 'x'.repeat(4499) : 'Draw a purple fox.'.repeat(long ? 250 : 1);
+    const expectPrivate = () => checkPrivate(prompt);
     await typeInComposer(editor(), prompt);
     await send();
-    expect(reads).toBe(1);
+    expect(reads()).toBe(1);
     expect(editor().textContent).toBe('');
     if (overlap || verifying) await act(async () => { await refresh(); });
     if (verifying) await act(async () => beginPrivateOwnerVerification());
     const unreadable = body !== undefined || status === 204;
     const initial = sequence?.[0] ?? (() => new Response(body, { status: status ?? (unreadable ? 200 : 503) }));
     await act(async () => first.resolve(Promise.resolve().then(initial)));
-    if (!unreadable && !sequence) expect(reads).toBe(2);
-    const expectPrivate = () => {
-      expect(getContainer().textContent).not.toContain(prompt);
-      expect(readStorage('session', workspaceRetryKey) ?? '').not.toContain(prompt);
-      expect(readStorage('session', SA_GUEST_SEND_DRAFT_KEY) ?? '').not.toContain(prompt);
-      expect(posts).toEqual([]);
-    };
+    if (!unreadable && !sequence) expect(reads()).toBe(2);
     if (overlap) expect(editor().textContent).toBe(prompt);
     else expectPrivate();
     for (const response of sequence?.slice(1) ?? []) {
-      pending = response;
+      respond(response);
       await act(async () => { await refresh(); });
       expectPrivate();
     }
     if (logout) {
-      pending = () => logout === 401 ? new Response(null, { status: 401 }) : Response.json({ authenticated: false });
+      respond(() => logout === 401 ? new Response(null, { status: 401 }) : Response.json({ authenticated: false }));
       await act(async () => { await refresh(); });
       expectPrivate();
     }
-    pending = undefined;
+    respond();
     if (replace) await typeInComposer(editor(), 'New idea', { clear: true });
-    account = { id: user ?? 'first', workspace: workspace ?? 'shared' };
+    account.id = user ?? 'first';
+    account.workspace = workspace ?? 'shared';
     // The original 503 cases also learned 'shared' from the background read.
     const boundWorkspace = identity === 'shared' || !sequence;
     const discarded = user || logout || (workspace && boundWorkspace);

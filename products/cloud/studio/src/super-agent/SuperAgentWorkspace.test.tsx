@@ -2948,12 +2948,14 @@ it('dispatches existing-chat handoffs only to the matching loaded conversation',
 });
 
 /** Shared harness for a pending auto-send handoff whose chat creation resolves after a scope switch. */
-function setUpPendingAutoSendHandoffCreate() {
+function setUpPendingAutoSendHandoffCreate(followCreatedChat = false) {
   const blank: SuperAgentChat = { ...sampleChat, intent: 'game', state: 'idle', messages: [], artifacts: [], approvals: [] };
   const otherChat = { ...blank, id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', title: 'Conversation opened while creating' };
   const handoffChat = { ...blank, id: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', title: 'Handoff conversation' };
   const chatPath = `${SUPER_AGENT_API}/chats`;
-  const onChatIdChange = vi.fn();
+  const onChatIdChange = vi.fn((id: string | null) => {
+    if (followCreatedChat && id) renderView(id);
+  });
   const turns: Record<string, any>[] = [];
   let createStarted = false;
   let settleCreate!: (value: Response) => void;
@@ -2982,7 +2984,7 @@ function setUpPendingAutoSendHandoffCreate() {
     if (url === `${chatPath}/${otherChat.id}`) return Response.json({ conversation: otherChat });
     return fallbackFetch(input, init);
   };
-  const render = (chatId: string | null, strict = false) => act(async () => {
+  const renderView = (chatId: string | null, strict = false) => {
     const view = (
       <I18nProvider initialLocale="en">
         <SuperAgentWorkspace active chatId={chatId} onChatIdChange={onChatIdChange}
@@ -2992,7 +2994,8 @@ function setUpPendingAutoSendHandoffCreate() {
       </I18nProvider>
     );
     root.render(strict ? <StrictMode>{view}</StrictMode> : view);
-  });
+  };
+  const render = (id: string | null, strict = false) => act(async () => renderView(id, strict));
   return {
     otherChat,
     handoffChat,

@@ -7,7 +7,7 @@ import type { ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission } from '../motion/chatOwner';
 import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
 import { chatConflict, type RetryTarget } from '../utils/chatConflict';
-import { accountMismatch, draftForNewWorkspace, draftRoute, holdRejectedDraft, turnToRetry, workspaceHandoffTarget } from './rejectedChatDraft';
+import { accountMismatch, draftForNewWorkspace, draftRoute, holdRejectedDraft, turnToRetry, waitForDraftOwner, workspaceHandoffTarget } from './rejectedChatDraft';
 import { artifactKindFromContentType } from './artifactContentType';
 import { mergeSocialHandoffAttachments } from './socialTemplateComposer';
 import { SessionActionsInViewer } from '../contexts/SessionActions';
@@ -2554,7 +2554,7 @@ export function SuperAgentWorkspace({
         setDraftSeed({ ...draft, id: ++handoffSeqRef.current, restoreOnly: true });
         return true;
       }
-      if (submission?.unconfirmed && meta?.composerDraft) return composerScopeRef.current.route !== route;
+      if (submission?.unconfirmed && meta?.composerDraft) return false;
       // `false` asks the composer to restore the draft, which must not land in another conversation's composer.
       return !scopeStillOwned();
     } finally {
@@ -4735,8 +4735,8 @@ export function SuperAgentWorkspace({
     const existingChatId = payload.existingChatId;
     if (payload.submission?.unconfirmed) {
       setPendingAutoSends(current => current.filter(entry => entry !== pendingAutoSend));
-      if (existingChatId || pendingAutoSend.scopeKey !== composerRoute) return;
-      setDraftSeed({ ...buildHandoffDraftSeed(++handoffSeqRef.current, payload), attachments: payload.attachments });
+      if (pendingAutoSend.scopeKey !== composerRoute || (existingChatId && existingChatId !== chatId)) return;
+      waitForDraftOwner(returnRoute, { ...buildHandoffDraftSeed(0, payload), attachments: payload.attachments });
       showToast(t('Could not update account'), 'error');
       return;
     }
@@ -4836,6 +4836,11 @@ export function SuperAgentWorkspace({
         }
       } catch (error) {
         if (error instanceof AcceptedChatOutsideScope) return;
+        if (payload.submission?.unconfirmed) {
+          waitForDraftOwner(returnRoute, { ...buildHandoffDraftSeed(0, payload), attachments: handoffAttachments });
+          if (scopeStillOwned()) showToast(t('Could not update account'), 'error');
+          return;
+        }
         const recovery = recoverRejectedHandoff(returnRoute, pendingAutoSend, error, turnPayload);
         if (recovery) {
           if (recovery !== 'held' && composerScopeRef.current.route === composerRoute) {
