@@ -21,6 +21,7 @@ import type { StudioDestination } from '../motion/creativeStudios';
 export type BriefEdit = {
   values: Record<string, string | string[]>;
   base: Partial<ScenarioRun['brief']>;
+  unanswered?: Record<string, Set<string>>;
   conflict?: Error;
   pending?: Promise<string | undefined>;
 };

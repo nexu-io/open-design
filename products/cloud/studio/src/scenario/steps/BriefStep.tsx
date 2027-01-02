@@ -84,7 +84,7 @@ export function BriefStep({
   const geminiHub = isGemini ? gemini4Spotlight : null;
   const { catalog: geminiCatalog, failed: geminiCatalogFailed, retry: retryGeminiCatalog } = useMediaCatalog(active && isGemini);
 
-  const { edit, flushBrief: flushBriefSave, flushInBackground, scheduleAutosave } = useBriefAutosave(scenario.briefFields, api, briefSaveRef);
+  const { edit, resetBrief, flushBrief: flushBriefSave, flushInBackground, scheduleAutosave } = useBriefAutosave(scenario.briefFields, api, briefSaveRef);
   const [values, setValues] = useState<Record<string, string | string[]>>(() =>
     initialBriefValues(scenario.briefFields, { ...run?.brief, ...edit.values }, locale),
   );
@@ -122,7 +122,7 @@ export function BriefStep({
     form.current = { scenarioId: scenario.id, runId };
     const ownDraft = previous.runId === null && runId === api.draftRunId;
     if (previous.scenarioId === scenario.id && (previous.runId === runId || ownDraft)) return;
-    edit.values = {};
+    resetBrief();
     delete edits.script;
     setScriptText(activeScriptFromRun);
     setValues(initialBriefValues(scenario.briefFields, run?.brief, locale));
@@ -179,7 +179,7 @@ export function BriefStep({
   const handleSaveRevision = async () => {
     setSavingRevision(true);
     try {
-      await flushBriefSave();
+      await flushBriefSave(true);
       const cleaned = cleanBriefForSave(scenario.briefFields, latestValuesRef.current);
       await api.mutate('brief-revision', 'add_iteration', {
         stepId: step.id,
@@ -200,7 +200,7 @@ export function BriefStep({
 
   const handleRestoreBrief = async (savedValues: Record<string, string | string[]>) => {
     const merged = initialBriefValues(scenario.briefFields, savedValues, locale);
-    edit.values = {};
+    resetBrief();
     setValues(merged);
     try {
       await api.mutate('brief-restore', 'update_brief', {

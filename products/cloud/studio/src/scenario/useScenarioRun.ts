@@ -9,12 +9,13 @@ import {
   type ScenarioStepDefinition,
 } from '../../../shared/scenarios';
 import type {
+  PoolRef,
   ScenarioCommand,
   ScenarioRun,
   ScenarioStepState,
 } from '../../../shared/scenario-runs';
 import { ScenarioApiError, scenarioClient, scenarioRequest } from './scenarioClient';
-import { briefChanged } from './useBriefAutosave';
+import { briefChanged, lostResponse, reconcileBrief } from './useBriefAutosave';
 import type { BriefSaveRef, ScenarioEdits, ScenarioRunApi } from './stepContract';
 import type { useToast } from '../hooks/useToast';
 
@@ -30,7 +31,7 @@ const COMMANDS_WITHOUT_REVISION = new Set<ScenarioCommand>([
   'export',
 ]);
 
-// These commands create records, versions, jobs or bundles. Replaying a setter can hide a later edit.
+// These commands create records, versions, jobs or bundles.
 const RETAIN_REQUEST = new Set<ScenarioCommand>([
   'create', 'add_pool', 'add_iteration', 'generate', 'create_page', 'embed_image',
   'link_design', 'create_motion', 'link_motion', 'export',
@@ -111,7 +112,7 @@ type RequestScope = {
   runId: string | null;
   run: ScenarioRun | null;
   edits: ScenarioEdits;
-  requests: Map<string, { requestId: string; revision: number }>;
+  requests: Map<string, { requestId: string; revision: number; command: ScenarioCommand; targets: string[] }>;
   busy: Map<string, number>;
   refreshing?: Promise<void>;
   creating?: Promise<ScenarioRun>;
@@ -140,6 +141,25 @@ function stableArgsSignature(command: ScenarioCommand, args: Record<string, unkn
   return `${command}:${JSON.stringify(filtered)}`;
 }
 
+function poolTarget(ref: PoolRef): string {
+  switch (ref.type) {
+    case 'asset': return JSON.stringify([ref.type, ref.assetId, ref.versionId]);
+    case 'text': return JSON.stringify([ref.type, ref.stepId, ref.iterationId]);
+    default: return JSON.stringify([ref.type, ref.projectId]);
+  }
+}
+
+// Only a successful write to the same target supersedes a lost receipt.
+function saveTargets(run: ScenarioRun | null, intent: string, command: ScenarioCommand, args: Record<string, unknown>): string[] {
+  if (command === 'add_iteration') return [JSON.stringify([command, intent, args.stepId])];
+  if (command === 'add_pool' && Array.isArray(args.items)) return args.items.map(item => poolTarget(item.ref));
+  if (command === 'remove_pool') {
+    const item = run?.pool.find(item => item.id === args.poolItemId);
+    if (item) return [poolTarget(item.ref)];
+  }
+  return [];
+}
+
 async function sendCommand<T>(
   draft: RequestScope,
   intent: string,
@@ -147,15 +167,15 @@ async function sendCommand<T>(
   args: Record<string, unknown>,
 ): Promise<T> {
   const revision = draft.run?.revision ?? 0;
-  // Export hashes the live revision. Other receipts hash the revision sent with the request.
   const retain = RETAIN_REQUEST.has(command);
   const providedId = retain && typeof args.requestId === 'string' ? args.requestId : undefined;
-  const key = retain && !providedId
-    ? JSON.stringify([intent, stableArgsSignature(command, args), command === 'export' ? revision : null])
-    : null;
+  // Brief retries reconcile the submitted fields against the latest run.
+  const key = providedId || command === 'update_brief' ? null : JSON.stringify([intent, stableArgsSignature(command, args)]);
   const request = (key && draft.requests.get(key)) || {
     requestId: providedId ?? makeScenarioRequestId(command === 'create' ? intent : 'mut'),
     revision,
+    command,
+    targets: saveTargets(draft.run, intent, command, args),
   };
   if (key) draft.requests.set(key, request);
   const forget = () => {
@@ -166,10 +186,21 @@ async function sendCommand<T>(
       ...args, requestId: request.requestId,
       ...(!COMMANDS_WITHOUT_REVISION.has(command) && { expectedRevision: request.revision }),
     });
+    if (result == null) throw new TypeError('Incomplete workflow response');
     forget();
+    if (request.targets.length) {
+      for (const [id, previous] of draft.requests) {
+        if (previous.revision <= request.revision && previous.targets.some(target => request.targets.includes(target))) {
+          draft.requests.delete(id);
+        }
+      }
+    }
     return result;
   } catch (error) {
     if (error instanceof ScenarioApiError && (error.code === 'SCENARIO_CONFLICT' || error.code === 'INVALID_ARGUMENT')) forget();
+    if (command === 'update_brief' && intent === 'brief-autosave' && draft.run && lostResponse(error)) {
+      reconcileBrief(draft.edits.brief, draft.run.brief, args.brief as ScenarioRun['brief']);
+    }
     throw error;
   }
 }
@@ -244,6 +275,14 @@ export function useScenarioRun({
   const applyRun = useCallback((target: RequestScope, next: ScenarioRun, detectNewPool = false) => {
     const prev = target.run;
     if (prev && (prev.id !== next.id || prev.revision > next.revision)) return;
+    // A fresh read ends setter retries. Exports hash the live revision.
+    for (const [key, request] of target.requests) {
+      if (!RETAIN_REQUEST.has(request.command) || (request.command === 'export' && request.revision < next.revision)) {
+        target.requests.delete(key);
+      }
+    }
+    if (prev?.revision === next.revision && JSON.stringify(prev) === JSON.stringify(next)) return;
+    reconcileBrief(target.edits.brief, next.brief);
     target.run = next;
     if (target !== requestScope.current) return;
     if (mountedRef.current && detectNewPool && prev) {
