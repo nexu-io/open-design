@@ -937,7 +937,10 @@ export function SuperAgentWorkspace({
     if (ownerEpoch !== getPrivateAccountLeaveEpoch()) {
       // The route survives an account change. Restore only for the same user in the workspace that rejected the send.
       const target = workspaceHandoffTarget(error, submission, ownerEpoch);
-      if (target) draft = { ...draft, requestId: undefined, gameBriefRequestId: undefined };
+      if (target) draft = {
+        ...draft, requestId: undefined, gameBriefRequestId: undefined,
+        retryTurn: undefined, retryQueue: undefined, retryCreate: undefined,
+      };
       submission = holdRejectedDraft(returnRoute, draft, target);
       if (!target || !submission) {
         showConflict(error, draft.submission);
@@ -2529,13 +2532,14 @@ export function SuperAgentWorkspace({
       }
       const { mode, hiddenInstructions, contextTags, composerDraft } = meta ?? {};
       const draft = { text, submission, mode, hiddenInstructions, contextTags, composerDraft, attachments: outgoingAttachments };
-      if (accountMismatch(error) || ((!scopeStillOwned() || meta?.gamePrompt) && (error as { current?: unknown })?.current)) {
-        restoreRejectedDraft(route, error, draft, ownerEpoch);
-        return !scopeStillOwned();
-      }
-      const retry = turnPayload && mayHaveStarted(error) && {
+      // A rejection only rules out this attempt. An earlier send may already have committed.
+      const retry = turnPayload && (meta?.retryTurn || (!submission?.unconfirmed && mayHaveStarted(error))) && {
         ...draft, requestId: turnPayload.requestId, retryTurn: turnPayload, retryQueue: queued, retryCreate,
       };
+      if (accountMismatch(error) || ((!scopeStillOwned() || meta?.gamePrompt) && (error as { current?: unknown })?.current)) {
+        restoreRejectedDraft(route, error, retry || draft, ownerEpoch);
+        return !scopeStillOwned();
+      }
       if (!meta?.keepDraftAttachments && ownerEpoch !== getPrivateAccountLeaveEpoch()) {
         holdRejectedDraft(returnRoute, retry || draft);
         return true;
@@ -4835,6 +4839,7 @@ export function SuperAgentWorkspace({
         }
       } catch (error) {
         if (error instanceof AcceptedChatOutsideScope) return;
+        if (payload.submission?.unconfirmed) retryTurn = undefined;
         const recovery = recoverRejectedHandoff(returnRoute, pendingAutoSend, error, retryTurn);
         if (recovery) {
           if (recovery !== 'held' && composerScopeRef.current.route === composerRoute) {
@@ -4852,8 +4857,7 @@ export function SuperAgentWorkspace({
           provider: selection.runtimeId === PILOT_RUNTIME_ID ? 'opendesign' : undefined, pageName: 'creative_studio',
           ...(handoffStudioId ? { studioId: handoffStudioId } : {}), ...(activeRunning > 0 ? { activeCount: activeRunning } : {}),
         });
-        const draft = failedHandoffDraft(++handoffSeqRef.current, payload, error, retryTurn);
-        if (draft.retryTurn || !existingChatId || conflict) setDraftSeed(draft);
+        setDraftSeed(failedHandoffDraft(++handoffSeqRef.current, payload, error, retryTurn));
         if (!gateHandled && !conflict) showToast(error instanceof Error ? t(error.message) : t('Could not start Super Agent'));
       } finally {
         setPendingAutoSends(current => current.filter(entry => entry.id !== activeEntryId));

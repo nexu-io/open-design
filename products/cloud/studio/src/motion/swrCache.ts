@@ -29,6 +29,7 @@ const accountChangeListeners = new Set<() => void>();
 const privateCacheListeners = new Set<() => void>();
 const privateStorageListeners = new Set<(leavingAccount: boolean) => void>();
 let privateStorageEpoch = 0;
+let confirmedDraft: { epoch: number; scope: string } | undefined;
 let verifyingOwner = false;
 let workspaceHydration: { epoch: number; logout: string | null } | undefined;
 let privateAccountLeaveEpoch = 0;
@@ -213,7 +214,7 @@ function invalidatePrivateAccountCaches(
     if (leavingVerifiedAccount || missedLogout) privateAccountLeaveEpoch++;
     if (leavingUser || (leavingAccount && !getPrivateSwrIdentity()) || missedUserDeparture) privateUserLeaveEpoch++;
     for (const listener of [...privateStorageListeners]) {
-      try { listener(leavingAccount || missedLogout); } catch { /* Keep invalidation independent of individual subscribers. */ }
+      try { listener(leavingAccount || leavingVerifiedAccount || missedLogout); } catch { /* Keep invalidation independent of individual subscribers. */ }
     }
   }
   privateCacheEpoch++;
@@ -495,9 +496,20 @@ export function clearSwrScope(scope: SwrCacheScope): void {
   }
 }
 
-// A labelled response can populate private editors before this tab has an account scope.
-export function retirePrivateResponseOwner(): void {
-  invalidatePrivateAccountCaches(false, true, true, true);
+// A matching first summary can carry private drafts across initial hydration only.
+export function confirmPrivateResponseOwner(identity: PrivateIdentity): void {
+  const scope = privateScope(identity);
+  if (scope && !getPrivateSwrIdentity()) confirmedDraft = { epoch: privateStorageEpoch, scope };
+}
+
+export function isCurrentPrivateDraft(epoch?: number): boolean {
+  return epoch === undefined || epoch === privateStorageEpoch
+    || (epoch === confirmedDraft?.epoch && epoch + 1 === privateStorageEpoch && confirmedDraft.scope === getPrivateSwrIdentity());
+}
+
+export function retirePrivateResponseOwner(retainedUser: string | null): void {
+  // An opaque label change retires this tab's editors. Only a verified user change can end the shared session.
+  invalidatePrivateAccountCaches(false, true, false, true, retainedUser);
 }
 
 export function clearPrivateSwrCache(): void {

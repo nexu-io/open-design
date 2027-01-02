@@ -4,7 +4,7 @@ import { Input } from 'open-design-ui/input';
 import { CategoryStrip } from './CategoryStrip';
 import { SkillSubmissionLink } from './SkillSubmissionLink';
 import type { TechniqueStudio } from '../../../shared/studio-catalog';
-import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactElement } from 'react';
 import { useUnsentContent } from './unsentContent';
 import { hasSkillBriefContent } from './studioDraftContent';
 import { useI18n } from '../i18n/I18n';
@@ -31,6 +31,8 @@ import type { IntegrationInfo } from '../../../shared/integration';
 import { getCachedCloudDisklessMode, isKnownCloudGuest } from '../utils/cloudRuntime';
 import { hasDismissedLocalAgentHandoff, TemplateAiMediaPrepStrip, TemplateCopiedHandoffCard } from './TemplateHandoffInfo';
 import { useCloudWebMode } from './entitlementModalBus';
+import { getPrivateStorageEpoch, isCurrentPrivateDraft, subscribePrivateStorageInvalidation } from './swrCache';
+import { usePrivateDraftReady } from './useStudioDraftBoundary';
 import { AssetPicker } from './AssetBrowser';
 import { Popover } from '../components/ui/Popover';
 import { Tooltip } from '../components/ui/Tooltip';
@@ -98,6 +100,11 @@ export function SkillsPage({ skillId, onSkillChange, routeCategory, onCategoryCh
   const briefInput = useRef<HTMLTextAreaElement>(null);
   const studioDefaults = useMemo<SkillParameters>(() => studioSkillDefaults(studio?.id), [studio]);
   const [parameters, setParameters] = useState<SkillParameters>(studioDefaults), [manualCopy, setManualCopy] = useState<{ text: string; surface: 'instruction' | 'command' } | null>(null);
+  const epoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateStorageEpoch, () => 0);
+  if (!isCurrentPrivateDraft(parameters.privateEpoch)) {
+    setParameters(studioDefaults);
+    setManualCopy(null);
+  }
   // Same install guide as template instructions; cloud web points at /install.md, local falls back to the repository guide.
   const [cloudMcp, setCloudMcp] = useState(() => getCachedCloudDisklessMode());
   const [installUrl, setInstallUrl] = useState(() => (
@@ -177,7 +184,7 @@ export function SkillsPage({ skillId, onSkillChange, routeCategory, onCategoryCh
       ...(workId ? { work_id: workId } : {}),
       option_value: reference ? 'image_to_video' : 'text_to_video',
     }, { studio: 'motion' });
-    onCreate(destination, { modality: 'video', prompt: skillShotPrompt(selected, parameters, t), shotPreferences: { aspect: parameters.aspect, duration: parameters.duration },
+    onCreate(destination, { privateEpoch: parameters.privateEpoch, modality: 'video', prompt: skillShotPrompt(selected, parameters, t), shotPreferences: { aspect: parameters.aspect, duration: parameters.duration },
       references: reference ? [{ reference: { assetId: reference.assetId, versionId: reference.versionId }, name: reference.label }] : [] });
   };
   const updateBrief = (next: SkillParameters, selectedOption?: 'aspect' | 'duration' | 'style') => {
@@ -223,6 +230,7 @@ export function SkillsPage({ skillId, onSkillChange, routeCategory, onCategoryCh
   };
   const [copiedHandoff, setCopiedHandoff] = useState(false);
   const cloudWeb = useCloudWebMode();
+  const draftReady = usePrivateDraftReady(cloudWeb, parameters.privateEpoch);
   // A failed copy keeps its exact text for manual copying only until the brief changes; then show the live text again.
   useEffect(() => { setManualCopy(null); }, [prompt, shortcut]);
   // The brief belongs to one skill; any route change (card, history, link) starts a fresh brief.
@@ -350,7 +358,7 @@ export function SkillsPage({ skillId, onSkillChange, routeCategory, onCategoryCh
           ? <p className="om-muted">{t('Use the Agent brief to work with this recording. Clip generation accepts a still image as its first frame.')}</p>
           : <Button size="sm" variant="ghost" className="om-button h-auto" data-primary onClick={startShot}><RiFilmLine size={16} />{t('Create a shot from this brief')}</Button>)}
         <div className="om-skill-actions">
-          {chrome?.openInSuperAgent && <Button size="sm" variant="ghost" className="om-button h-auto" onClick={() => {
+          {chrome?.openInSuperAgent && <Button disabled={!draftReady} size="sm" variant="ghost" className="om-button h-auto" onClick={() => {
             tracking.reportSkillDetailClick(selected, 'run_super_agent', detailView.current);
             const title = displayName(selected);
             const referenceAttachment: SuperAgentResourceAttachment | undefined = parameters.reference
@@ -407,7 +415,7 @@ export function SkillsPage({ skillId, onSkillChange, routeCategory, onCategoryCh
     {studio && selected && picking && <AssetPicker onClose={() => setPicking(false)} onPick={(reference, asset) => {
       const number = asset.versions.findIndex(version => version.id === reference.versionId) + 1;
       const modality = asset.modality === '3d' ? undefined : asset.modality;
-      updateBrief({ ...parameters, reference: { ...reference, modality, label: `${asset.name} · V${number}` } });
+      updateBrief({ ...parameters, privateEpoch: epoch, reference: { ...reference, modality, label: `${asset.name} · V${number}` } });
       setPicking(false);
     }} />}
   </Collapsible.Root>;

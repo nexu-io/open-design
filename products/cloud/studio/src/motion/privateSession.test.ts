@@ -2,10 +2,13 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { apiUrl } from '../../../shared/api-paths';
 import { resetPublicBaseCache } from '../../../shared/public-base';
+import { TV_DRAFT_RECORD_KEY } from '../../../shared/tv-draft-storage';
+import { clearRecoveredWorkspaceDraft, readRecoveredWorkspaceDraft, stashRecoveredWorkspaceDraft } from '../../../shared/workspace-switch-guard';
 import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
 import { isDesktopApp } from '../utils/platformHost';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { studioApiFetch } from '../utils/studioApiFetch';
+import { getPrivateAccountLeaveEpoch, getPrivateUserLeaveEpoch, logoutRevision } from './swrCache';
 import { PRIVATE_SCOPE_STORAGE_KEY } from './privateAccountStorage';
 import { installPrivateSession, readPrivateView, verifyPrivateSession } from './privateSession';
 
@@ -31,6 +34,7 @@ afterEach(() => {
   dispose();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  clearRecoveredWorkspaceDraft();
   safeLocalStorage()!.clear();
 });
 
@@ -43,6 +47,26 @@ it('binds the first private payload before any summary and rejects a late import
   late.resolve(response('one'));
   await expect(old).rejects.toMatchObject({ name: 'AbortError' });
   expect(readPrivateView().revision).toBe(1);
+});
+
+it.each(['guest', 'another workspace'])('retires a first labelled response without signing out other tabs on confirmation of %s', async next => {
+  const storage = safeLocalStorage()!;
+  const drafts = JSON.stringify([['homeDraft.first', 'Unsent script']]);
+  storage.setItem(TV_DRAFT_RECORD_KEY, drafts);
+  stashRecoveredWorkspaceDraft({ sourceOwner: 'cloud:first|one', text: 'Manual recovery', attachmentCount: 0 });
+  const revision = logoutRevision();
+  const user = getPrivateUserLeaveEpoch();
+  const workspace = getPrivateAccountLeaveEpoch();
+  network.mockResolvedValueOnce(response('first-workspace')).mockResolvedValueOnce(next === 'guest'
+    ? response(undefined, { authenticated: false })
+    : response('second-workspace', { authenticated: true, user: { id: 'first' }, activeWorkspaceId: 'two' }));
+  await studioApiFetch(projects);
+  await studioApiFetch(summary);
+  expect(getPrivateAccountLeaveEpoch()).toBeGreaterThan(workspace);
+  expect(getPrivateUserLeaveEpoch()).toBe(user);
+  expect(storage.getItem(TV_DRAFT_RECORD_KEY)).toBe(drafts);
+  expect(logoutRevision()).toBe(revision);
+  expect(readRecoveredWorkspaceDraft()?.text).toBe(next === 'guest' ? undefined : 'Manual recovery');
 });
 
 it.each(['one', 'two'])('waits for a return check and reuses only a matching first read (%s)', async owner => {

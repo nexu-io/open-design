@@ -25,7 +25,7 @@ import { POPUP_LAYER } from '../components/ui/Menu';
 import { Select } from '../components/ui/Select';
 import { SettingsDialog } from './settingsPrimitives';
 import { useCloudDisklessMode, useIsKnownCloudGuest } from '../utils/cloudRuntime';
-import { getPrivateAccountLeaveEpoch, getPrivateCacheEpoch, subscribePrivateCacheInvalidation, subscribePrivateStorageInvalidation } from './swrCache';
+import { getPrivateStorageEpoch, getPrivateCacheEpoch, subscribePrivateCacheInvalidation, subscribePrivateStorageInvalidation } from './swrCache';
 import { assetRequest } from './assetClient';
 import { newTrackingId } from './reporting';
 import { trackV2SearchFinished } from './trackingV2';
@@ -600,7 +600,7 @@ export function AssetBrowserContent({
   </section>;
 }
 export function AssetPicker(props: ComponentProps<typeof WorkspaceAssetPicker>) {
-  const ownerEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateAccountLeaveEpoch, () => 0);
+  const ownerEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateStorageEpoch, () => 0);
   return <WorkspaceAssetPicker key={ownerEpoch} {...props} />;
 }
 

@@ -1,6 +1,7 @@
 import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
 import type { AssetReferenceRole, LibraryAsset } from '../../../shared/asset-library';
 import { useI18n } from '../i18n/I18n';
+import { getPrivateStorageEpoch } from './swrCache';
 import { AssetPicker } from './AssetBrowser';
 import type { AssetDraft } from './AssetComposer';
 
@@ -69,6 +70,7 @@ export function AssetsReferencePicker({
   onInfo: (message: string) => void;
 }) {
   const { t } = useI18n();
+  const privateEpoch = getPrivateStorageEpoch();
   const remainingSlots = studioForm ? Math.max(0, studioAttachableReferences - draft.references.length) : Infinity;
   const isFrameSlot = pickerRole === 'first_frame' || pickerRole === 'last_frame';
   const multiPickReferences = Boolean(!isFrameSlot && pickerMulti && studioForm && mode === 'direct');
@@ -120,7 +122,7 @@ export function AssetsReferencePicker({
               seen.add(key);
               next.push(item);
             }
-            return { ...current, references: next };
+            return { ...current, privateEpoch, references: next };
           });
         }
         onClose();
@@ -141,7 +143,7 @@ export function AssetsReferencePicker({
         }
         if (isFrameSlot) {
           const nextRefs = mergeDraftReference(draft.references, { reference, name: asset.name }, pickerRole, studioForm ? studioAttachableReferences : Infinity);
-          setDraft({ ...draft, references: nextRefs });
+          setDraft({ ...draft, privateEpoch, references: nextRefs });
           onClose();
           return;
         }
@@ -152,7 +154,7 @@ export function AssetsReferencePicker({
         }
         const taggedRef = pickerRole === 'reference' ? { ...reference, role: 'reference' as const } : reference;
         const references = [...draft.references.filter(r => r.reference.assetId !== reference.assetId || r.reference.versionId !== reference.versionId), { reference: taggedRef, name: asset.name }];
-        setDraft({ ...draft, references });
+        setDraft({ ...draft, privateEpoch, references });
         onClose();
       }}
     />

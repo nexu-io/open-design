@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SuperAgentConversations } from '../../../gateway/super-agent';
 import { fixture } from '../../../tests/fixtures';
 import { buildAutoSendTurnPayload, recoverRejectedHandoff } from './optimisticHandoff';
+import { expiredHandoff } from './composerDraft';
 import { takeRejectedDraft } from './rejectedChatDraft';
 import { chatHeaders, manualSubmission } from '../../../shared/chat-submission';
 import { bindChatAccount, captureChatSubmission } from '../motion/chatOwner';
@@ -164,6 +165,40 @@ it('keeps an unreadable submission pending without dispatching an untagged write
   await startSuperAgentTurn('chat', turn, manualSubmission(draft) ?? captureChatSubmission());
   expect(read).toHaveBeenCalledTimes(3);
   expect(new Headers(read.mock.calls[2][1].headers).get('x-studio-draft-user-id')).toBe('first');
+});
+
+it('accepts one fresh turn after two failed reads and retires the draft on sign-out', async () => {
+  const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
+  resetAccountSummaryCacheForTest();
+  await fixture(async store => {
+    const service = new SuperAgentConversations(store, {
+      resolveAgent: async () => '/fake/claude',
+      runClaude: async ({ onEvent }) => { await onEvent({ type: 'result', subtype: 'success', result: 'Done' }); },
+    });
+    try {
+      const chat = await service.create({ engine: 'claude' });
+      const runtime = { origin: 'http://localhost', phase1: () => { throw new Error('Unexpected tool'); } };
+      vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+        if (init.method !== 'POST') return new Response(null, { status: 503 });
+        const conversation = await service.start(chat.id, JSON.parse(String(init.body)), runtime);
+        return Response.json({ conversation });
+      });
+      const draft = captureChatSubmission();
+      await expect(startSuperAgentTurn(chat.id, turn, draft)).rejects.toThrow('Could not update account');
+      bind('first', 'shared');
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
+      expect(expiredHandoff(draft)).toBe(false);
+      expect((await service.get(chat.id)).messages).toHaveLength(0);
+      await startSuperAgentTurn(chat.id, { ...turn, requestId: 'fresh' }, captureChatSubmission());
+      await service.active.get(chat.id)?.done;
+      expect((await service.get(chat.id)).turnCount).toBe(1);
+      bindChatAccount(null);
+      bind('first', 'shared');
+      expect(expiredHandoff(draft)).toBe(true);
+    } finally {
+      await service.close();
+    }
+  });
 });
 
 it('rejects a cloud turn when a successful account response lacks an owner', async () => {

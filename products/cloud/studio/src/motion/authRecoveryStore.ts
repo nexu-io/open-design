@@ -1,4 +1,4 @@
-import { getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, subscribeRemoteAccountChange, verifiedPrivateScope } from './swrCache';
+import { getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateDraft, isCurrentPrivateStorageEpoch, subscribeRemoteAccountChange, verifiedPrivateScope } from './swrCache';
 import { GUEST_STUDIO_AUTOSUBMIT_KEY, ODI_LOGIN_INTENT_KEY, PENDING_DRAFT_TTL_MS, STUDIO_DRAFTS_STORAGE_KEY, revokeStudioIntent, studioSessionStorage } from './studioDraftSession';
 import { matchesAuthReturnPath } from './authReturnPath';
 export { matchesAuthReturnPath };
@@ -160,7 +160,10 @@ export function savePersistedStudioDraft(key: string, draft: unknown): void {
   if (typeof window === 'undefined' || !key) return;
   try {
     const current = readPersistedStudioDrafts<Record<string, unknown>>();
-    if (!hasMeaningfulStudioDraft(draft)) {
+    // An unowned history prompt must never enter the guest sign-in handoff.
+    const epoch = (draft as { privateEpoch?: number } | null)?.privateEpoch;
+    if (epoch !== undefined && (!isCurrentPrivateDraft(epoch) || !isCurrentPrivateStorageEpoch(getPrivateStorageEpoch()))) return;
+    if (!hasMeaningfulStudioDraft(draft) || (epoch !== undefined && !verifiedPrivateScope())) {
       if (!(key in current)) return;
       delete current[key];
     } else {

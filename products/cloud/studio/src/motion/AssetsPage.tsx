@@ -19,7 +19,7 @@ import * as tracking from './pageTracking';
 import { trackV2ElementClicked, trackV2ElementViewed, trackV2SearchFinished } from './trackingV2';
 import { newTrackingId } from './reporting';
 import { destinationTarget, reportCreativePageView, reportHubClick } from './exploreTracking';
-import { type ComponentProps, type ComponentType, createElement, type CSSProperties, lazy, Suspense, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { type ComponentProps, type ComponentType, createElement, type CSSProperties, lazy, Suspense, useCallback, useContext, useEffect, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { Skeleton } from '../components/ui/Skeleton';
 import { ensureActiveLocaleNamespaces } from '../i18n/messages';
 import { assetMediaUrl, assetVersion, type AssetReferenceRole, type LibraryAsset } from '../../../shared/asset-library';
@@ -80,7 +80,7 @@ import { assetRequest, uploadLibraryAsset } from './assetClient';
 import { requestStudioGeneration } from './studioAssetGeneration';
 import { captureVideoLastFrame } from './videoLastFrame';
 import { captureUploadOwner, uploadLibraryBatch } from './libraryUploadBatch';
-import { getPrivateAccountLeaveEpoch, getPrivateCacheEpoch, getPrivateStorageEpoch, subscribePrivateCacheInvalidation, subscribePrivateStorageInvalidation } from './swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateCacheEpoch, getPrivateStorageEpoch, isCurrentPrivateDraft, subscribePrivateCacheInvalidation, subscribePrivateStorageInvalidation } from './swrCache';
 import { peekCachedAssetHistory, saveCachedAssetHistory } from './assetCache';
 import { AssetUploadError } from './assetUploadError';
 import { assetUploadMessage, blockedUploadMessage, type AssetUploadSummary } from '../i18n/assetUploadMessages';
@@ -253,6 +253,16 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
   const [narrowWorkspace, setNarrowWorkspace] = useState(false);
   const [agentReferences, setAgentReferences] = useState<AssetDraft['references']>([]);
   const [mode, setMode] = useState<AssetTaskMode>('direct'), [taskIds, setTaskIds] = useState<{ direct?: string; agent?: string }>({}), [taskEpoch, setTaskEpoch] = useState(0);
+  const draftEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateStorageEpoch, () => 0);
+  // Check on render so hidden editors reset too.
+  if (!isCurrentPrivateDraft(draft.privateEpoch)) {
+    setDraft({ modality: draft.modality, prompt: '', references: [] });
+    setCreating(Boolean(studio && !studio.openCreate));
+    setMode('direct');
+    setTaskIds({});
+    setAgentReferences([]);
+    setTaskEpoch(value => value + 1);
+  }
   const nextPropTab = studio?.initialTab ?? null;
   const nextPropHub = studio?.communityHub ?? null;
   const nextPropArrival = studio?.communityHubArrival ?? 0;
@@ -382,15 +392,15 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
       manualExpandScrollTop.current = Math.max(gallery.current?.scrollTop ?? 0, pageRef.current?.scrollTop ?? 0);
     }
   }, []);
-  const applyPrompt = (prompt: string) => {
-    setDraft(current => ({ ...current, prompt, source: undefined }));
+  const applyPrompt = (prompt: string, privateEpoch = draft.privateEpoch) => {
+    setDraft(current => ({ ...current, prompt, privateEpoch, source: undefined }));
     if (!studio) { setMode('direct'); setCreating(true); }
     setMobileView('create');
     setDockCollapsedState(false);
     setPromptAppliedToken(value => value + 1);
     toast.showToast(t(studio?.destination.scene.id === 'speech' ? 'Script loaded into editor' : 'Prompt loaded into editor'), 'info');
   };
-  const reusePrompt = (prompt: string) => applyPrompt(isFeatureScene(studio?.destination.scene) ? assetPromptForReuse(prompt, studio!.destination.scene.modality) : prompt);
+  const reusePrompt = (prompt: string) => applyPrompt(isFeatureScene(studio?.destination.scene) ? assetPromptForReuse(prompt, studio!.destination.scene.modality) : prompt, draftEpoch);
   const matchHubModelId = useHubModelMatch(studio, draft.references.length);
   const lastObservedModelRef = useRef<string | null | undefined>(studio?.destination.model);
   const bannerArrivalHandledRef = useRef(false);
@@ -520,8 +530,9 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
     updateJob: job => updateJobs(mergeAssetJobs(knownJobs.current, [job])),
   });
   const ownerEpoch = getPrivateAccountLeaveEpoch();
-  const composing = creating && mode === 'direct' && !draft.target && !selectingTask;
-  useEffect(() => subscribePrivateCacheInvalidation(() => {
+  const composing = creating && mode === 'direct' && !selectingTask;
+  // Invalidate history even while Activity has disconnected passive effects.
+  useInsertionEffect(() => subscribePrivateCacheInvalidation(() => {
     mediaReporter?.reset();
     // Balance refreshes invalidate history, but session cards still own pending saves and checks.
     const left = ownerEpoch !== getPrivateAccountLeaveEpoch();
@@ -539,8 +550,8 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
     setHistoryLoading(true);
     setHistoryRetry(value => value + 1);
     // Closing an open creator also unmounts its submission and invalidates its reference upload.
-    if (!composing || selectedAsset.current || left) clearPreview();
-  }), [clearPreview, mediaReporter, dismissReturn, composing, ownerEpoch, sessionJobIds]);
+    if (!composing || left || (!isCurrentPrivateDraft(draftEpoch) && (selectedAsset.current || draft.privateEpoch !== undefined))) clearPreview();
+  }), [clearPreview, mediaReporter, dismissReturn, composing, draftEpoch, draft.privateEpoch, ownerEpoch, sessionJobIds]);
   useVisibilityPolling(
     async signal => {
       const epoch = getPrivateCacheEpoch();
@@ -711,7 +722,6 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
     refresh();
     if (announce) toast.showToast(t(studio ? 'Added to Generations' : 'Generation started. Track it in Tasks.'), 'info');
   };
-  const draftEpoch = getPrivateStorageEpoch();
   const retryFailedJob = async (job: GenerationJob) => {
     const submission = captureChatSubmission();
     const accountEpoch = getPrivateCacheEpoch();
@@ -752,7 +762,8 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
   const version = selected && assetVersion(selected, versionId);
   const startDraft = (next: AssetDraft, nextMode: AssetTaskMode = 'direct') => {
     setMobileView('create');
-    selectionRequest.current++; setSelectingTask(false); setDraft(next); setMode(nextMode);
+    selectionRequest.current++; setSelectingTask(false); setMode(nextMode);
+    setDraft(next.target || next.references.length ? { ...next, privateEpoch: draftEpoch } : next);
     if (nextMode === 'agent') setAgentReferences([]);
     setTaskIds(current => ({ ...current, [nextMode]: undefined })); setTaskEpoch(value => value + 1); setPromptAppliedToken(0); setCreating(true);
   };
@@ -778,7 +789,7 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
           if (!assetVersion(asset, job.library.parentVersionId)) throw new Error(t('A referenced version is no longer available.'));
           target = { asset, versionId: job.library.parentVersionId };
         }
-        nextDraft = asPrefilled({ modality: job.modality, prompt: job.prompt, model: job.model.id, parameters: job.parameters, references, target });
+        nextDraft = asPrefilled({ privateEpoch: draftEpoch, modality: job.modality, prompt: job.prompt, model: job.model.id, parameters: job.parameters, references, target });
       }
       if (request !== selectionRequest.current) return;
       setDraft(nextDraft); setMode(task.mode); if (task.mode === 'agent') setAgentReferences([]); setTaskIds(current => ({ ...current, [task.mode]: task.id }));
@@ -1035,7 +1046,7 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
       };
       if (studio?.destination.scene.modality === 'video') {
         if (selected) closePreview();
-        setDraft(current => addPrefill(current, { modality: 'video', references: [firstFrameItem] }));
+        setDraft(current => addPrefill(current, { privateEpoch: draftEpoch, modality: 'video', references: [firstFrameItem] }));
         setMobileView('create');
       } else if (studio?.useAsFirstFrame) {
         if (selected) closePreview();
@@ -1044,7 +1055,7 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
         if (selected) closePreview();
         onOpenStudio(mediaEditorDestination('image-to-video'), asPrefilled({
           modality: 'video',
-          prompt: targetVersion.prompt ?? '',
+          privateEpoch: draftEpoch, prompt: targetVersion.prompt ?? '',
           references: [firstFrameItem],
         }));
       } else {
@@ -1080,7 +1091,7 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
     setDraft(current => {
       if (current.references.length >= draftContextRef.current.attachLimit) return current;
       if (current.references.some(existing => existing.reference.assetId === item.reference.assetId && existing.reference.versionId === item.reference.versionId)) return current;
-      return { ...current, references: [...current.references, item] };
+      return { ...current, privateEpoch: draftEpoch, references: [...current.references, item] };
     });
     setMobileView('create');
     setDockCollapsedState(false);
@@ -1489,7 +1500,7 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
   const { copySelectedUrl, copySelectedImage, handleQuickStudioAction } = useAssetDetailQuickActions({
     selected,
     version,
-    onOpenStudio,
+    onOpenStudio: onOpenStudio && ((destination, seed) => onOpenStudio(destination, seed && { ...seed, privateEpoch: draftEpoch })),
     validateLibraryReference,
     reportUseAsReference: () => tracking.reportAssetsClick('asset_detail', 'use_as_reference', { modality: 'image' }),
     onToastInfo: onInfo,
@@ -1507,7 +1518,7 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
     const classified = classifyAudioTrackTab(version.model, detailModels, version.source, version.audioKind);
     const targetTab = classified === 'upload' ? (studio.soundTab === 'sfx' || studio.soundTab === 'speech' ? studio.soundTab : 'music') : classified;
     const nextDraft = asPrefilled({
-      modality: 'audio', prompt: version.prompt ?? '', model: version.model, parameters: version.parameters, references: [],
+      privateEpoch: draftEpoch, modality: 'audio', prompt: version.prompt ?? '', model: version.model, parameters: version.parameters, references: [],
     });
     closePreview();
     if (studio.selectSoundTab) {
@@ -1687,6 +1698,7 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
       onCopyImage={selected.modality === 'image' ? () => { void copySelectedImage(); } : undefined}
       onCopyUrl={() => { void copySelectedUrl(); }}
       onQuickStudioAction={!workspaceReadOnly && selected.modality === 'image' && onOpenStudio ? handleQuickStudioAction : undefined} /></Suspense> : soundWorkbench && studio ? <Suspense fallback={null}><SoundStudioWorkspaceView
+        key={taskEpoch}
         active={active}
         readOnly={workspaceReadOnly}
         studio={studio}

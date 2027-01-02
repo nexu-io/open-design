@@ -450,8 +450,16 @@ export function registerChatSubmissionTests(
     if (change !== 'replacement account') expect(turn.mock.calls[0][2]?.binding).toBe(patch.mock.calls[0][2]?.binding);
   });
 
-  it.each<{ mode?: 'motion' | 'design'; running?: boolean; newChat?: boolean; lostBeforeSwitch?: boolean; edit?: 'text' | 'attachment' }>([
+  it.each<{
+    mode?: 'motion' | 'design'; running?: boolean; newChat?: boolean; lostBeforeSwitch?: boolean;
+    conflict?: 'return' | 'move'; rejected?: boolean; edit?: 'text' | 'attachment';
+  }>([
     { mode: undefined },
+    { mode: undefined, rejected: true },
+    { mode: undefined, conflict: 'return' },
+    { mode: undefined, newChat: true, conflict: 'return' },
+    { mode: undefined, newChat: true, conflict: 'move' },
+    { mode: 'motion', running: true, conflict: 'return' },
     { mode: 'motion', running: true },
     { mode: 'design' },
     { mode: 'design', newChat: true },
@@ -460,7 +468,7 @@ export function registerChatSubmissionTests(
     { mode: 'motion', edit: 'text' },
     { mode: 'motion', edit: 'attachment' },
     { mode: 'motion', running: true, edit: 'text' },
-  ])('replays a lost handoff across workspaces ($mode, case %#)', async ({ mode, running, newChat, lostBeforeSwitch, edit }) => {
+  ])('recovers a handoff after rejection or a lost response ($mode, case %#)', async ({ mode, running, newChat, lostBeforeSwitch, conflict, rejected, edit }) => {
     const harness = setup();
     const chat = harness.handoffChat;
     const container = getContainer();
@@ -473,6 +481,7 @@ export function registerChatSubmissionTests(
       else container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click();
     });
     const release = Promise.withResolvers<void>();
+    const rejectRetry = Promise.withResolvers<void>();
     const posts: { url: string; body: SuperAgentTurnInput | { turn: SuperAgentTurnInput; requestId: string }; workspace: string | null }[] = [];
     const bind = (id: string) => {
       bindChatAccount({ state: 'signed-in', userId: 'first', activeWorkspace: { id } } as Parameters<typeof bindChatAccount>[0]);
@@ -493,11 +502,17 @@ export function registerChatSubmissionTests(
       if (url.startsWith(path) && init?.method === 'POST') {
         posts.push({ url, body: JSON.parse(String(init.body)), workspace: new Headers(init.headers).get('x-studio-draft-workspace-id') });
         if (posts.length === 1) await release.promise;
-        if (posts.length <= 2) throw new TypeError('Response lost');
+        if (rejected && posts.length === 1) return Response.json({ error: 'Rejected' }, { status: 400 });
+        if (conflict && posts.length === 2) {
+          await rejectRetry.promise;
+          return Response.json({ code: 'DRAFT_WORKSPACE_MISMATCH', current: { user: 'first', workspace: 'other' } }, { status: 409 });
+        }
+        if (!rejected && posts.length <= 2) throw new TypeError('Response lost');
         return Response.json({ conversation: chat, turnStarted: true });
       }
       return fallback(input, init);
     };
+    if (conflict === 'return') onTestFinished(installPrivateSession(() => {}));
     queueSuperAgentHandoff({
       prompt, mode, autoSend: true,
       ...(newChat ? { newChat: true, title: 'New task', agentSelection: { engine: 'claude', runtimeId: 'local', model: 'default', reasoning: 'default' } }
@@ -507,20 +522,48 @@ export function registerChatSubmissionTests(
     await harness.render(newChat ? null : chat.id);
     await vi.waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0].url).toBe(target);
-    if (lostBeforeSwitch) {
+    if (rejected) {
+      await act(async () => release.resolve());
+      await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+      await send();
+      expect(posts[1].body).toMatchObject({ text: prompt, requestId: expect.any(String) });
+      expect(posts[1].body.requestId).not.toBe(posts[0].body.requestId);
+      return;
+    }
+    if (lostBeforeSwitch || conflict) {
       await act(async () => release.resolve());
       await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
     }
-    await act(async () => bind('other'));
-    if (!lostBeforeSwitch) await act(async () => release.resolve());
-    expect(editor().textContent).toBe('');
-    await harness.unmount();
-    bind('shared');
-    await harness.render(newChat ? null : chat.id);
+    if (!conflict) {
+      await act(async () => bind('other'));
+      if (!lostBeforeSwitch) await act(async () => release.resolve());
+      expect(editor().textContent).toBe('');
+      await harness.unmount();
+      bind('shared');
+      await harness.render(newChat ? null : chat.id);
+    }
     await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
     if (edit === 'text') await typeInComposer(editor(), '!');
     if (edit === 'attachment') await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove input.png"]')!.click());
     await send();
+    if (conflict) {
+      await vi.waitFor(() => expect(posts[1]).toEqual(posts[0]));
+      await act(async () => bind('other'));
+      await act(async () => rejectRetry.resolve());
+      if (conflict === 'move') {
+        await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+        await send();
+        expect(posts[2].workspace).toBe('other');
+        expect(posts[2].body.requestId).not.toBe(posts[0].body.requestId);
+        expect(posts[2].body).toMatchObject({ turn: { text: prompt, requestId: posts[2].body.requestId } });
+        expect(posts[2].body).not.toHaveProperty('title');
+        return;
+      }
+      expect(editor().textContent).toBe('');
+      await harness.unmount();
+      bind('shared');
+      await harness.render(newChat ? null : chat.id);
+    }
     await vi.waitFor(() => expect(editor().textContent).toBe(edit === 'text' ? prompt + '!' : prompt));
     await send();
     expect(posts.map(post => post.workspace)).toEqual(['shared', 'shared', 'shared']);
@@ -748,15 +791,99 @@ export function registerChatSubmissionTests(
     if (scenario === 'rejected retry') {
       await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
       await send();
-      expect(posts[2].requestId).not.toBe(posts[1].requestId);
-      expect(posts[2].turn.requestId).not.toBe(posts[1].turn.requestId);
+      expect(posts[2]).toEqual(posts[0]);
     }
+  });
+
+  it.each(['Home', 'chat'].flatMap(route => [
+    { route, scenario: 'refresh after failure' },
+    { route, scenario: 'two failures', twice: true, long: true },
+    { route, scenario: 'two failures with stored scope', twice: true, stored: true },
+    { route, scenario: 'overlapping refresh', overlap: true },
+    { route, scenario: 'replacement text', overlap: true, long: true, replace: true },
+    { route, scenario: 'account change', user: 'second' },
+    { route, scenario: 'workspace change', workspace: 'other' },
+  ]))('recovers a failed initial account lookup only on explicit Send in $route ($scenario)', async ({
+    route, twice, long, overlap, replace, user, workspace, stored,
+  }) => {
+    const existing = route === 'chat';
+    const { resetAccountSummaryCacheForTest, useAccountSummary } = await import('../../motion/AccountSettings');
+    resetAccountSummaryCacheForTest();
+    setPrivateSwrIdentity(stored ? { userId: 'first', workspaceId: 'shared' } : null);
+    setCachedCloudDisklessMode(true);
+    const accountRoot = createRoot(document.createElement('div'));
+    let refresh!: ReturnType<typeof useAccountSummary>['refresh'];
+    const Account = () => { refresh = useAccountSummary().refresh; return null; };
+    onTestFinished(() => {
+      act(() => accountRoot.unmount());
+      resetAccountSummaryCacheForTest();
+      setPrivateSwrIdentity(null);
+      setCachedCloudDisklessMode(null);
+    });
+    const harness = setup();
+    const chat = harness.handoffChat;
+    chat.messages = [{ id: 'old', role: 'user', text: 'Previous message', createdAt: 1 }];
+    const path = SUPER_AGENT_API + '/chats';
+    const chatPath = path + '/' + chat.id;
+    const first = Promise.withResolvers<Response>();
+    let reads = 0;
+    let account = { id: 'first', workspace: 'shared' };
+    const posts: { url: string; user: string | null; workspace: string | null; turn: SuperAgentTurnInput }[] = [];
+    const fallback = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/account/summary')) {
+        if (++reads === 1) return first.promise;
+        if (twice && reads === 2) return new Response(null, { status: 503 });
+        return Response.json({ authenticated: true, user: { id: account.id }, activeWorkspace: { id: account.workspace } });
+      }
+      if (url.endsWith('/agent-runtimes')) return cloudRuntimes();
+      if (url === chatPath) return Response.json({ conversation: chat });
+      if (init?.method !== 'POST' || !url.startsWith(path)) return fallback(input, init);
+      const headers = new Headers(init.headers);
+      const body = JSON.parse(String(init.body));
+      posts.push({ url, turn: body.turn ?? body,
+        user: headers.get('x-studio-draft-user-id'), workspace: headers.get('x-studio-draft-workspace-id') });
+      return Response.json({ conversation: chat, turnStarted: true });
+    };
+    const editor = () => getComposerEditor(getContainer());
+    const send = () => act(async () => getContainer().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    const prompt = 'Draw a purple fox.'.repeat(long ? 100 : 1);
+    await act(async () => accountRoot.render(createElement(Account)));
+    await harness.render(existing ? chat.id : null);
+    await typeInComposer(editor(), prompt);
+    await send();
+    expect(reads).toBe(1);
+    expect(editor().textContent).toBe('');
+    if (overlap) await act(async () => { await refresh(); });
+    await act(async () => first.resolve(new Response(null, { status: 503 })));
+    expect(reads).toBe(2);
+    expect(editor().textContent).toBe(prompt);
+    if (replace) await typeInComposer(editor(), 'New idea', { clear: true });
+    account = { id: user ?? 'first', workspace: workspace ?? 'shared' };
+    await act(async () => { await refresh(); });
+    await act(async () => { await refresh(); });
+    expect(posts).toEqual([]);
+    if (user || workspace) {
+      expect(getContainer().textContent).not.toContain(prompt);
+      await send();
+      expect(posts).toEqual([]);
+      expect(readStorage('session', workspaceRetryKey) ?? '').not.toContain(prompt);
+      return;
+    }
+    expect(editor().textContent).toBe(replace ? 'New idea' : prompt);
+    await send();
+    expect(posts).toMatchObject([{
+      url: existing ? chatPath + '/turn' : path, user: 'first', workspace: 'shared',
+      turn: { text: replace ? 'New idea' : prompt, requestId: expect.any(String) },
+    }]);
   });
 
   it.each([
     { existing: true, autoSend: true },
     { existing: true, autoSend: false, loseFirst: true },
     { existing: true, autoSend: false, running: 'queue' },
+    { existing: true, autoSend: false, running: 'queue', rejectRetry: true },
     { existing: true, autoSend: false, running: 'steer' },
     { existing: true, autoSend: true, edit: 'text' },
     { existing: true, autoSend: true, edit: 'attachment' },
@@ -766,7 +893,7 @@ export function registerChatSubmissionTests(
     { existing: false, autoSend: false, edit: 'duration' },
     { existing: false, autoSend: false, edit: 'model' },
     { existing: false, autoSend: false, edit: 'mode' },
-  ])('retries a lost response after a workspace switch (case %#)', async ({ existing, autoSend, edit, loseFirst, running, customDuration }) => {
+  ])('retries a lost response after a workspace switch (case %#)', async ({ existing, autoSend, edit, loseFirst, running, customDuration, rejectRetry }) => {
     const harness = setup();
     const container = getContainer();
     const chat = harness.handoffChat;
@@ -797,6 +924,7 @@ export function registerChatSubmissionTests(
         await release.promise;
         throw new TypeError('Response lost');
       }
+      if (rejectRetry && posts.length === 2) return Response.json({ error: 'Rejected' }, { status: 400 });
       return Response.json({ conversation: chat, turnStarted: true });
     };
     const publish = (userId: string, workspaceId: string) => act(async () => {
@@ -867,6 +995,11 @@ export function registerChatSubmissionTests(
     }
     await send();
     await vi.waitFor(() => expect(posts).toHaveLength(2));
+    if (rejectRetry) {
+      await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+      await send();
+      expect(posts[2]).toEqual(posts[0]);
+    }
     for (const post of posts) expect(post).toMatchObject({ user: 'first', workspace: 'shared' });
     const [first, second] = posts.map(({ body }): SuperAgentTurnInput => {
       const request = JSON.parse(body);
