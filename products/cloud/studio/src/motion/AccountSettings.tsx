@@ -584,6 +584,13 @@ export function useAccountSummary(options?: {
         value = await fetchAccountSummary({ billing, coalesce });
       }
       if (superseded()) return;
+      if (rawForCache?.authenticated && value.state === 'signed-in' && getPrivateSwrIdentity() && !privateAccountIdentity(value)) {
+        // Without a user ID this could be anyone. Keep the known owner until a complete read.
+        recentCloudAccountSummary = recentCloudBillingSummary = null;
+        setError(true);
+        onRefreshSettled?.(null);
+        return;
+      }
       syncAccountAttributionBoundary(value);
       setMotionSignedIn(value.state === 'signed-in');
       let identityChanged = false;
