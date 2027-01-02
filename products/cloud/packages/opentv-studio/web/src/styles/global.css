@@ -1038,7 +1038,7 @@ select optgroup {
 }
 
 .otv-studio-subnav {
-  flex: none;
+  margin-block: calc(-1 * var(--od-space-16)) var(--od-space-16);
   display: grid;
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
