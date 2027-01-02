@@ -37,7 +37,7 @@ vi.mock('./AssetTaskHistory', () => ({ AssetTaskMenu: () => null }));
 vi.mock('./assetClient', () => ({ assetRequest: vi.fn(), uploadLibraryAsset: vi.fn() }));
 let accountState = 'signed-in';
 vi.mock('./videoLastFrame', () => ({ captureVideoLastFrame: vi.fn(async () => new File(['jpg'], 'clip-last-frame.jpg', { type: 'image/jpeg' })) }));
-vi.mock('./gatewayClient', () => ({ gatewayRequest: async (path: string) => path === 'settings/account' ? { state: accountState } : { conversations: [] } }));
+vi.mock('./gatewayClient', () => ({ gatewayRequest: async (path: string) => path === 'settings/account' || path === 'account/summary' ? { state: accountState } : { conversations: [] } }));
 vi.mock('./game/gameCatalogRuntime', async importOriginal => {
   const actual = await importOriginal<typeof import('./game/gameCatalogRuntime')>();
   return { ...actual, gameApi: { ...actual.gameApi, catalog: vi.fn(async () => ({ games: [] })) } };
@@ -104,6 +104,22 @@ async function uploadBatch(count: number) {
   Object.defineProperty(input, 'files', { configurable: true, value: files });
   await act(async () => input.dispatchEvent(new Event('change', { bubbles: true }))); await flush();
 }
+
+it('skips the owner lookup for an empty library file', async () => {
+  setCachedCloudDisklessMode(true);
+  try {
+    await render();
+    const capture = vi.spyOn(await import('./chatOwner'), 'captureChatSubmission');
+    const input = container.querySelector<HTMLInputElement>('input[type=file][multiple]')!;
+    Object.defineProperty(input, 'files', { configurable: true, value: [new File([], 'empty.png')] });
+    await act(async () => input.dispatchEvent(new Event('change', { bubbles: true })));
+    await flush();
+    expect(capture).not.toHaveBeenCalled();
+  } finally {
+    setCachedCloudDisklessMode(null);
+  }
+});
+
 it('offers sign-in on an empty local library while keeping upload available and removing the header AI Create button', async () => {
   accountState = 'signed-out';
   records.clear();

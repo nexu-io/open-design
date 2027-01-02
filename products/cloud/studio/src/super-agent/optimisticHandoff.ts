@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getPrivateSwrIdentity } from '../motion/swrCache';
-import { accountMismatch, holdRejectedDraft, workspaceHandoffTarget } from './rejectedChatDraft';
+import { accountMismatch, draftForNewWorkspace, holdRejectedDraft, turnToRetry, workspaceHandoffTarget } from './rejectedChatDraft';
 import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { canAlignTvPrompt } from '../../../shared/super-agent-choice-card';
@@ -170,11 +170,8 @@ export function recoverRejectedHandoff(route: string, entry: QueuedAutoSendHando
   const { payload, ownerEpoch } = entry;
   const target = workspaceHandoffTarget(error, payload.submission, ownerEpoch);
   if (!target && !accountMismatch(error) && ownsHandoff(entry)) return;
-  const draft = {
-    ...buildHandoffDraftSeed(0, payload, false, target ? undefined : turn),
-    attachments: payload.attachments,
-    ...(target && { requestId: undefined }),
-  };
+  const seed = buildHandoffDraftSeed(0, payload, false, turnToRetry(error, payload.submission, turn));
+  const draft = { ...(target ? draftForNewWorkspace(seed) : seed), attachments: payload.attachments };
   const verified = holdRejectedDraft(route, draft, target);
   return verified ? { ...draft, submission: verified } : 'held';
 }

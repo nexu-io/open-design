@@ -634,7 +634,7 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
     if (!uploadingRef.current) referenceUploadPending.current = Boolean(onImported);
     if (newVersion && !targetId) return;
     if (uploadingRef.current || !files.length) return;
-    const upload = beginUpload();
+    const upload = beginUpload(files);
     if (!upload) return;
     const { session, submission, isCurrent } = upload;
     const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };

@@ -3,6 +3,7 @@ import type { ChatSubmission } from '../../../shared/chat-submission';
 import type { SkillParameters } from './skillCatalog';
 import { captureChatSubmission } from './chatOwner';
 import { captureGenerationScope } from './generationOwner';
+import { libraryUploadRejection } from './assetUploadError';
 import type { AssetDraft } from './AssetComposer';
 import { getPrivateAccountLeaveEpoch, getPrivateUserLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, verifiedPrivateScope, waitForPrivateOwnerVerification } from './swrCache';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
@@ -46,9 +47,10 @@ export function useAssetUploadSession(homeMedia: boolean) {
     setUploading(false);
     setExtendingVideoId(null);
   };
-  const beginUpload = () => {
+  const beginUpload = (files?: File[]) => {
     if (!isCurrentPrivateStorageEpoch(draftEpoch)) return;
-    const submission = captureChatSubmission();
+    // A selection with no usable file needs no account read.
+    const submission = !files || files.some(file => !libraryUploadRejection(file)) ? captureChatSubmission() : undefined;
     const scope = captureGenerationScope(submission);
     const session = uploadSession.current;
     const isCurrent = () => session === uploadSession.current && scope.isCurrent();

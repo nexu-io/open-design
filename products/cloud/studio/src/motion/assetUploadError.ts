@@ -1,4 +1,12 @@
+import { MAX_ASSET_BYTES } from '../../../shared/asset-limits';
+
 export type AssetUploadReason = 'size' | 'unreadable' | 'unsupported';
+
+export function libraryUploadRejection(file: File): AssetUploadReason | undefined {
+  if (file.size > MAX_ASSET_BYTES) return 'size';
+  if (!file.size) return 'unreadable';
+  if (file.type === 'image/svg+xml' || /\.svgz?$/i.test(file.name)) return 'unsupported';
+}
 
 /** Only explicit pre-commit refusals establish that an upload was not saved. */
 export class AssetUploadError extends Error {

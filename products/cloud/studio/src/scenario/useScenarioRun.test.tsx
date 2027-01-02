@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-import type { ScenarioRun, ScenarioRunSummary } from '../../../shared/scenario-runs';
+import type { ScenarioRun, ScenarioRunSummary, StepIteration } from '../../../shared/scenario-runs';
 import { findScenario } from '../../../shared/scenarios';
 import { getPrivateAccountLeaveEpoch, setPrivateSwrIdentity } from '../motion/swrCache';
 import {
@@ -71,6 +71,17 @@ function jsonResponse(body: unknown, status = 200): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   });
+}
+
+function generationResponse(run: ScenarioRun, args: Record<string, unknown>) {
+  const iteration: StepIteration = {
+    id: ITER_ID_1, number: 1, createdAt: 0, source: 'generated', inputs: [], outputs: [],
+    requestId: String(args.requestId),
+    job: { jobId: 'job-1', state: 'queued', modality: 'image', model: 'fixture' },
+  };
+  const snapshot = structuredClone(run);
+  snapshot.steps[String(args.stepId)].iterations.push(iteration);
+  return jsonResponse({ run: snapshot, iteration, job: { ...iteration.job, id: iteration.job!.jobId } });
 }
 
 function parsePhase1Call(init?: RequestInit): { command: string; args: Record<string, unknown> } {
@@ -239,7 +250,7 @@ describe('useScenarioRun', () => {
         jobs.add(String(args.requestId));
         throw new TypeError('Response lost');
       }
-      return jsonResponse({ run: makeRun({ id, revision: 2 }) });
+      return generationResponse(makeRun({ id, revision: 2 }), args);
     });
     let latest!: UseScenarioRunResult;
     function Harness({ runId }: { runId: string }) {
@@ -299,7 +310,7 @@ describe('useScenarioRun', () => {
       if (args.requestId === writes[0].requestId) {
         if (args.expectedRevision !== writes[0].expectedRevision) return jsonResponse({ error: 'INVALID_ARGUMENT: changed revision' }, 400);
       } else run.revision++;
-      return jsonResponse({ run });
+      return command === 'generate' ? generationResponse(run, args) : jsonResponse({ run });
     });
     let latest!: UseScenarioRunResult;
     renderHook({ scenarioId: 'black-friday', runId: run.id, active: true, locale: 'en', t: msg => msg,
@@ -332,13 +343,13 @@ describe('useScenarioRun', () => {
         throw new TypeError('Response lost');
       }
       if (args.prompt === 'Backpack') return jsonResponse({ error: 'SCENARIO_CONFLICT: stale' }, 400);
-      return jsonResponse({ run });
+      return generationResponse(run, args);
     });
     let latest!: UseScenarioRunResult;
     renderHook({ scenarioId: 'black-friday', runId: run.id, active: true, locale: 'en', t: msg => msg,
       onRunCreated: vi.fn(), onToast: vi.fn() }, value => { latest = value; });
     await act(async () => {});
-    const generate = (prompt: string) => latest.mutate('generate', 'generate', { prompt });
+    const generate = (prompt: string) => latest.mutate('generate', 'generate', { stepId: 'product-images', prompt });
     await act(async () => { await expect(generate('Tote')).rejects.toThrow('Response lost'); });
     await act(async () => { await expect(generate('Backpack')).rejects.toMatchObject({ code: 'SCENARIO_CONFLICT' }); });
     await act(async () => { await generate('Tote'); });

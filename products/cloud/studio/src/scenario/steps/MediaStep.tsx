@@ -48,6 +48,7 @@ import {
   jobStateLabel,
   pickDefaultScenarioModelId,
   selectScenarioModels,
+  showGenerationResult,
   triggerUrlDownload,
 } from './stepUtils';
 import { useStepEdits } from './useStepEdits';
@@ -327,7 +328,7 @@ export function MediaStep(props: StepProps) {
     try {
       if (!model) throw new Error('Selected model is not available.');
       const validatedParams = prepareScenarioMediaParameters(model, chosenParams, targetRefs.some(id => pool.byId.get(id)?.kind === 'image'));
-      await api.mutate(`generate:${step.id}`, 'generate', {
+      const { iteration: generated } = await api.mutate<{ iteration: StepIteration }>(`generate:${step.id}`, 'generate', {
         stepId: step.id,
         modality,
         model: targetModel,
@@ -338,7 +339,7 @@ export function MediaStep(props: StepProps) {
         ...(targetRefs.length ? { referencePoolItemIds: targetRefs } : {}),
         ...(targetScene ? { scene: targetScene } : {}),
       });
-      toast.showToast(t('Generation started'), 'info', 'feedback');
+      showGenerationResult(generated?.job, toast, t);
     } catch (error) {
       if (handleMediaStepGateError(error, modality, model?.provider, scenario)) return;
       if (error instanceof ScenarioApiError && error.code === 'PROVIDER_UNAVAILABLE') {

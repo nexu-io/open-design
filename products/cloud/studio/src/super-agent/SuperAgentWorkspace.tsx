@@ -7,7 +7,7 @@ import type { ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission } from '../motion/chatOwner';
 import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
 import { chatConflict } from '../utils/chatConflict';
-import { accountMismatch, draftRoute, holdRejectedDraft, workspaceHandoffTarget } from './rejectedChatDraft';
+import { accountMismatch, draftForNewWorkspace, draftRoute, holdRejectedDraft, turnToRetry, workspaceHandoffTarget } from './rejectedChatDraft';
 import { artifactKindFromContentType } from './artifactContentType';
 import { mergeSocialHandoffAttachments } from './socialTemplateComposer';
 import { SessionActionsInViewer } from '../contexts/SessionActions';
@@ -419,12 +419,6 @@ export function resolveInternalArtifactRoute(
 
 function isCloudChat(chat: SuperAgentChat) {
   return chat.runtimeId === PILOT_RUNTIME_ID || getCachedCloudDisklessMode();
-}
-
-// A lost response or a proxy failure can hide an accepted turn.
-function mayHaveStarted(error: unknown) {
-  const status = (error as { status?: number })?.status;
-  return !status || status >= 500;
 }
 
 function canContinueAfterArtifactSave(submission: ChatSubmission | undefined, storageEpoch: number) {
@@ -942,7 +936,7 @@ export function SuperAgentWorkspace({
     if (ownerEpoch !== getPrivateAccountLeaveEpoch()) {
       // The route survives an account change. Restore only for the same user in the workspace that rejected the send.
       const target = workspaceHandoffTarget(error, submission, ownerEpoch);
-      if (target) draft = { ...draft, requestId: undefined, gameBriefRequestId: undefined };
+      if (target) draft = draftForNewWorkspace(draft);
       submission = holdRejectedDraft(returnRoute, draft, target);
       if (!target || !submission) {
         showConflict(error, draft.submission);
@@ -2534,19 +2528,21 @@ export function SuperAgentWorkspace({
         return false;
       }
       const { mode, requestId, hiddenInstructions, contextTags } = meta ?? {};
-      const draft = { text, submission, mode, requestId, hiddenInstructions, contextTags, attachments: outgoingAttachments };
-      // A failed owner lookup stopped before dispatch. The next Send needs a fresh submission.
-      const retry = turnPayload && !submission?.unconfirmed ? {
-        ...draft, requestId: turnPayload.requestId, retryTurn: turnPayload, composerDraft: meta?.composerDraft,
-        retryQueue: queued, retryCreate: meta?.retryCreate ?? { initialArtifact: meta?.initialArtifact },
-      } : undefined;
-      const mismatch = accountMismatch(error);
-      if (mismatch || ((!scopeStillOwned() || meta?.gamePrompt) && (error as { current?: unknown })?.current)) {
-        restoreRejectedDraft(route, error, mismatch && retry ? retry : draft, ownerEpoch);
+      const retryTurn = turnToRetry(error, submission, turnPayload, meta?.retryTurn);
+      const draft = {
+        text, submission, mode, hiddenInstructions, contextTags, attachments: outgoingAttachments,
+        requestId: retryTurn?.requestId ?? requestId, composerDraft: meta?.composerDraft,
+        ...(retryTurn && {
+          retryTurn, retryQueue: queued,
+          retryCreate: meta?.retryCreate ?? { initialArtifact: meta?.initialArtifact },
+        }),
+      };
+      if (accountMismatch(error) || ((!scopeStillOwned() || meta?.gamePrompt) && (error as { current?: unknown })?.current)) {
+        restoreRejectedDraft(route, error, draft, ownerEpoch);
         return !scopeStillOwned();
       }
-      if (retry && !meta?.keepDraftAttachments && ownerEpoch !== getPrivateAccountLeaveEpoch()) {
-        holdRejectedDraft(returnRoute, retry);
+      if (turnPayload && !submission?.unconfirmed && !meta?.keepDraftAttachments && ownerEpoch !== getPrivateAccountLeaveEpoch()) {
+        holdRejectedDraft(returnRoute, draft);
         return true;
       }
       if (error instanceof Error && 'code' in error && error.code === 'MODEL_UNAVAILABLE') refreshRuntimes();
@@ -2557,10 +2553,10 @@ export function SuperAgentWorkspace({
         ...(activeRunning > 0 ? { activeCount: activeRunning } : {}),
       });
       if (!gateHandled) {
-        if (!showConflict(error, submission, text)) showToast(error instanceof Error ? t(error.message) : t('Could not start Super Agent'));
+        if (!showConflict(error, submission, retryTurn ? undefined : text)) showToast(error instanceof Error ? t(error.message) : t('Could not start Super Agent'));
       }
-      if (retry?.composerDraft && submission?.binding.owner?.workspace && scopeStillOwned() && mayHaveStarted(error)) {
-        setDraftSeed({ ...retry, id: ++handoffSeqRef.current, restoreOnly: true });
+      if (retryTurn && draft.composerDraft && submission?.binding.owner?.workspace && scopeStillOwned()) {
+        setDraftSeed({ ...draft, id: ++handoffSeqRef.current, restoreOnly: true });
         return true;
       }
       // `false` asks the composer to restore the draft, which must not land in another conversation's composer.
@@ -4806,7 +4802,7 @@ export function SuperAgentWorkspace({
       // the handoff draft into that newer conversation.
       const { key: handoffScopeKey } = composerScopeRef.current;
       const scopeStillOwned = () => composerScopeRef.current.key === handoffScopeKey;
-      let retryTurn: SuperAgentTurnInput | undefined;
+      let turnPayload: SuperAgentTurnInput | undefined;
       try {
         const intent = modeChatIntent(payload.mode);
         const reuse = activeChat && (existingChatId || (payload.newChat === false && !payload.initialArtifact)) ? activeChat : null;
@@ -4814,7 +4810,7 @@ export function SuperAgentWorkspace({
         const { requestId, handoffTrack, handoffSupportsChoiceCard, turn } = buildAutoSendTurnPayload({
           payload, handoffAttachments, reuse, existingChatId, selection, turnModel, permissionMode: effectiveHandoffPermissionMode,
         });
-        retryTurn = turn;
+        turnPayload = turn;
 
         if (!existingChatId && scopeStillOwned()) {
           setAttachments([]);
@@ -4840,8 +4836,7 @@ export function SuperAgentWorkspace({
         }
       } catch (error) {
         if (error instanceof AcceptedChatOutsideScope) return;
-        if (payload.submission?.unconfirmed) retryTurn = undefined;
-        const recovery = recoverRejectedHandoff(returnRoute, pendingAutoSend, error, retryTurn);
+        const recovery = recoverRejectedHandoff(returnRoute, pendingAutoSend, error, turnPayload);
         if (recovery) {
           if (recovery !== 'held' && composerScopeRef.current.route === composerRoute) {
             return restoreRejectedDraft(composerRoute, error, recovery, getPrivateAccountLeaveEpoch());
@@ -4858,7 +4853,8 @@ export function SuperAgentWorkspace({
           provider: selection.runtimeId === PILOT_RUNTIME_ID ? 'opendesign' : undefined, pageName: 'creative_studio',
           ...(handoffStudioId ? { studioId: handoffStudioId } : {}), ...(activeRunning > 0 ? { activeCount: activeRunning } : {}),
         });
-        if (retryTurn && payload.submission?.binding.owner?.workspace && mayHaveStarted(error)) {
+        const retryTurn = turnToRetry(error, payload.submission, turnPayload);
+        if (payload.submission?.binding.owner?.workspace && (retryTurn || existingChatId)) {
           setDraftSeed({ ...buildHandoffDraftSeed(++handoffSeqRef.current, payload, false, retryTurn), attachments: handoffAttachments, restoreOnly: true });
         } else if (!existingChatId || conflict) {
           setAttachments(handoffAttachments);

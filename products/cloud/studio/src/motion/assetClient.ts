@@ -6,9 +6,8 @@ import { assetRequestContext } from '../../../shared/asset-request-context';
 import { gatewayRequest } from './gatewayClient';
 import type { LibraryAsset } from '../../../shared/asset-library';
 import type { GenerationJob } from '../../../shared/gateway';
-import { MAX_ASSET_BYTES } from '../../../shared/asset-limits';
 import type { AssetChatSummary } from './assetTasks';
-import { AssetUploadError, uploadPollError, uploadResponseError } from './assetUploadError';
+import { AssetUploadError, libraryUploadRejection, uploadPollError, uploadResponseError } from './assetUploadError';
 import { getCachedCloudDisklessMode, isKnownCloudGuest, resolvePendingCloudDisklessMode } from '../utils/cloudRuntime';
 import {
   MULTIPART_DEFAULT_PART_BYTES,
@@ -150,11 +149,8 @@ function isConfirmedLibraryAsset(asset: LibraryAsset | undefined, modality?: 'vi
 }
 
 export async function uploadLibraryAsset(file: File, { assetId, parentVersionId, modality, signal, onProgress, stageFallback, submission }: LibraryUploadOptions = {}) {
-  if (file.size > MAX_ASSET_BYTES) throw new AssetUploadError('rejected', 'size');
-  if (!file.size) throw new AssetUploadError('rejected', 'unreadable');
-  if (file.type === 'image/svg+xml' || /\.svgz?$/i.test(file.name)) {
-    throw new AssetUploadError('rejected', 'unsupported');
-  }
+  const rejection = libraryUploadRejection(file);
+  if (rejection) throw new AssetUploadError('rejected', rejection);
   // The cloud API has no single-request library upload; it stores bytes through upload tickets.
   if (await resolvePendingCloudDisklessMode()) {
     return uploadCloudLibraryAsset(file, { assetId, parentVersionId, modality, signal, onProgress, stageFallback, submission });
@@ -198,7 +194,8 @@ async function uploadCloudLibraryAsset(
   { assetId, parentVersionId, modality, signal, onProgress, stageFallback, submission }: LibraryUploadOptions,
 ): Promise<LibraryAsset> {
   if (signal?.aborted) throw new AssetUploadError('rejected');
-  const ownerHeaders = await chatHeaders(submission);
+  const ownerHeaders = await chatHeaders(submission).catch(() => null);
+  if (!ownerHeaders || signal?.aborted) throw new AssetUploadError('rejected');
   const mimeType = inferUploadMimeType(file);
   const multipart = file.size >= MULTIPART_THRESHOLD_BYTES;
   const storageKey = libraryMultipartStorageKey(file, { assetId, parentVersionId, modality });
