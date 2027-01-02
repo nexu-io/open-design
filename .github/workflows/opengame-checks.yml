@@ -5,16 +5,17 @@ name: opengame-checks
 on:
   push:
     branches: [next]
-    paths: ["products/cloud/**", ".github/workflows/opengame-checks.yml"]
   pull_request:
     branches: [next]
-    paths: ["products/cloud/**", ".github/workflows/opengame-checks.yml"]
+  merge_group:
   workflow_dispatch:
 
 permissions: {}
 
 concurrency:
-  group: opengame-checks-${{ github.ref }}
+  # Cancel superseded PR runs, but keep every push and merge_group run so a
+  # later push cannot displace a pending cloud run from an earlier push.
+  group: opengame-checks-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -23,8 +24,64 @@ defaults:
     working-directory: products/cloud
 
 jobs:
+  changes:
+    name: Detect cloud changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      cloud_changed: ${{ steps.scope.outputs.cloud_changed }}
+    steps:
+      - name: Checkout the merge commit and its parents
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          filter: blob:none
+          sparse-checkout: .github
+          persist-credentials: false
+
+      - name: Fetch the push base commit
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before != ''
+        working-directory: .
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          # The checkout only keeps two commits; fetch the pre-push commit so the
+          # scope check covers every commit in a multi-commit push, not just the tip.
+          git fetch --no-tags --depth=1 origin "$BEFORE_SHA"
+
+      # Anything other than a proven non-cloud change runs every cloud check.
+      - name: Compare with the comparison base
+        id: scope
+        shell: bash
+        working-directory: .
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          cloud_changed=true
+          base=""
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && git rev-parse --quiet --verify HEAD^2 > /dev/null; then
+            base=HEAD^1
+          elif [ "$GITHUB_EVENT_NAME" = push ] && \
+               [[ "${BEFORE_SHA:-}" =~ ^[0-9a-f]{40}$ ]] && \
+               [[ ! "$BEFORE_SHA" =~ ^0+$ ]] && \
+               git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+            # The whole pushed range, so an earlier cloud commit is not hidden by a later desktop-only one.
+            base="$BEFORE_SHA"
+          fi
+          if [ -n "$base" ]; then
+            # --no-renames also lists the old path of a file moved out of products/cloud/.
+            all=$(git diff --name-only --no-renames "$base" HEAD)
+            cloud=$(git diff --name-only --no-renames "$base" HEAD -- products/cloud .github/workflows/opengame-checks.yml)
+            if [ -n "$all" ] && [ -z "$cloud" ]; then cloud_changed=false; fi
+          fi
+          echo "cloud_changed=$cloud_changed" | tee -a "$GITHUB_OUTPUT"
+
   policy:
     name: OpenGame source policy
+    needs:
+      - changes
+    if: needs.changes.outputs.cloud_changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -40,9 +97,21 @@ jobs:
           package-manager-cache: false
       - &cloud-base
         name: Resolve cloud comparison base
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
         run: |
           # Without a base, new templates and files over 1 MiB go unchecked.
           BASE_SHA=$(git rev-parse HEAD^1)
+          # On push, use the pre-push commit so lint and diff checks cover the whole
+          # pushed range instead of only the tip commit.
+          if [ "$GITHUB_EVENT_NAME" = push ] && \
+             [[ "${BEFORE_SHA:-}" =~ ^[0-9a-f]{40}$ ]] && \
+             [[ ! "$BEFORE_SHA" =~ ^0+$ ]]; then
+            if ! git cat-file -e "${BEFORE_SHA}^{commit}" 2>/dev/null; then
+              git fetch --no-tags --depth=1 origin "$BEFORE_SHA"
+            fi
+            BASE_SHA="$BEFORE_SHA"
+          fi
           # During the directory move, compare against the original product
           # at its new path so unchanged large files and templates stay unchanged.
           if ! git cat-file -e "$BASE_SHA:products/cloud" 2>/dev/null; then
@@ -86,6 +155,9 @@ jobs:
 
   design:
     name: Design system and UI lint
+    needs:
+      - changes
+    if: needs.changes.outputs.cloud_changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -112,14 +184,15 @@ jobs:
         run: |
           npm run design:check
           node --test tests/ui-metrics.test.ts
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            set -o pipefail
-            npm run design:lint -- --base "$BASE_SHA" --head HEAD --github-annotations \
-              | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\//'
-          fi
+          set -o pipefail
+          npm run design:lint -- --base "$BASE_SHA" --head HEAD --github-annotations \
+            | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\//'
 
   opentv:
     name: OpenTV cloud checks
+    needs:
+      - changes
+    if: needs.changes.outputs.cloud_changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -147,14 +220,15 @@ jobs:
         run: |
           npm --prefix packages/opentv-studio ci --no-fund --no-audit --ignore-scripts
           npm --prefix packages/opentv-studio run lint:icons
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            set -o pipefail
-            npm --prefix packages/opentv-studio run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations \
-              | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\/packages\/opentv-studio\//'
-          fi
+          set -o pipefail
+          npm --prefix packages/opentv-studio run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations \
+            | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\/packages\/opentv-studio\//'
 
   workflow-apps:
     name: Workflow Apps cloud checks
+    needs:
+      - changes
+    if: needs.changes.outputs.cloud_changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -179,14 +253,15 @@ jobs:
           npm --prefix packages/workflow-apps-web run typecheck
           npm --prefix packages/workflow-apps-web run build
           npm --prefix packages/workflow-apps-web test
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            set -o pipefail
-            npm --prefix packages/workflow-apps-web run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations \
-              | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\/packages\/workflow-apps-web\//'
-          fi
+          set -o pipefail
+          npm --prefix packages/workflow-apps-web run lint:ui -- --base "$BASE_SHA" --head HEAD --github-annotations \
+            | sed -E 's/^::(error|warning) file=/::\1 file=products\/cloud\/packages\/workflow-apps-web\//'
 
   migrations:
     name: Design and TV migrations
+    needs:
+      - changes
+    if: needs.changes.outputs.cloud_changed == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
@@ -225,6 +300,9 @@ jobs:
 
   windows-shim:
     name: Windows cmd-shim check
+    needs:
+      - changes
+    if: needs.changes.outputs.cloud_changed == 'true'
     runs-on: windows-2025
     timeout-minutes: 7
     permissions:
@@ -248,3 +326,43 @@ jobs:
           package-manager-cache: false
       - name: Check real batch argument handling and shim resolution
         run: node --experimental-strip-types --test tests/agent-cmd-shim.test.ts
+
+  cloud-gate:
+    name: cloud-gate
+    if: always()
+    needs:
+      - changes
+      - policy
+      - design
+      - opentv
+      - workflow-apps
+      - migrations
+      - windows-shim
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Fail-closed aggregate gate
+        shell: bash
+        working-directory: .
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          CLOUD_CHANGED: ${{ needs.changes.outputs.cloud_changed }}
+          POLICY: ${{ needs.policy.result }}
+          DESIGN: ${{ needs.design.result }}
+          OPENTV: ${{ needs.opentv.result }}
+          WORKFLOW_APPS: ${{ needs.workflow-apps.result }}
+          MIGRATIONS: ${{ needs.migrations.result }}
+          WINDOWS_SHIM: ${{ needs.windows-shim.result }}
+        run: |
+          case "$CHANGES/$CLOUD_CHANGED/$POLICY/$DESIGN/$OPENTV/$WORKFLOW_APPS/$MIGRATIONS/$WINDOWS_SHIM" in
+            success/true/success/success/success/success/success/success)
+              echo "cloud-gate PASSED"
+              ;;
+            success/false/skipped/skipped/skipped/skipped/skipped/skipped)
+              echo "cloud-gate PASSED: no products/cloud/ changes"
+              ;;
+            *)
+              echo "cloud-gate FAILED: changes=$CHANGES cloud_changed=$CLOUD_CHANGED policy=$POLICY design=$DESIGN opentv=$OPENTV workflow_apps=$WORKFLOW_APPS migrations=$MIGRATIONS windows_shim=$WINDOWS_SHIM" >&2
+              exit 1
+              ;;
+          esac
