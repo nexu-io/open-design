@@ -66,7 +66,7 @@ export function AssetGenerationPlaceholder({
   onDismiss?: (jobId: string) => void;
   onOpenBilling?: () => void;
 }) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const chrome = useOptionalWorkspaceChrome();
   const openBilling = onOpenBilling ?? chrome?.openSubscriptionSettings ?? chrome?.openAccountSettings;
   const working = job.state === 'queued' || job.state === 'running';
@@ -214,7 +214,7 @@ export function AssetGenerationPlaceholder({
           {notice?.isTeamNonOwner ? (
             <Tooltip label={errorText} wrap>
               <span className="om-placeholder-status-line" role="status">
-                {locale === 'zh-CN' ? '余额不足，请联系工作区所有者' : t('Low balance · Contact workspace owner to top up')}
+                {t('Low balance · Contact workspace owner to top up')}
               </span>
             </Tooltip>
           ) : (

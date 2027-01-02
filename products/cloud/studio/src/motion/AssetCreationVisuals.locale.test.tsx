@@ -72,7 +72,7 @@ it('opens video balance recovery for the owner and retries the original job only
 
     await render('editor');
     expect(container.textContent).toContain('请联系工作区所有者');
-    expect(container.querySelector('[role="status"]')?.textContent).toContain('请联系工作区所有者');
+    expect(container.querySelector('[role="status"]')?.textContent).toBe('余额偏低 · 请联系工作区所有者充值');
     expect(container.textContent).not.toContain('example.test');
     expect([...container.querySelectorAll('button')].map(button => button.textContent)).toEqual(['重填提示词']);
   } finally {
