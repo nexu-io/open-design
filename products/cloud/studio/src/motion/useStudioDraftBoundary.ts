@@ -3,8 +3,9 @@ import type { ChatSubmission } from '../../../shared/chat-submission';
 import type { SkillParameters } from './skillCatalog';
 import { captureChatSubmission } from './chatOwner';
 import { captureGenerationScope } from './generationOwner';
+import { libraryUploadRejection } from './assetUploadError';
 import type { AssetDraft } from './AssetComposer';
-import { getPrivateAccountLeaveEpoch, getPrivateUserLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateAccount, isCurrentPrivateDraft, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, verifiedPrivateScope, waitForPrivateOwnerVerification } from './swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateUserLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateAccount, isCurrentPrivateDraft, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, isWorkspaceHydration, logoutRevision, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, verifiedPrivateScope, waitForPrivateOwnerVerification } from './swrCache';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { clearGuestStudioAutoSubmit, matchesAuthReturnPath, retireUnclaimedStudioIntent, type AuthPendingDraft } from './authRecoveryStore';
 import { deferGuestLoginReturn, guestActionStore, verifyGuestLoginReturn } from './guestAction';
@@ -46,9 +47,10 @@ export function useAssetUploadSession(homeMedia: boolean) {
     setUploading(false);
     setExtendingVideoId(null);
   };
-  const beginUpload = () => {
+  const beginUpload = (files?: File[]) => {
     if (!isCurrentPrivateAccount(owner)) return;
-    const submission = captureChatSubmission();
+    // A selection with no usable file needs no account read.
+    const submission = !files || files.some(file => !libraryUploadRejection(file)) ? captureChatSubmission() : undefined;
     const scope = captureGenerationScope(submission);
     const session = uploadSession.current;
     const isCurrent = () => session === uploadSession.current && scope.isCurrent();
@@ -107,11 +109,12 @@ export function useGenerationSubmit(homeMedia = false) {
     generation.current = attempt;
     setBusy(true);
     const scope = captureGenerationScope(submission);
+    const logout = logoutRevision();
     let interrupted = false;
     const stopWatching = subscribePrivateSwrIdentity(() => {
       if (isVerifyingPrivateOwner()) interrupted = true;
       // The first summary publishes storage before it binds the submission.
-      if (!scope.hasLeft()) return;
+      if (!scope.hasLeft() || isWorkspaceHydration(draftEpoch + 1, logout)) return;
       stopWatching();
       if (generation.current !== attempt) return;
       generation.current = null;

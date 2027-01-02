@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getPrivateSwrIdentity } from '../motion/swrCache';
-import { accountMismatch, holdRejectedDraft, workspaceHandoffTarget } from './rejectedChatDraft';
+import { accountMismatch, draftForNewWorkspace, holdRejectedDraft, turnToRetry, workspaceHandoffTarget } from './rejectedChatDraft';
 import { resourceAttachmentKey } from '../../../shared/resourceAttachmentKey';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { canAlignTvPrompt } from '../../../shared/super-agent-choice-card';
@@ -23,7 +23,7 @@ import {
   ownsHandoff,
   type PendingSuperAgentHandoffEntry,
 } from '../motion/superAgentHandoff';
-import { mayHaveStarted, type TurnRetry } from './chatSend';
+import type { TurnRetry } from './chatSend';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 
 export type SuperAgentPendingSubmission = {
@@ -164,7 +164,7 @@ function handoffToPendingSubmission(entry: {
 export function failedHandoffDraft(
   id: number, payload: SuperAgentHandoffPayload, error: unknown, turn?: SuperAgentTurnInput,
 ): SuperAgentDraftSeed {
-  const retryTurn = mayHaveStarted(error) ? turn : undefined;
+  const retryTurn = turnToRetry(error, payload.submission, turn);
   return {
     ...buildHandoffDraftSeed(id, payload),
     restoreOnly: true, preserveExistingText: false, attachments: turn?.attachments ?? payload.attachments,
@@ -177,7 +177,8 @@ export function recoverRejectedHandoff(route: string, entry: QueuedAutoSendHando
   const { payload, ownerEpoch } = entry;
   const target = workspaceHandoffTarget(error, payload.submission, ownerEpoch);
   if (!target && !accountMismatch(error) && ownsHandoff(entry)) return;
-  const draft = failedHandoffDraft(0, payload, error, turn);
+  const seed = failedHandoffDraft(0, payload, error, turn);
+  const draft = target ? draftForNewWorkspace(seed) : seed;
   const verified = holdRejectedDraft(route, draft, target);
   return verified ? { ...draft, submission: verified } : 'held';
 }

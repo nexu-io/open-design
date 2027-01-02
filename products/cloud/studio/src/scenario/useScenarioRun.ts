@@ -10,12 +10,7 @@ import {
   type ScenarioId,
   type ScenarioStepDefinition,
 } from '../../../shared/scenarios';
-import {
-  isScenarioJobPending,
-  type ScenarioCommand,
-  type ScenarioRun,
-  type ScenarioStepState,
-} from '../../../shared/scenario-runs';
+import type { ScenarioCommand, ScenarioRun, ScenarioStepState } from '../../../shared/scenario-runs';
 import { ScenarioApiError, scenarioClient, scenarioRequest } from './scenarioClient';
 import { briefChanged, lostResponse, reconcileBrief } from './useBriefAutosave';
 import type { BriefSaveRef, ScenarioEdits, ScenarioRunApi } from './stepContract';
@@ -117,6 +112,7 @@ type PendingRequest = {
   revision: number;
   command: ScenarioCommand;
   stepIds: string[];
+  pending?: Promise<unknown>;
 };
 
 type RequestScope = {
@@ -153,28 +149,27 @@ function stableArgsSignature(command: ScenarioCommand, args: Record<string, unkn
   return `${command}:${JSON.stringify(filtered)}`;
 }
 
-// Every accepted snapshot advances the comparison, so even a temporary
-// promotion retires the old receipt. Only our request can add our version.
 function superseded(request: PendingRequest, previous: ScenarioRun | null, next: ScenarioRun) {
+  // A later version can replace a save, but cannot undo a paid job.
+  if (request.command === 'generate') return false;
   if (!RETAIN_REQUEST.has(request.command)) return true;
   if (request.command === 'export') return request.revision < next.revision;
+  // Compare each snapshot so even a temporary promotion retires a saved version.
   return request.stepIds.some(id => {
     const before = previous?.steps[id];
     const after = next.steps[id];
     if (!before || !after) return false;
-    const own = after.iterations.find(item => item.requestId === request.requestId);
-    // Pending jobs are acknowledged locally, even if another version becomes active.
-    if (own?.job && isScenarioJobPending(own.job.state)) return false;
     const count = before.iterations.length;
     if (before.iterations.some((item, index) => item.id !== after.iterations[index]?.id)) return true;
-    const activeChanged = before.activeIterationId !== after.activeIterationId;
-    // Generation appends a job first. Sync may activate its output later.
-    if (after.iterations.length === count) {
-      return activeChanged && !(own?.job && !before.activeIterationId && after.activeIterationId === own.id);
-    }
-    if (!own || after.iterations.length !== count + 1 || after.iterations[count] !== own) return true;
-    return after.activeIterationId !== own.id && (!own.job || activeChanged);
+    if (after.iterations.length === count) return before.activeIterationId !== after.activeIterationId;
+    const added = after.iterations[count];
+    return after.iterations.length !== count + 1 || added.requestId !== request.requestId || after.activeIterationId !== added.id;
   });
+}
+
+function confirmedGeneration(run: ScenarioRun | null | undefined, request: PendingRequest) {
+  const iteration = run?.steps[request.stepIds[0]]?.iterations.find(item => item.requestId === request.requestId);
+  if (iteration?.job) return { run, iteration, job: { ...iteration.job, id: iteration.job.jobId } };
 }
 
 async function sendCommand<T>(
@@ -191,7 +186,9 @@ async function sendCommand<T>(
   // Brief retries reconcile the submitted fields against the latest run.
   const key = providedId || command === 'update_brief' ? null : JSON.stringify([intent, stableArgsSignature(command, args)]);
   const retry = key ? draft.requests.get(key) : undefined;
-  const request = retry ?? {
+  // Reopening a step can submit the same save before its first response arrives.
+  if (retry?.pending) return retry.pending as Promise<T>;
+  const request: PendingRequest = retry ?? {
     requestId: providedId ?? makeScenarioRequestId(command === 'create' ? intent : 'mut'),
     revision,
     command,
@@ -200,29 +197,42 @@ async function sendCommand<T>(
   };
   if (key) draft.requests.set(key, request);
   const forget = () => {
+    checkOwner();
     if (key && draft.requests.get(key) === request) draft.requests.delete(key);
   };
-  try {
-    // A refreshed run can already confirm the accepted job. Consume that result once.
-    if (retry && draft.run) {
-      const iteration = draft.run.steps[request.stepIds[0]]?.iterations.find(item => item.requestId === request.requestId);
-      if (iteration?.job) {
-        checkOwner();
-        forget();
-        return { run: draft.run, iteration, job: { ...iteration.job, id: iteration.job.jobId } } as T;
-      }
+  async function submit(): Promise<T> {
+    if (retry && command === 'generate') {
+      const confirmed = confirmedGeneration(draft.run, request);
+      if (confirmed) return confirmed as T;
     }
     const result = await scenarioRequest<T>(command, {
       ...args, requestId: request.requestId,
       ...(!COMMANDS_WITHOUT_REVISION.has(command) && { expectedRevision: request.revision }),
+    }).catch(error => {
+      // A failed follow-up read says nothing about whether the write was accepted.
+      if (error instanceof ScenarioApiError) {
+        const rejected = error.code === 'SCENARIO_CONFLICT' || error.code === 'INVALID_ARGUMENT';
+        if (error.applied === false || (error.applied === undefined && (error.status ?? 0) < 500 && rejected)) forget();
+      }
+      throw error;
     });
     // Keep the ID if the owner changed, so a retry after returning finds the accepted write.
     checkOwner();
     if (result == null) throw new TypeError('Incomplete workflow response');
     // A receipt contains the run at commit time. Check the live run before
     // acknowledging a replay, even if no focus refresh followed a remote edit.
-    const receipt = result as { run?: ScenarioRun; iteration?: { id: string; job?: unknown }; poolItemIds?: string[] };
-    if (retry && key && readCurrent && !receipt.iteration?.job && (receipt.iteration || receipt.poolItemIds)) {
+    const receipt = result as { run?: ScenarioRun; iteration?: { id: string }; poolItemIds?: string[] };
+    if (command === 'generate') {
+      if (retry && readCurrent) {
+        await readCurrent();
+        checkOwner();
+      }
+      const confirmed = confirmedGeneration(draft.run, request)
+        ?? (receipt.run?.id === draft.run?.id && confirmedGeneration(receipt.run, request));
+      if (!confirmed) throw new TypeError('Incomplete workflow response');
+      return confirmed as T;
+    }
+    if (retry && key && readCurrent && (receipt.iteration || receipt.poolItemIds)) {
       await readCurrent();
       checkOwner();
       const removed = receipt.poolItemIds?.some(id => !draft.run?.pool.some(item => item.id === id));
@@ -230,25 +240,31 @@ async function sendCommand<T>(
         forget();
         return sendCommand<T>(draft, intent, command, args, checkOwner, readCurrent);
       }
-      forget();
       return { ...result, run: draft.run };
     }
-    forget();
     // A newer snapshot can overtake even the first response.
-    if (receipt.iteration && !receipt.iteration.job && draft.run && receipt.run && draft.run.revision > receipt.run.revision
+    if (receipt.iteration && draft.run && receipt.run && draft.run.revision > receipt.run.revision
       && draft.run.steps[request.stepIds[0]]?.activeIterationId !== receipt.iteration.id) {
+      forget();
       throw new ScenarioApiError('SCENARIO_CONFLICT', 'Active version changed elsewhere');
     }
     return result;
+  }
+
+  try {
+    const pending = submit();
+    request.pending = pending;
+    const result = await pending;
+    forget();
+    return result;
   } catch (error) {
-    if (error instanceof ScenarioApiError && (error.code === 'SCENARIO_CONFLICT' || error.code === 'INVALID_ARGUMENT')) {
-      checkOwner();
-      forget();
-    }
+    checkOwner();
     if (command === 'update_brief' && intent === 'brief-autosave' && draft.run && lostResponse(error)) {
       reconcileBrief(draft.edits.brief, draft.run.brief, args.brief as ScenarioRun['brief']);
     }
     throw error;
+  } finally {
+    request.pending = undefined;
   }
 }
 

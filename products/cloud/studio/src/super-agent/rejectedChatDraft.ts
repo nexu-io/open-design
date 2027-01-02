@@ -2,9 +2,11 @@ import { currentReturnToPath } from '../motion/authRecoveryStore';
 import { captureChatSubmission } from '../motion/chatOwner';
 import type { CloudSummaryApiResponse } from '../motion/cloudAccountTypes';
 import { gatewayRequest } from '../motion/gatewayClient';
+import { isAuthenticatedSummary } from '../motion/normalizeAccountSummary';
 import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
 import type { ChatOwner, ChatSubmission } from '../../../shared/chat-submission';
-import type { SuperAgentPromptSegment, SuperAgentQueuedMessage } from '../../../shared/super-agent';
+import type { SuperAgentPromptSegment, SuperAgentQueuedMessage, SuperAgentTurnInput } from '../../../shared/super-agent';
+import { mayHaveStarted } from './chatSend';
 import type { SuperAgentDraftSeed } from './optimisticHandoff';
 
 type Draft = Omit<SuperAgentDraftSeed, 'id'> & {
@@ -39,6 +41,17 @@ function currentDraftScope(route: string) {
   if (!owner || !session || getPrivateSwrIdentity() !== `${owner.user}:${owner.workspace ?? ''}`
     || !isCurrentPrivateStorageEpoch(epoch)) return;
   return { epoch, submission, session, id: key(owner, route) };
+}
+
+// A rejection only rules out this attempt. An earlier response may have been lost after acceptance.
+export function turnToRetry(error: unknown, submission: ChatSubmission | undefined, turn?: SuperAgentTurnInput, previous?: SuperAgentTurnInput) {
+  if (previous) return previous;
+  if (!submission?.unconfirmed && mayHaveStarted(error)) return turn;
+}
+
+export function draftForNewWorkspace(draft: Draft): Draft {
+  const { requestId, gameBriefRequestId, retryTurn, retryQueue, retryCreate, composerDraft, ...rest } = draft;
+  return rest;
 }
 
 export function accountMismatch(error: unknown) {
@@ -77,7 +90,7 @@ export function holdRejectedDraft(route: string, draft: Draft, target?: ChatOwne
   // with a new read, without publishing a binding or reusing a pre-rejection summary.
   if (target || !owner.workspace || current?.session !== session || current.id !== id) return;
   void gatewayRequest<CloudSummaryApiResponse>('account/summary').then(account => {
-    if (account?.authenticated !== true || account.user?.id !== owner.user || account.activeWorkspace?.id !== owner.workspace
+    if (!isAuthenticatedSummary(account) || account.user?.id !== owner.user || account.activeWorkspace?.id !== owner.workspace
       || !isCurrentPrivateStorageEpoch(current.epoch) || captureChatSubmission(true)?.session !== session || drafts.get(id) !== saved) return;
     saved.verifiedEpoch = current.epoch;
     for (const listener of listeners) listener();

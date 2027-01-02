@@ -55,7 +55,7 @@ import { ScenarioStepper } from './ScenarioStepper';
 import type { BriefSaveRef, ScenarioWorkspaceProps, StepOutputPanelMeta, StepProps } from './stepContract';
 import { resolveStepPrompt } from './StepExportMenu';
 import { StepRouter } from './steps/StepRouter';
-import { isScenarioConflictError } from './steps/stepUtils';
+import { isScenarioConflictError, showGenerationResult } from './steps/stepUtils';
 import { useScenarioBundleExport } from './useScenarioBundleExport';
 import { countStepPendingJobs, emptyStepState, useScenarioRun } from './useScenarioRun';
 import {
@@ -612,7 +612,7 @@ function AccountWorkspace({
       const settings = iteration.settings ?? {};
       const prompt = iteration.prompt ?? resolveStepPrompt(stepState);
       try {
-        await mutate(`retry:${stepId}:${iteration.id}`, 'generate', {
+        const { iteration: generated } = await mutate<{ iteration: StepIteration }>(`retry:${stepId}:${iteration.id}`, 'generate', {
           stepId,
           modality: iteration.job.modality,
           model: iteration.job.model,
@@ -622,7 +622,7 @@ function AccountWorkspace({
           ...(typeof settings.scene === 'string' ? { scene: settings.scene } : {}),
           ...(iteration.inputs.length > 0 ? { referencePoolItemIds: iteration.inputs } : {}),
         });
-        toast.showToast(t('Generation started'), 'info', 'feedback');
+        showGenerationResult(generated?.job, toast, t);
       } catch (err) {
         if (handleScenarioRetryGateError(err, iteration.job, scenario)) return;
         if (!isScenarioConflictError(err)) {

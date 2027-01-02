@@ -636,7 +636,7 @@ function WorkspaceAssetsPage({ active, onKeepAliveStateChange, hasProject = fals
     if (newVersion && !targetId) return;
     if (uploadingRef.current || !files.length) return;
     if (!current()) return void toast.showToast(blockedUploadMessage(files.length), 'error');
-    const upload = beginUpload();
+    const upload = beginUpload(files);
     if (!upload) return;
     const { session, submission } = upload;
     try {

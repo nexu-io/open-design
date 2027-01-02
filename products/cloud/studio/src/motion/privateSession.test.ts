@@ -9,6 +9,7 @@ import { isDesktopApp } from '../utils/platformHost';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { studioApiFetch } from '../utils/studioApiFetch';
 import { getPrivateAccountLeaveEpoch, getPrivateUserLeaveEpoch, logoutRevision } from './swrCache';
+import { InvalidAccountSummary } from './normalizeAccountSummary';
 import { PRIVATE_SCOPE_STORAGE_KEY } from './privateAccountStorage';
 import { installPrivateSession, readPrivateView, verifyPrivateSession } from './privateSession';
 
@@ -48,6 +49,25 @@ it('binds the first private payload before any summary and rejects a late import
   await expect(old).rejects.toMatchObject({ name: 'AbortError' });
   expect(readPrivateView().revision).toBe(1);
 });
+
+it.each(['', '<html>Offline</html>', '{"authenticated":', '{}', '{"authenticated":true,"state":null,"user":{"id":"two"},"activeWorkspaceId":"new"}'])(
+  'keeps the original owner covered after an unreadable summary (%s)', async body => {
+    const probe = Promise.withResolvers<Response>();
+    network.mockResolvedValueOnce(response('one')).mockReturnValueOnce(probe.promise)
+      .mockResolvedValueOnce(new Response(body, { headers: { 'X-Studio-Owner': 'two' } }));
+    await studioApiFetch(projects);
+    const epoch = getPrivateAccountLeaveEpoch();
+    verifyPrivateSession(true);
+    await expect(studioApiFetch(summary)).rejects.toBeInstanceOf(InvalidAccountSummary);
+    expect(verified).not.toHaveBeenCalled();
+    expect(getPrivateAccountLeaveEpoch()).toBe(epoch);
+    expect(readPrivateView()).toMatchObject({ owner: 'one', masked: true, revision: 0 });
+    await expect(studioApiFetch(projects, { method: 'POST' })).rejects.toMatchObject({ name: 'AbortError' });
+    expect(network).toHaveBeenCalledTimes(3);
+    probe.resolve(me('one'));
+    await vi.waitFor(() => expect(readPrivateView().masked).toBe(false));
+  },
+);
 
 it.each(['guest', 'another workspace'])('retires a first labelled response without signing out other tabs on confirmation of %s', async next => {
   const storage = safeLocalStorage()!;

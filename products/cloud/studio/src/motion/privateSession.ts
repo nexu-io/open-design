@@ -5,6 +5,7 @@ import { getCachedCloudDisklessMode, isKnownCloudGuest } from '../utils/cloudRun
 import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
 import { IncrementalSha256 } from '../utils/streamingSha256';
 import { confirmPrivateResponseOwner, getPrivateAccountLeaveEpoch, getPrivateSwrIdentity, retirePrivateResponseOwner } from './swrCache';
+import { InvalidAccountSummary, isAuthenticatedSummary } from './normalizeAccountSummary';
 import type { CloudSummaryApiResponse } from './cloudAccountTypes';
 
 export type Identity = CloudSummaryApiResponse & { activeWorkspaceId?: string };
@@ -56,7 +57,9 @@ const cancelled = () => new DOMException('Stale account request', 'AbortError');
 async function identityOwner(response: Response, account: Identity) {
   const user = account?.user?.id;
   const workspace = account?.activeWorkspaceId ?? account?.activeWorkspace?.id;
-  if (!user || !workspace || account.authenticated !== true || account.state && account.state !== 'signed-in') return;
+  if (!isAuthenticatedSummary(account) || typeof user !== 'string' || !user.trim() || typeof workspace !== 'string' || !workspace.trim()) {
+    throw new InvalidAccountSummary('Could not update account');
+  }
   return response.headers.get('X-Studio-Owner') || ownerLabel(user, workspace);
 }
 
@@ -100,7 +103,7 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
 
   async function confirm(response: Response, data: Identity, order: number, current: () => boolean, guest: boolean) {
     const next = guest ? null : await identityOwner(response, data);
-    if (next === undefined || !current() || order < confirmed && next !== view.owner) throw cancelled();
+    if (!current() || order < confirmed && next !== view.owner) throw cancelled();
     // A passive probe already in flight when a read exposed a conflict cannot clear it with the old owner.
     if (conflict && order <= conflict.through && next !== conflict.label) throw cancelled();
     const changed = view.owner !== undefined && view.owner !== next;
@@ -210,8 +213,9 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
     if (response.status === 401 && probeId === probeGeneration && !controller && !view.masked && performance.now() - lastProbe > 800) verifyPrivateSession();
     if (!response.ok || response.redirected) return response;
     if (path === apiUrl('account/summary')) {
-      const data = await response.clone().json();
-      const guest = data?.authenticated === false && !data.user && (!data.state || data.state === 'signed-out');
+      // A malformed success must not trigger the network-error fallback to a saved owner.
+      const data = await response.clone().json().catch(() => null);
+      const guest = data?.authenticated === false && !data.user && (data.state === undefined || data.state === 'signed-out');
       const change = await confirm(response, data, order, () => notice === accountNotice, guest);
       if (typeof change === 'number') summaryChanges.set(response, change);
       return response;

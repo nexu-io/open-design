@@ -14,7 +14,12 @@ vi.mock('../../../../design-projects', () => ({}));
 vi.mock('../../../../gateway/scenario-bundle', () => ({}));
 vi.mock('../../../../phase1-versions', () => ({}));
 vi.mock('../../motion/useIntegrationInfo', () => ({ useIntegrationInfo: () => ({ info: null }) }));
-vi.mock('../../motion/useMediaCatalog', () => ({ useMediaCatalog: () => ({ catalog: null }) }));
+vi.mock('../../motion/useMediaCatalog', () => ({
+  useMediaCatalog: (active: boolean) => ({ catalog: active ? {
+    status: { providers: [{ id: 'fal', available: true, enabled: true, configured: true }], routes: {} },
+    models: [{ id: 'fal:fixture', provider: 'fal', modelId: 'fixture', modality: 'image', label: 'Fixture' }],
+  } : null }),
+}));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -40,13 +45,20 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
   const a = await create('first');
   const b = await create('second');
   let state = 'queued';
-  const assets = vi.fn(async () => ({ job: { id: 'job', state } }));
+  const dispatches: string[] = [];
+  const assets = vi.fn(async ({ action, requestId, jobId }: Record<string, unknown>) => {
+    if (action === 'generate') {
+      dispatches.push(String(requestId));
+      return { job: { id: `job-${dispatches.length}`, state: 'queued' } };
+    }
+    return { job: { id: String(jobId), state, libraryAssets: [{ assetId: String(jobId), versionId: 'v1' }] } };
+  });
   const host = {
     assets,
     resolveAsset: async () => ({ asset: { id: 'tote', modality: 'image' }, version: { id: 'v1' } }),
   } as ScenarioHost;
   const calls: string[] = [];
-  const network = { delay: '', lose: false as boolean | 'body', holdResponse: false, release: Promise.withResolvers<void>() };
+  const network = { delay: '', lose: false as boolean | 'body' | 'incomplete' | 503, holdResponse: false, release: Promise.withResolvers<void>() };
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
     const request = JSON.parse(String(init.body)).arguments.scenario;
     calls.push(request.command);
@@ -56,11 +68,17 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
       response = Response.json(await scenarioOperation(runs, request, host));
     } catch (error) {
       if (!(error instanceof ScenarioError)) throw error;
-      response = Response.json({ error: error.message }, { status: 400 });
+      response = Response.json({ error: error.message, applied: error.applied }, { status: 400 });
     }
     if (network.lose) {
       const lost = network.lose;
       network.lose = false;
+      if (lost === 'incomplete') {
+        const { run } = await runs.get(a);
+        run.steps[request.stepId].iterations = [];
+        return Response.json({ run });
+      }
+      if (lost === 503) return Response.json({ applied: 'unknown' }, { status: 503 });
       if (lost === 'body') return new Response(null);
       if (network.holdResponse) await network.release.promise;
       throw new TypeError('Response lost');
@@ -70,6 +88,7 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
   });
   const copy = vi.fn(async () => true);
   const onToast = vi.fn();
+  const stepToast = vi.fn(() => 1);
   let api!: UseScenarioRunResult;
   function Editor({ runId, mode }: { runId: string; mode?: 'studio' | 'agent' }) {
     api = useScenarioRun({ scenarioId, runId, active: true, locale: 'en',
@@ -84,7 +103,7 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
     if (studio || mode === 'studio') return <ScenarioStudioView scenario={api.scenario} run={api.run} api={api} toast={props.toast}
       poolItems={[]} onAddPoolItems={vi.fn()} onRemovePoolItem={vi.fn()} onOpenDesignProject={vi.fn()}
       onOpenMotionProject={vi.fn()} onCopyAgentPrompt={copy} onExportBundle={vi.fn()} exportingBundle={false} onOpenMcp={vi.fn()} />;
-    return <BriefStep {...props} run={api.run} api={api} renderExportMenu={() => null} />;
+    return <BriefStep {...props} toast={{ showToast: stepToast }} run={api.run} api={api} renderExportMenu={() => null} />;
   }
   const mounted = await mountStep(<Editor runId={a} />);
   const field = () => mounted.container.querySelector<HTMLInputElement>(studio ? '.om-studio-fields input' : '#brief-black-friday-productName')!;
@@ -93,7 +112,7 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
     [...mounted.container.querySelectorAll('button')].find(button => button.textContent?.includes(label))!.click();
   });
   return {
-    runs, network, calls, click, field, stored, onToast, assets, copy, unmount: mounted.unmount,
+    runs, network, calls, click, field, stored, onToast, stepToast, assets, dispatches, copy, unmount: mounted.unmount,
     container: mounted.container,
     api: () => api,
     mode: (mode: 'studio' | 'agent') => mounted.rerender(<Editor runId={a} mode={mode} />),
@@ -111,10 +130,11 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
       runId: a, expectedRevision: (await stored()).revision, brief, requestId: 'remote',
     }),
     refresh: () => act(async () => api.refresh()),
-    generate: () => api.mutate('generate', 'generate', {
-      stepId: 'product-images', modality: 'image', model: 'fixture', prompt: 'Tote',
+    generate: (prompt = 'Tote', intent = 'generate') => api.mutate(intent, 'generate', {
+      stepId: 'product-images', modality: 'image', model: 'fixture', prompt,
     }),
     job: () => api.run?.steps['product-images'].iterations[0]?.job?.state,
+    remoteSync: (next: string) => { state = next; return runs.sync({ runId: a }, host); },
     sync: (next: string) => { state = next; return act(async () => api.refresh()); },
   };
 }
@@ -204,6 +224,151 @@ it.each(['unknown', 'queued', 'completed'])('recovers a lost generation once whe
     expect(page.calls.filter(call => call === 'generate')).toHaveLength(outcome === 'unknown' ? 2 : 1);
     expect(page.assets).toHaveBeenCalledTimes(1);
     expect((await page.stored()).steps['product-images'].iterations).toHaveLength(1);
+  } finally { await page.unmount(); }
+});
+
+it('uses a fresh request after the gateway definitively rejects generation', async () => {
+  const page = await editor();
+  try {
+    page.assets.mockRejectedValueOnce(new ScenarioError('PROVIDER_UNAVAILABLE', 'No provider'));
+    await act(async () => { await expect(page.generate()).rejects.toMatchObject({ applied: false }); });
+    await page.change({ productName: 'New' });
+    await page.refresh();
+    await act(async () => { await page.generate(); });
+    expect(page.assets.mock.calls[1][0].requestId).not.toBe(page.assets.mock.calls[0][0].requestId);
+  } finally { await page.unmount(); }
+});
+
+it('keeps the request when a response cannot confirm its job', async () => {
+  const page = await editor();
+  try {
+    page.network.lose = 'incomplete';
+    await act(async () => { await expect(page.generate()).rejects.toThrow('Incomplete workflow response'); });
+    await page.reopen();
+    await act(async () => { await expect(page.generate()).resolves.toMatchObject({ job: { id: 'job-1' } }); });
+    expect(page.dispatches).toHaveLength(1);
+  } finally { await page.unmount(); }
+});
+
+it('shares an in-flight generation across a run switch', async () => {
+  const page = await editor();
+  try {
+    page.network.delay = 'generate';
+    let first!: Promise<unknown>;
+    await act(async () => { first = page.generate(); });
+    await page.reopen();
+    let second!: Promise<unknown>;
+    await act(async () => { second = page.generate(); });
+    await act(async () => {
+      page.network.release.resolve();
+      expect(await second).toEqual(await first);
+    });
+    expect(page.calls.filter(call => call === 'generate')).toHaveLength(1);
+    expect(page.dispatches).toHaveLength(1);
+  } finally { await page.unmount(); }
+});
+
+it('recovers a completed job once after a later version takes its place', async () => {
+  const page = await editor();
+  try {
+    page.network.lose = true;
+    await act(async () => { await expect(page.generate()).rejects.toThrow('Response lost'); });
+    await page.refresh();
+    await page.sync('completed');
+    const run = await page.stored();
+    await page.runs.addIteration({ runId: run.id, expectedRevision: run.revision, requestId: 'remote',
+      stepId: 'product-images', iteration: { source: 'manual', outputs: [] } });
+    await page.refresh();
+    await act(async () => {
+      const recovered = await page.generate();
+      expect(page.dispatches).toHaveLength(1);
+      expect(recovered).toMatchObject({ job: { id: 'job-1', state: 'completed' } });
+      await page.generate();
+      expect(page.dispatches).toHaveLength(2);
+      expect(page.dispatches[1]).not.toBe(page.dispatches[0]);
+    });
+  } finally { await page.unmount(); }
+});
+
+it.each([false, true])('recovers the second of two jobs completed together (503 and pending poll %s)', async pending => {
+  const page = await editor();
+  try {
+    await act(async () => { await page.generate(); });
+    page.network.lose = pending ? 503 : true;
+    await act(async () => { await expect(page.generate()).rejects.toThrow(pending ? /503/ : /Response lost/); });
+    if (pending) await page.advance(2500);
+    await page.sync('completed');
+    expect(page.api().pendingJobs).toBe(0);
+    await act(async () => {
+      const recovered = await page.generate();
+      expect(page.dispatches).toHaveLength(2);
+      expect(recovered).toMatchObject({ job: { id: 'job-2', state: 'completed' } });
+    });
+  } finally { await page.unmount(); }
+});
+
+it('keeps identical lost jobs from separate retry actions distinct across runs and prompt edits', async () => {
+  const page = await editor();
+  try {
+    for (const intent of ['retry:first', 'retry:second']) {
+      page.network.lose = true;
+      await act(async () => { await expect(page.generate('Tote', intent)).rejects.toThrow('Response lost'); });
+      await page.refresh();
+    }
+    await page.sync('completed');
+    await page.reopen();
+    await act(async () => {
+      await expect(page.generate('Bag', 'retry:first')).resolves.toMatchObject({ job: { id: 'job-3' } });
+      await expect(page.generate('Tote', 'retry:second')).resolves.toMatchObject({ job: { id: 'job-2' } });
+      await expect(page.generate('Tote', 'retry:first')).resolves.toMatchObject({ job: { id: 'job-1' } });
+    });
+    expect(page.dispatches).toHaveLength(3);
+  } finally { await page.unmount(); }
+});
+
+it.each([
+  ['failed', 'Generation failed'],
+  ['cancelled', 'Generation cancelled'],
+  ['completed', 'Completed'],
+])('shows the %s job on quick generation recovery and starts fresh next time', async (state, message) => {
+  const page = await editor();
+  try {
+    await page.click('Generate media');
+    const prompt = page.container.querySelector<HTMLTextAreaElement>('#quick-gen-prompt-brief')!;
+    await act(async () => setFieldValue(prompt, 'Tote'));
+    const generate = () => act(async () => {
+      [...page.container.querySelectorAll<HTMLButtonElement>('[data-quick-gen] button')]
+        .find(button => button.textContent?.trim() === 'Generate')!.click();
+    });
+    page.network.lose = true;
+    await generate();
+    if (state === 'completed') await page.remoteSync(state);
+    else {
+      await page.refresh();
+      await page.sync(state);
+    }
+    page.stepToast.mockClear();
+    await generate();
+    expect(page.dispatches).toHaveLength(1);
+    expect(page.stepToast).toHaveBeenCalledExactlyOnceWith(message, state === 'failed' ? 'error' : 'info', 'feedback');
+    await generate();
+    expect(page.dispatches).toHaveLength(2);
+  } finally { await page.unmount(); }
+});
+
+it('shares a pending script save when the step is reopened with identical text', async () => {
+  const page = await editor(false, 'ai-influencer');
+  try {
+    await page.click('Write or generate script');
+    await act(async () => setFieldValue(page.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Episode script"]')!, 'Script'));
+    page.network.holdResponse = true;
+    await page.click('Save script version');
+    await page.reopen();
+    await page.click('Save script version');
+    await act(async () => page.network.release.resolve());
+    expect((await page.stored()).steps.brief.iterations).toHaveLength(1);
+    expect(page.calls.filter(command => command === 'add_iteration')).toHaveLength(1);
+    expect(page.busy('brief-script-save')).toBe(false);
   } finally { await page.unmount(); }
 });
 

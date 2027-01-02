@@ -25,6 +25,7 @@ import {
   pickDefaultScenarioModelId,
   poolKindIcon,
   selectScenarioModels,
+  showGenerationResult,
 } from './stepUtils';
 import { useStepEdits } from './useStepEdits';
 import { RiCloseLine, RiImageLine, RiLoader4Line, RiMovieLine, RiMusic2Line, RiPlugLine, RiRefreshLine, RiRobotLine, RiSparklingLine } from 'open-design-ui/icons';
@@ -289,7 +290,7 @@ export function StepCapabilityBar({
       ? (selectedModel.mode === 'text-to-speech' ? 'text-to-speech' : 'text-to-audio')
       : undefined;
     try {
-      await api.mutate(`quick-gen:${step.id}:${modality}`, 'generate', {
+      const { iteration: generated } = await api.mutate<{ iteration: StepIteration }>(`quick-gen:${step.id}:${modality}`, 'generate', {
         stepId: step.id,
         modality,
         model: selectedModel.id,
@@ -298,11 +299,7 @@ export function StepCapabilityBar({
         ...(modality !== 'audio' && activeRefIds.length ? { referencePoolItemIds: activeRefIds } : {}),
       });
       if (edits.quickPrompt === quickPrompt) delete edits.quickPrompt;
-      toast.showToast(
-        t('Generation started. New outputs will appear in Assets.'),
-        'info',
-        'feedback',
-      );
+      showGenerationResult(generated?.job, toast, t, t('Generation started. New outputs will appear in Assets.'));
     } catch (error) {
       if (error instanceof ScenarioApiError && error.code === 'PROVIDER_UNAVAILABLE') {
         setProviderUnavailable(true);

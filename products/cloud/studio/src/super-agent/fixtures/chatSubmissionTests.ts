@@ -796,20 +796,30 @@ export function registerChatSubmissionTests(
   });
 
   it.each(['Home', 'chat'].flatMap(route => [
+    { route, scenario: 'unreadable in a guarded tab', body: '{', saved: true, guarded: true },
+    { route, scenario: 'HTML', body: '<html>Offline</html>' },
+    { route, scenario: 'truncated JSON', body: '{"authenticated":', long: true },
+    { route, scenario: 'empty body with saved owner', body: '', saved: true },
+    { route, scenario: '204 with saved owner', status: 204, saved: true, long: true },
+    { route, scenario: 'unreadable before account change', body: '{', saved: true, user: 'second' },
+    { route, scenario: 'unreadable before workspace change', body: '{', saved: true, workspace: 'other' },
+    { route, scenario: 'unreadable before logout', body: '{', logout: true },
+    { route, scenario: 'unreadable before 401', body: '{', saved: true, logout: 401 },
+    { route, scenario: 'replacement text during verification', body: '{', replace: true },
     { route, scenario: 'refresh after failure' },
     { route, scenario: 'two failures', twice: true, long: true },
-    { route, scenario: 'two failures with stored scope', twice: true, stored: true },
+    { route, scenario: 'two failures with stored scope', twice: true, saved: true },
     { route, scenario: 'overlapping refresh', overlap: true },
     { route, scenario: 'replacement text', overlap: true, long: true, replace: true },
     { route, scenario: 'account change', user: 'second' },
     { route, scenario: 'workspace change', workspace: 'other' },
   ]))('recovers a failed initial account lookup only on explicit Send in $route ($scenario)', async ({
-    route, twice, long, overlap, replace, user, workspace, stored,
+    route, twice, long, overlap, replace, user, workspace, body, status, saved, logout, guarded,
   }) => {
     const existing = route === 'chat';
     const { resetAccountSummaryCacheForTest, useAccountSummary } = await import('../../motion/AccountSettings');
     resetAccountSummaryCacheForTest();
-    setPrivateSwrIdentity(stored ? { userId: 'first', workspaceId: 'shared' } : null);
+    setPrivateSwrIdentity(saved ? { userId: 'first', workspaceId: 'shared' } : null);
     setCachedCloudDisklessMode(true);
     const accountRoot = createRoot(document.createElement('div'));
     let refresh!: ReturnType<typeof useAccountSummary>['refresh'];
@@ -834,6 +844,7 @@ export function registerChatSubmissionTests(
       const url = String(input);
       if (url.endsWith('/account/summary')) {
         if (++reads === 1) return first.promise;
+        if (logout && reads === 2) return logout === 401 ? new Response(null, { status: 401 }) : Response.json({ authenticated: false });
         if (twice && reads === 2) return new Response(null, { status: 503 });
         return Response.json({ authenticated: true, user: { id: account.id }, activeWorkspace: { id: account.workspace } });
       }
@@ -846,9 +857,10 @@ export function registerChatSubmissionTests(
         user: headers.get('x-studio-draft-user-id'), workspace: headers.get('x-studio-draft-workspace-id') });
       return Response.json({ conversation: chat, turnStarted: true });
     };
+    if (guarded) onTestFinished(installPrivateSession(() => {}));
     const editor = () => getComposerEditor(getContainer());
     const send = () => act(async () => getContainer().querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
-    const prompt = 'Draw a purple fox.'.repeat(long ? 100 : 1);
+    const prompt = 'Draw a purple fox.'.repeat(long ? 250 : 1);
     await act(async () => accountRoot.render(createElement(Account)));
     await harness.render(existing ? chat.id : null);
     await typeInComposer(editor(), prompt);
@@ -856,15 +868,22 @@ export function registerChatSubmissionTests(
     expect(reads).toBe(1);
     expect(editor().textContent).toBe('');
     if (overlap) await act(async () => { await refresh(); });
-    await act(async () => first.resolve(new Response(null, { status: 503 })));
-    expect(reads).toBe(2);
-    expect(editor().textContent).toBe(prompt);
+    const unreadable = body !== undefined || status === 204;
+    await act(async () => first.resolve(new Response(body, { status: status ?? (unreadable ? 200 : 503) })));
+    if (unreadable) {
+      expect(getContainer().textContent).not.toContain(prompt);
+      expect(posts).toEqual([]);
+    } else {
+      expect(reads).toBe(2);
+      expect(editor().textContent).toBe(prompt);
+    }
+    if (logout) await act(async () => { await refresh(); });
     if (replace) await typeInComposer(editor(), 'New idea', { clear: true });
     account = { id: user ?? 'first', workspace: workspace ?? 'shared' };
     await act(async () => { await refresh(); });
     await act(async () => { await refresh(); });
     expect(posts).toEqual([]);
-    if (user || workspace) {
+    if (user || workspace || logout) {
       expect(getContainer().textContent).not.toContain(prompt);
       await send();
       expect(posts).toEqual([]);
@@ -893,7 +912,22 @@ export function registerChatSubmissionTests(
     { existing: false, autoSend: false, edit: 'duration' },
     { existing: false, autoSend: false, edit: 'model' },
     { existing: false, autoSend: false, edit: 'mode' },
-  ])('retries a lost response after a workspace switch (case %#)', async ({ existing, autoSend, edit, loseFirst, running, customDuration, rejectRetry }) => {
+    { existing: true, autoSend: true, reject: 'workspace' },
+    { existing: true, autoSend: false, running: 'queue', reject: 'workspace' },
+    { existing: false, autoSend: true, reject: 'workspace' },
+    { existing: false, autoSend: true, reject: 'move' },
+    { existing: false, autoSend: false, customDuration: true, reject: 'workspace' },
+    { existing: true, autoSend: true, reject: 'owner' },
+    { existing: false, autoSend: false, reject: 'stale' },
+    { existing: false, autoSend: true, reject: 402 },
+    { existing: true, autoSend: false, running: 'queue', reject: 429 },
+    { existing: true, autoSend: true, reject: 400, edit: 'text' },
+    { existing: true, autoSend: true, firstRejected: 'here' },
+    { existing: true, autoSend: true, firstRejected: 'away' },
+    { existing: true, autoSend: false, firstRejected: 'away' },
+  ])('restores a draft after a lost response or rejection (case %#)', async ({
+    existing, autoSend, edit, loseFirst, running, customDuration, reject, firstRejected, rejectRetry,
+  }) => {
     const harness = setup();
     const container = getContainer();
     const chat = harness.handoffChat;
@@ -909,6 +943,7 @@ export function registerChatSubmissionTests(
     const chatPath = path + '/' + chat.id;
     const posts: { path: string; body: string; user: string | null; workspace: string | null }[] = [];
     const release = Promise.withResolvers<void>();
+    const rejection = Promise.withResolvers<Response>();
     const fallback = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       const url = String(input);
@@ -922,9 +957,11 @@ export function registerChatSubmissionTests(
         user: headers.get('x-studio-draft-user-id'), workspace: headers.get('x-studio-draft-workspace-id') });
       if (posts.length === 1) {
         await release.promise;
+        if (firstRejected) return Response.json({}, { status: 429 });
         throw new TypeError('Response lost');
       }
       if (rejectRetry && posts.length === 2) return Response.json({ error: 'Rejected' }, { status: 400 });
+      if (reject && posts.length === 2) return rejection.promise;
       return Response.json({ conversation: chat, turnStarted: true });
     };
     const publish = (userId: string, workspaceId: string) => act(async () => {
@@ -956,6 +993,14 @@ export function registerChatSubmissionTests(
     if (customDuration) await chooseDuration();
     if (!autoSend) await send();
     await vi.waitFor(() => expect(posts).toHaveLength(1));
+    if (firstRejected === 'here') {
+      await act(async () => release.resolve());
+      await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+      await send();
+      await vi.waitFor(() => expect(posts).toHaveLength(2));
+      expect(JSON.parse(posts[1].body).requestId).not.toBe(JSON.parse(posts[0].body).requestId);
+      return;
+    }
     if (loseFirst) await act(async () => release.resolve());
     await publish('first', 'other');
     if (!loseFirst) await act(async () => release.resolve());
@@ -979,6 +1024,41 @@ export function registerChatSubmissionTests(
       await publish('first', 'shared');
       await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
     }
+    if (reject) {
+      onTestFinished(closeMonetizationGate);
+      await send();
+      await vi.waitFor(() => expect(posts).toHaveLength(2));
+      expect(posts[1]).toEqual(posts[0]);
+      const response = typeof reject === 'number' ? Response.json({}, { status: reject })
+        : Response.json(reject === 'owner'
+          ? { code: 'DRAFT_OWNER_MISMATCH', current: { user: 'second', workspace: 'shared' } }
+          : { code: 'DRAFT_WORKSPACE_MISMATCH', current: { user: 'first', workspace: 'other' } }, { status: 409 });
+      const late = typeof reject === 'string' && reject !== 'stale';
+      if (!late) {
+        await act(async () => rejection.resolve(response));
+        await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+        expect(readStorage('session', workspaceRetryKey) ?? '').not.toContain(prompt);
+      }
+      await publish('first', 'other');
+      expect(editor().textContent).toBe('');
+      if (reject !== 'move') {
+        await harness.unmount();
+        await publish('first', 'shared');
+        await harness.render(existing ? chat.id : null);
+      }
+      if (late) await act(async () => rejection.resolve(response));
+      await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+      if (reject === 'move') {
+        await send();
+        await vi.waitFor(() => expect(posts).toHaveLength(3));
+        expect(posts[2]).toMatchObject({ user: 'first', workspace: 'other' });
+        const moved = JSON.parse(posts[2].body);
+        expect(moved.requestId).not.toBe(JSON.parse(posts[0].body).requestId);
+        expect(moved.turn.requestId).toBe(moved.requestId);
+        expect(moved.title).toBeUndefined();
+        return;
+      }
+    }
     if (edit === 'text') await typeInComposer(editor(), '!');
     if (edit === 'attachment') await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-chip-remove')!.click());
     if (edit === 'duration') await chooseDuration();
@@ -994,14 +1074,15 @@ export function registerChatSubmissionTests(
       await act(async () => modes.find(mode => mode.textContent?.includes('Motion'))!.click());
     }
     await send();
-    await vi.waitFor(() => expect(posts).toHaveLength(2));
+    await vi.waitFor(() => expect(posts).toHaveLength(reject ? 3 : 2));
     if (rejectRetry) {
+      expect(posts[1]).toEqual(posts[0]);
       await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
       await send();
-      expect(posts[2]).toEqual(posts[0]);
+      await vi.waitFor(() => expect(posts).toHaveLength(3));
     }
     for (const post of posts) expect(post).toMatchObject({ user: 'first', workspace: 'shared' });
-    const [first, second] = posts.map(({ body }): SuperAgentTurnInput => {
+    const [first, second] = [posts[0], posts.at(-1)!].map(({ body }): SuperAgentTurnInput => {
       const request = JSON.parse(body);
       if (!existing) expect(request.requestId).toBe(request.turn.requestId);
       return request.turn ?? request;
@@ -1012,7 +1093,7 @@ export function registerChatSubmissionTests(
     if (existing && autoSend) expect(first.followUpBehavior).toBe('queue');
     if (running === 'queue') expect(posts[0].path).toBe(chatPath + '/queue');
     if (running === 'steer') expect(first.followUpBehavior).toBe('steer');
-    if (edit) {
+    if (edit || firstRejected) {
       expect(second.requestId).not.toBe(first.requestId);
       if (edit === 'text') expect(second.text).toBe(prompt + '!');
       if (edit === 'attachment') expect(second.attachments).toEqual([]);
@@ -1020,11 +1101,11 @@ export function registerChatSubmissionTests(
       if (edit === 'mode') expect(second.mode).toBe('motion');
       if (edit === 'duration') expect(second.hiddenInstructions).toContain('duration="30s"');
     } else {
-      expect(posts[1]).toEqual(posts[0]);
+      expect(posts.at(-1)).toEqual(posts[0]);
     }
   });
 
-  it.each(['returned', 'still away', 'switch during read', 'occupied', 'server switched', 'other workspace', 'stale storage', 'failed read'])(
+  it.each(['returned', 'still away', 'switch during read', 'occupied', 'server switched', 'other workspace', 'stale storage', 'failed read', 'conflicting state'])(
     'recovers a late owner rejection only after fresh verification (%s)', async scenario => {
       const harness = setup();
       const container = getContainer();
@@ -1070,7 +1151,8 @@ export function registerChatSubmissionTests(
         const id = scenario === 'server switched' || scenario === 'still away' ? 'second' : 'first';
         const workspace = scenario === 'other workspace' ? 'other' : 'shared';
         verification.resolve(scenario === 'failed read' ? new Response(null, { status: 503 })
-          : Response.json({ authenticated: true, user: { id }, activeWorkspace: { id: workspace } }));
+          : Response.json({ authenticated: true, user: { id }, activeWorkspace: { id: workspace },
+              ...(scenario === 'conflicting state' && { state: 'signed-out' }) }));
       });
       if (scenario === 'returned') {
         expect(editor().textContent).toBe(prompt);

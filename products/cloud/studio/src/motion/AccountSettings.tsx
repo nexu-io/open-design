@@ -3,7 +3,7 @@ import { confirmPrivateLogout, privateSessionEnabled, summaryChange, verifyPriva
 import { hasOneTapGuestEvidence, isOneTapAccountCheckPending, pauseAutomaticOneTap, probeBrowserSession, publishOneTapAccount } from './oneTapAccountCheck';
 import { confirmCredentialAccount } from './useOneTimeCredential';
 import { type ResolutionTier } from '../../../shared/image-resolution-cap';
-import { normalizeAccountSummary, privateAccountIdentity } from './normalizeAccountSummary';
+import { isAuthenticatedSummary, normalizeAccountSummary, privateAccountIdentity } from './normalizeAccountSummary';
 import { takeBillingAccountRefresh } from './billingReturn';
 import { deferLogoutNavigation, motionLaneEnabled } from '../utils/motionLane';
 import type { CloudAccountSummary, CloudSummaryApiResponse, CloudWorkspaceSummary, CloudSummaryEpochStamp, PendingCloudSummaryEntry } from './cloudAccountTypes';
@@ -26,6 +26,7 @@ import { notifyProvidersChanged } from './useProviderDirectory';
 import { DEFAULT_CONSOLE_URL, setHostedSubscriptionAccount } from './accountOffer';
 import { syncAccountAttributionBoundary } from './entitlementAttribution';
 import { setMotionSignedIn } from './trackingContext';
+export { InvalidAccountSummary } from './normalizeAccountSummary';
 export { buildLoginUrl } from './accountLogin';
 
 export type { CloudAccountSummary, CloudWorkspaceSummary } from './cloudAccountTypes';
@@ -184,7 +185,7 @@ function fetchCloudAccountSummary(
       let entry!: PendingCloudSummaryEntry;
       const promise = gatewayRequest<CloudSummaryApiResponse>('account/summary?refresh=true')
         .then(raw => {
-          if (change === hostedAccountChange && billingEpoch === cloudBillingEpoch && raw.authenticated === true) {
+          if (change === hostedAccountChange && billingEpoch === cloudBillingEpoch && isAuthenticatedSummary(raw)) {
             const at = Date.now();
             recentCloudBillingSummary = { value: raw, at };
             if (accountEpoch === cloudAccountEpoch) recentCloudAccountSummary = { value: raw, at };
@@ -209,7 +210,7 @@ function fetchCloudAccountSummary(
     let entry!: PendingCloudSummaryEntry;
     const promise = gatewayRequest<CloudSummaryApiResponse>('account/summary')
       .then(raw => {
-        if (change === hostedAccountChange && accountEpoch === cloudAccountEpoch && raw.authenticated === true) {
+        if (change === hostedAccountChange && accountEpoch === cloudAccountEpoch && isAuthenticatedSummary(raw)) {
           recentCloudAccountSummary = { value: raw, at: Date.now() };
         }
         return raw;
@@ -240,7 +241,7 @@ function fetchCloudAccountSummary(
     let entry!: PendingCloudSummaryEntry;
     const promise = gatewayRequest<CloudSummaryApiResponse>('account/summary')
       .then(raw => {
-        if (change === hostedAccountChange && accountEpoch === cloudAccountEpoch && raw.authenticated === true) {
+        if (change === hostedAccountChange && accountEpoch === cloudAccountEpoch && isAuthenticatedSummary(raw)) {
           recentCloudAccountSummary = { value: raw, at: Date.now() };
         }
         return raw;

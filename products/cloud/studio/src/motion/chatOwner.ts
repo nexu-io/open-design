@@ -6,12 +6,17 @@ import {
 import type { ChatOwner, ChatSubmission } from '../../../shared/chat-submission';
 import type { CloudAccountSummary } from './cloudAccountTypes';
 
-type OwnerHint = Partial<ChatOwner> & { incompleteScope?: string; changed?: boolean };
+type OwnerHint = Partial<ChatOwner> & { incompleteScope?: string; changed?: boolean; unreadable?: boolean };
 
 async function resolveOwner(known: OwnerHint, fallback?: (refreshed?: ChatOwner) => ChatOwner | undefined, refresh = false) {
-  const { readHostedAccountSummary } = await import('./AccountSettings');
+  const { InvalidAccountSummary, readHostedAccountSummary } = await import('./AccountSettings');
   const read = async () => {
-    const account = await readHostedAccountSummary(false, !refresh);
+    const account = await readHostedAccountSummary(false, !refresh).catch(error => {
+      if (!(error instanceof InvalidAccountSummary)) throw error;
+      // A malformed success cannot authorize a write, even with a saved workspace.
+      known.unreadable = true;
+    });
+    if (account?.state === 'signed-out') known.changed = true;
     if (account?.state !== 'signed-in' || !account.userId) return;
     // Even an incomplete or background read can rule out a later owner.
     const workspace = account.activeWorkspace?.id;
@@ -65,13 +70,18 @@ export function bindChatAccount(account: CloudAccountSummary | null) {
 
 export type StudioSubmission = ChatSubmission & {
   retryOwner?: () => Promise<ChatOwner | undefined>;
-  canRestoreDraft?: () => boolean;
+  canRestoreDraft?: () => boolean | 'pending';
+  workspaceHydrated?: (owner: ChatOwner) => boolean;
 };
 
 function captureSubmission(observeOnly: boolean, handoff: boolean) {
   const known: OwnerHint = {};
-  const submission: StudioSubmission | undefined = capture(observeOnly, () =>
-    resolveOwner(known, handoff ? undefined : fallback));
+  const submission: StudioSubmission | undefined = capture(observeOnly, async () => {
+    const owner = await resolveOwner(known, handoff ? undefined : fallback);
+    // A returning tab already knows which account the click belonged to.
+    if (!identity || !owner || confirmedOwner(owner)) return owner;
+    known.changed = true;
+  });
   if (!submission?.initial) return submission;
 
   const { binding, session } = submission;
@@ -98,7 +108,10 @@ function captureSubmission(observeOnly: boolean, handoff: boolean) {
   submission.canRestoreDraft = () => {
     if (known.changed) return false;
     const owner = binding.owner;
-    if (!owner) return stillBound() && isCurrentPrivateStorageEpoch(storage) && logout === logoutRevision();
+    if (!owner) {
+      if (!stillBound() || !isCurrentPrivateStorageEpoch(storage) || logout !== logoutRevision()) return false;
+      return known.unreadable ? 'pending' : true;
+    }
     return getPrivateSwrIdentity() === `${owner.user}:${owner.workspace}` && !!confirmedOwner(owner);
   };
 
@@ -108,20 +121,28 @@ function captureSubmission(observeOnly: boolean, handoff: boolean) {
     return confirmedOwner(binding.owner ?? await resolveOwner(known, undefined, true));
   };
 
+  // Only the first transition from this user's placeholder to a real workspace
+  // may cross a leave epoch. A different workspace and back must still fail.
+  function workspaceHydrated(owner: ChatOwner) {
+    return (!identity || identity === `${owner.user}:default`)
+      && getPrivateSwrIdentity() === `${owner.user}:${owner.workspace}`
+      && getPrivateAccountLeaveEpoch() <= leave + 1
+      && isWorkspaceHydration(storage + (identity ? 1 : 2), logout);
+  }
+  submission.workspaceHydrated = owner => workspaceHydrated(owner) && stillBound()
+    && isCurrentPrivateStorageEpoch(getPrivateStorageEpoch());
+
   function confirmedOwner(owner?: ChatOwner) {
     if (!owner || !stillBound() || !isCurrentPrivateStorageEpoch(getPrivateStorageEpoch())) return;
     const matches = (hint: Partial<ChatOwner>) =>
       (!hint.user || hint.user === owner.user) && (!hint.workspace || hint.workspace === owner.workspace);
     if (!matches(known) || (binding.owner && !matches(binding.owner))) return;
+    if (workspaceHydrated(owner)) return owner;
+    if (getPrivateAccountLeaveEpoch() !== leave || logout !== logoutRevision()) return;
     const scope = `${owner.user}:${owner.workspace}`;
     const current = getPrivateSwrIdentity();
-    // Only the first transition from this user's placeholder to a real workspace
-    // may cross a leave epoch. A different workspace and back must still fail.
-    const placeholder = `${owner.user}:default`;
-    const departures = getPrivateAccountLeaveEpoch() - leave;
-    const hydrated = current === scope && (!identity || identity === placeholder)
-      && departures <= 1 && isWorkspaceHydration(storage + (identity ? 1 : 2), logout);
-    if (!hydrated && (departures || logout !== logoutRevision() || (identity && identity !== scope))) return;
+    if (identity === `${owner.user}:default` && current === identity) return owner;
+    if (identity && identity !== scope) return;
     if (current && current !== scope && current !== known.incompleteScope) return;
     return owner;
   }
