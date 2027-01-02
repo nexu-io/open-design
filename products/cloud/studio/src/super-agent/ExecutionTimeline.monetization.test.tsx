@@ -519,7 +519,7 @@ describe('E07 monetization gate card full coverage, audience split, and studio a
     expect(onResumeAfterAccount).toHaveBeenCalledTimes(1);
     expect(onResumeAfterAccount).toHaveBeenCalledWith(
       expect.objectContaining({ id: 'pilot-quota', kind: 'top_up' }),
-      { key: 'pilot-quota:chat-pilot-resume:201' },
+      { key: 'pilot-quota:chat-pilot-resume:201', submission: expect.objectContaining({ binding: expect.any(Object) }) },
     );
     expect(container!.querySelector('[data-recovered="true"]')).not.toBeNull();
   });

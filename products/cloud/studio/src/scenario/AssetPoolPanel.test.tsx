@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { Activity, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,8 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PoolItem } from '../../../shared/scenario-runs';
 import { findScenario } from '../../../shared/scenarios';
 import { I18nProvider } from '../i18n/I18n';
+import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from '../motion/swrCache';
 import * as assetClient from '../motion/assetClient';
 import { AssetUploadError } from '../motion/assetUploadError';
+import { setFieldValue } from './steps/stepTestHelpers';
 import { AssetPoolPanel, type AssetPoolPanelProps } from './AssetPoolPanel';
 
 const IMG_ITEM_1: PoolItem = {
@@ -101,6 +103,38 @@ afterEach(() => {
 });
 
 describe('AssetPoolPanel', () => {
+  it('keeps a pool label private when verification blurs the rename field', async () => {
+    const owner = { userId: 'first', workspaceId: 'one' };
+    setPrivateSwrIdentity(owner);
+    const props = baseProps({ items: [IMG_ITEM_1] });
+    const render = (hidden: boolean) => act(async () => root.render(
+      <Activity mode={hidden ? 'hidden' : 'visible'}>
+        <I18nProvider initialLocale="en"><AssetPoolPanel {...props} /></I18nProvider>
+      </Activity>,
+    ));
+    const field = () => container.querySelector<HTMLInputElement>('[aria-label="Rename asset"]')!;
+    try {
+      await render(false);
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Asset actions"]')!.click());
+      await act(async () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].find(item => item.textContent.trim() === 'Rename')!.click());
+      await act(async () => setFieldValue(field(), 'New label'));
+      await act(async () => {
+        beginPrivateOwnerVerification();
+        field().blur();
+      });
+      await render(true);
+      expect(props.onUpdateItem).not.toHaveBeenCalled();
+      expect(container.querySelector('[style*="display: none"]')).toBeTruthy();
+      setPrivateSwrIdentity(owner);
+      await render(false);
+      expect(field().value).toBe('New label');
+      await act(async () => field().blur());
+      expect(props.onUpdateItem).toHaveBeenCalledExactlyOnceWith(IMG_ITEM_1.id, { label: 'New label' });
+    } finally {
+      setPrivateSwrIdentity(null);
+    }
+  });
+
   it('sorts pinned items first, applies immediate kind filters with live counts, and uses only ODUI buttons', async () => {
     const props = baseProps();
     await act(async () => {
@@ -208,7 +242,7 @@ describe('AssetPoolPanel', () => {
       await Promise.resolve();
     });
 
-    expect(uploadSpy).toHaveBeenCalledWith(file);
+    expect(uploadSpy).toHaveBeenCalledWith(file, { submission: undefined });
     expect(props.onAddItems).toHaveBeenCalledWith([
       {
         ref: {

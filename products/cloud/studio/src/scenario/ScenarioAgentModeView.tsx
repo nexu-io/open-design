@@ -213,7 +213,7 @@ export function ScenarioAgentModeView({
   }, [run?.brief, run?.revision, scenario.briefFields]);
 
   const { flushBrief, scheduleAutosave } = useBriefAutosave(
-    scenario.briefFields, api.mutate, dirtyFieldsRef, latestValuesRef, briefSaveRef,
+    scenario.briefFields, api.mutate, dirtyFieldsRef, latestValuesRef, run, briefSaveRef,
   );
 
   const updateField = (fieldId: string, value: string | string[]) => {
@@ -221,7 +221,7 @@ export function ScenarioAgentModeView({
     const next = { ...latestValuesRef.current, [fieldId]: value };
     latestValuesRef.current = next;
     setValues(next);
-    scheduleAutosave();
+    scheduleAutosave(fieldId);
   };
 
   const presets = useMemo(() => briefPresetsFor(scenario.id, locale), [scenario.id, locale]);
@@ -233,7 +233,7 @@ export function ScenarioAgentModeView({
     }
     latestValuesRef.current = merged;
     setValues(merged);
-    scheduleAutosave();
+    scheduleAutosave(...scenario.briefFields.map(field => field.id));
     toast.showToast(t('Example applied'), 'info', 'feedback');
   };
 
@@ -244,7 +244,7 @@ export function ScenarioAgentModeView({
     }
     latestValuesRef.current = cleared;
     setValues(cleared);
-    scheduleAutosave();
+    scheduleAutosave(...scenario.briefFields.map(field => field.id));
   };
 
   const hasAnyText = useMemo(
@@ -326,7 +326,7 @@ export function ScenarioAgentModeView({
     if (copying) return;
     setCopying(true);
     try {
-      await flushBrief();
+      await flushBrief(true);
       const currentIdeaText =
         typeof latestValuesRef.current.idea === 'string' ? latestValuesRef.current.idea : '';
       await onCopyAgentPrompt(currentIdeaText);

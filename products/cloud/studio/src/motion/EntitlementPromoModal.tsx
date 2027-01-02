@@ -34,6 +34,8 @@ export interface EntitlementPromoModalProps {
   preferPopup?: boolean;
   draftPreserved?: boolean;
   pendingRedirectDraft?: Omit<AuthPendingDraft, 'returnTo' | 'idempotencyKey' | 'savedAt' | 'homeDraftSnapshot'>;
+  resumeNotice?: 'message' | 'generation';
+  canRedirect?: () => boolean;
   onBeforeAuthRedirect?: () => void;
   onAuthSuccess?: () => void | Promise<void>;
   /** Offer an opening action for manual confirmation in the originating page. */

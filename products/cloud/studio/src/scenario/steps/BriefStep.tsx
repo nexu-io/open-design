@@ -102,10 +102,10 @@ export function BriefStep({
   );
   const [scriptText, setScriptText] = useState(activeScriptFromRun);
   const [scriptExpanded, setScriptExpanded] = useState(() => Boolean(activeScriptFromRun.trim()));
-  const scriptDirtyRef = useRef(false);
+  const scriptDirtyRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!scriptDirtyRef.current) {
+    if (scriptDirtyRef.current === null) {
       setScriptText(activeScriptFromRun);
       if (activeScriptFromRun.trim()) {
         setScriptExpanded(true);
@@ -113,9 +113,13 @@ export function BriefStep({
     }
   }, [activeScriptFromRun]);
 
-  // Reset form when scenario or run id changes
+  // Reconnecting the same form or publishing its first run ID must keep dirty fields.
   const runId = run?.id ?? null;
+  const form = useRef({ scenarioId: scenario.id, runId });
   useEffect(() => {
+    const previous = form.current;
+    form.current = { scenarioId: scenario.id, runId };
+    if (previous.scenarioId === scenario.id && (previous.runId === runId || previous.runId === null)) return;
     dirtyFieldsRef.current.clear();
     setValues(initialBriefValues(scenario.briefFields, run?.brief, locale));
     setPromptsExpanded(false);
@@ -146,7 +150,7 @@ export function BriefStep({
   }, [run?.brief, run?.revision, scenario.briefFields]);
 
   const { flushBrief: flushBriefSave, flushInBackground, scheduleAutosave } = useBriefAutosave(
-    scenario.briefFields, api.mutate, dirtyFieldsRef, latestValuesRef, briefSaveRef,
+    scenario.briefFields, api.mutate, dirtyFieldsRef, latestValuesRef, run, briefSaveRef,
   );
 
   const updateField = (fieldId: string, value: string | string[]) => {
@@ -154,7 +158,7 @@ export function BriefStep({
     const next = { ...latestValuesRef.current, [fieldId]: value };
     latestValuesRef.current = next;
     setValues(next);
-    scheduleAutosave();
+    scheduleAutosave(fieldId);
   };
 
   const handleApplyPreset = (preset: BriefPreset) => {
@@ -164,7 +168,7 @@ export function BriefStep({
     }
     latestValuesRef.current = merged;
     setValues(merged);
-    scheduleAutosave();
+    scheduleAutosave(...scenario.briefFields.map(field => field.id));
     toast.showToast(t('Example applied'), 'info', 'feedback');
   };
 
@@ -174,14 +178,14 @@ export function BriefStep({
       dirtyFieldsRef.current.add(field.id);
     }
     setValues(cleared);
-    scheduleAutosave();
+    scheduleAutosave(...scenario.briefFields.map(field => field.id));
   };
 
   const [savingRevision, setSavingRevision] = useState(false);
   const handleSaveRevision = async () => {
     setSavingRevision(true);
     try {
-      await flushBriefSave();
+      await flushBriefSave(true);
       const cleaned = cleanBriefForSave(scenario.briefFields, latestValuesRef.current);
       await api.mutate('brief-revision', 'add_iteration', {
         stepId: step.id,
@@ -264,7 +268,7 @@ export function BriefStep({
       const lang = typeof values.language === 'string' && values.language ? values.language : locale;
       const generated = scriptOutline(values, lang);
       setScriptText(generated);
-      scriptDirtyRef.current = false;
+      scriptDirtyRef.current = generated;
       await api.mutate('brief-script-outline', 'add_iteration', {
         stepId: step.id,
         iteration: {
@@ -272,6 +276,7 @@ export function BriefStep({
           outputs: [{ type: 'script', text: generated }],
         },
       });
+      if (scriptDirtyRef.current === generated) scriptDirtyRef.current = null;
       toast.showToast(t('Script outline generated'), 'info', 'feedback');
     } catch (error) {
       if (!isScenarioConflictError(error)) {
@@ -295,7 +300,7 @@ export function BriefStep({
           outputs: [{ type: 'script', text: trimmed }],
         },
       });
-      scriptDirtyRef.current = false;
+      if (scriptDirtyRef.current === scriptText) scriptDirtyRef.current = null;
       toast.showToast(t('Script saved'), 'info', 'feedback');
     } catch (error) {
       if (!isScenarioConflictError(error)) {
@@ -619,7 +624,7 @@ export function BriefStep({
                 placeholder={t('Generate an outline or write your spoken script here.')}
                 value={scriptText}
                 onChange={e => {
-                  scriptDirtyRef.current = true;
+                  scriptDirtyRef.current = e.target.value;
                   setScriptText(e.target.value);
                 }}
               />
@@ -863,7 +868,7 @@ export function BriefStep({
                   size="xs"
                   onClick={() => {
                     setScriptText(scriptOut.text);
-                    scriptDirtyRef.current = false;
+                    scriptDirtyRef.current = null;
                     setScriptExpanded(true);
                   }}
                 >

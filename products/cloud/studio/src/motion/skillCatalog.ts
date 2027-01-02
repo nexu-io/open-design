@@ -318,7 +318,7 @@ export const editingPresets = ['openmotion-storyboard-to-motion', 'openmotion-sh
 export const aspectRatios = ['16:9', '9:16', '1:1'] as const;
 export const durations = [5, 10, 15, 30] as const;
 type BriefReference = AssetReference & { label: string; modality?: Modality };
-export type SkillParameters = { explicitOptions?: ('aspect' | 'duration' | 'style')[]; subject: string; duration: typeof durations[number]; aspect: typeof aspectRatios[number]; style: string; reference?: BriefReference };
+export type SkillParameters = { privateEpoch?: number; explicitOptions?: ('aspect' | 'duration' | 'style')[]; subject: string; duration: typeof durations[number]; aspect: typeof aspectRatios[number]; style: string; reference?: BriefReference };
 
 /** Skills that live in OpenMotion's library/skills folder rather than among the plugin's core skills. */
 const isLibrarySkill = (skill: MotionSkill) => skill.id.startsWith('openmotion-');

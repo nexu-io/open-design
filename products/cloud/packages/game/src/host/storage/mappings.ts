@@ -16,9 +16,9 @@ export default [
     from: "studio/src/motion/swrCache.ts",
     to: "./swrCache.ts",
     exports: [
-      "getPrivateAccountLeaveEpoch", "getPrivateStorageEpoch", "isCurrentPrivateStorageEpoch", "subscribePrivateStorageInvalidation",
+      "getPrivateAccountLeaveEpoch", "getPrivateStorageEpoch", "isCurrentPrivateStorageEpoch", "isVerifyingPrivateOwner", "waitForPrivateOwnerVerification", "subscribePrivateStorageInvalidation",
       "getPrivateCacheEpoch", "getPrivateSwrIdentity", "subscribePrivateCacheInvalidation",
-      "subscribePrivateAccountChanged", "readSwrCache", "writeSwrCache",
+      "subscribePrivateAccountChanged", "subscribePrivateSwrIdentity", "readSwrCache", "writeSwrCache",
     ],
   },
 ] satisfies HostMapping[];

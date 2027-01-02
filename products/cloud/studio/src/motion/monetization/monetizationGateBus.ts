@@ -55,7 +55,7 @@ export interface MonetizationGateRequest {
   /** Optional billing cadence recommendation carried to Pricing/checkout links (e.g. `'monthly'`). */
   billingCycle?: 'monthly' | 'yearly';
   /** Optional callback invoked once after polling detects an upgraded plan or increased balance. */
-  onRecovered?: () => void | Promise<unknown>;
+  onRecovered?: (source?: 'retry') => void | Promise<unknown>;
 }
 
 export type MonetizationGateContext = Pick<

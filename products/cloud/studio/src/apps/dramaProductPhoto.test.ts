@@ -2,6 +2,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { apiUrl } from '../../../shared/api-paths';
 import { workflowAppsApiPath } from '../../../shared/workflow-apps';
+import { bindChatAccount } from '../motion/chatOwner';
+import { readDramaPhoto } from './uploadDramaReference';
 import { uploadLibraryAsset } from '../motion/assetClient';
 import { gatewayRequest } from '../motion/gatewayClient';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
@@ -12,6 +14,7 @@ vi.mock('../motion/gatewayClient', () => ({ gatewayRequest: vi.fn() }));
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.mocked(gatewayRequest).mockReset();
+  bindChatAccount(null);
   setCachedCloudDisklessMode(null);
 });
 
@@ -21,7 +24,7 @@ const stage = workflowAppsApiPath('/drama-ad/product-photo');
 function cloud(directSuccess: boolean) {
   setCachedCloudDisklessMode(true);
   vi.stubGlobal('XMLHttpRequest', undefined);
-  const asset = { id: 'asset', modality: 'image', currentVersionId: 'v2', versions: [{ id: 'v2' }] };
+  const asset = { id: 'asset', modality: 'image', currentVersionId: 'v2', versions: [{ id: 'v2', mimeType: photo.type, bytes: photo.size }] };
   vi.mocked(gatewayRequest).mockResolvedValue({ asset });
   const fetcher = vi.fn(async (url: string, init: RequestInit) => {
     if (url === apiUrl('assets/uploads/tickets')) return Response.json({ uploadId: 'direct', uploadUrl: 'https://storage.local/file' });
@@ -51,6 +54,22 @@ it('stages only after a failed direct transfer and commits the replacement throu
   const confirms = calls(apiUrl('assets/uploads/staged/confirm'));
   expect(confirms).toHaveLength(1);
   expect(JSON.parse(String(confirms[0].body))).toEqual({ name: photo.name, requestId: 'replacement' });
+});
+
+it('keeps the upload owner on fallback staging and confirmation', async () => {
+  const calls = cloud(false);
+  const bind = (userId: string) => bindChatAccount({
+    state: 'signed-in', userId, activeWorkspace: { id: 'team' },
+  } as Parameters<typeof bindChatAccount>[0]);
+  bind('first');
+  const upload = readDramaPhoto(photo, new AbortController().signal);
+  bind('second');
+  await expect(upload).resolves.toMatchObject({ status: 'ready' });
+  for (const path of [apiUrl('assets/uploads/tickets'), stage, apiUrl('assets/uploads/staged/confirm')]) {
+    const headers = new Headers(calls(path)[0].headers);
+    expect(headers.get('x-studio-draft-user-id')).toBe('first');
+    expect(headers.get('x-studio-draft-workspace-id')).toBe('team');
+  }
 });
 
 it('does not repeat an upload when confirmation of the original ticket is uncertain', async () => {

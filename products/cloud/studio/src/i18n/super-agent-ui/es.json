@@ -898,6 +898,7 @@
   "Queue message": "Encolar mensaje",
   "Queued message updated": "Mensaje en cola actualizado",
   "Queued for next turn": "Encolado para el siguiente turno",
+  "This message is no longer queued. Your edits are in the composer. Nothing was sent.": "Este mensaje ya no está en la cola. Los cambios siguen en el cuadro de texto. No se ha enviado nada.",
   "Could not update queued message": "No se pudo actualizar el mensaje en cola",
   "Could not delete queued message": "No se pudo eliminar el mensaje en cola",
   "Could not send queued message": "No se pudo enviar el mensaje en cola",

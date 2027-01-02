@@ -1,18 +1,18 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { GenerationJob } from '../../../shared/gateway';
-import { normalizeMediaThreadRecord, type MediaThreadRecord } from '../../../shared/media-threads';
+import { appendMediaTurn, normalizeMediaThreadRecord, type MediaThreadRecord } from '../../../shared/media-threads';
 import { WORKSPACE_LOCATION_CHANGED } from '../utils/workspaceHistory';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { useAccountSummary } from '../motion/AccountSettings';
 import { gatewayRequest, type CloudApiError } from '../motion/gatewayClient';
-import { subscribePrivateCacheInvalidation } from '../motion/swrCache';
+import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateCacheInvalidation, subscribePrivateSwrIdentity } from '../motion/swrCache';
 import { readStorage, writeStorage, subscribeStorage } from '../gameHostBoundary/storage';
 import { useCloudWebMode } from '../motion/entitlementModalBus';
 import { clearPersistedStudioDraft, readPersistedStudioDrafts } from '../motion/authRecoveryStore';
 import type { StudioScene } from '../motion/creativeStudios';
 import type { SoundTabId } from '../motion/soundTabs';
 
-export type MediaTool = { kind: 'image' | 'video' | 'music'; scene: StudioScene['id']; sound?: SoundTabId };
+export type MediaTool = { kind: 'image' | 'video' | 'music'; scene: StudioScene['id']; sound?: SoundTabId; previousIds?: string[] };
 export type MediaTurn = MediaTool & { ids: string[] };
 export type MediaThread = { id: string; turns: MediaTurn[]; title?: string; pinned?: boolean; updatedAt?: number };
 export const cancelling = (job?: GenerationJob) => String(job?.state) === 'cancelling' || (job?.state === 'running' && job.phase === 'cancelling');
@@ -110,6 +110,8 @@ function sortMediaThreads(list: MediaThread[]): MediaThread[] {
 // of any legacy localStorage threads). In desktop/local mode, threads remain in localStorage.
 // Prompts and results always come from authenticated job history.
 function createStore(storageKey: string, cloudMode: boolean) {
+  const draftEpoch = getPrivateStorageEpoch();
+  const currentOwner = () => isCurrentPrivateStorageEpoch(draftEpoch);
   let persistLocal = Boolean(storageKey) && !cloudMode;
   let raw = '';
   let threads: MediaThread[] = [];
@@ -175,6 +177,14 @@ function createStore(storageKey: string, cloudMode: boolean) {
       } catch { persistLocal = false; }
     }
   }
+  function keepConfirmedImages(remote: MediaThread, local: MediaThread, confirmedTurns: number) {
+    // Resuming an image batch extends a turn without increasing the turn count.
+    remote.turns = remote.turns.map((turn, index) => {
+      const saved = local.turns[index];
+      return index < confirmedTurns && turn.kind === 'image' && saved?.kind === turn.kind && saved.scene === turn.scene
+        && turn.ids.length < saved.ids.length && turn.ids.every((id, i) => id === saved.ids[i]) ? saved : turn;
+    });
+  }
   function applyServerThreads(serverList: MediaThreadRecord[]) {
     const byId = new Map<string, MediaThread>();
     for (const item of serverList) {
@@ -196,19 +206,24 @@ function createStore(storageKey: string, cloudMode: boolean) {
         }
       } else if (remote && local.turns.length > remote.turns.length && local.turns.length <= confirmedTurns) {
         byId.set(local.id, local);
+      } else if (remote && confirmedTurns) {
+        keepConfirmedImages(remote, local, confirmedTurns);
       }
     }
     save(sortMediaThreads([...byId.values()]));
   }
   function reconcileSingleThread(serverThread: MediaThreadRecord) {
     if (deletedIds.has(serverThread.id)) return;
-    confirmedTurnCounts.set(serverThread.id, Math.max(confirmedTurnCounts.get(serverThread.id) ?? 0, serverThread.turns.length));
+    const confirmedTurns = confirmedTurnCounts.get(serverThread.id) ?? 0;
+    confirmedTurnCounts.set(serverThread.id, Math.max(confirmedTurns, serverThread.turns.length));
     const current = threads.find(item => item.id === serverThread.id);
-    if (current && current.turns.length > serverThread.turns.length && (unsyncedAppends.get(serverThread.id)?.length ?? 0) > 0) {
+    if (current && current.turns.length >= serverThread.turns.length && (unsyncedAppends.get(serverThread.id)?.length ?? 0) > 0) {
       return;
     }
+    const remote = serverThread as MediaThread;
+    if (current && confirmedTurns) keepConfirmedImages(remote, current, confirmedTurns);
     const next = sortMediaThreads([
-      serverThread as MediaThread,
+      remote,
       ...threads.filter(item => item.id !== serverThread.id),
     ]);
     save(next);
@@ -220,7 +235,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
     const run = prev.then(async () => {
       pendingCloudSyncIds.add(threadId);
       try {
-        while (!deletedIds.has(threadId)) {
+        while (currentOwner() && !deletedIds.has(threadId)) {
           const queue = unsyncedAppends.get(threadId);
           if (!queue?.length) break;
           const item = queue[0];
@@ -271,6 +286,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
     if (unsyncedAppends.size > 0) {
       await Promise.allSettled([...unsyncedAppends.keys()].map(threadId => flushUnsyncedThread(threadId)));
     }
+    if (!currentOwner()) return;
     if (!legacyMigrationAttempted) {
       legacyMigrationAttempted = true;
       const legacy = readLegacyLocalThreads(storageKey);
@@ -314,6 +330,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
     publish();
   }
   function update(id: string, changes: Pick<MediaThread, 'title' | 'pinned'>) {
+    if (!currentOwner()) return;
     read();
     save(sortMediaThreads(threads.map(thread => thread.id === id ? { ...thread, ...changes } : thread)));
     publish();
@@ -339,11 +356,13 @@ function createStore(storageKey: string, cloudMode: boolean) {
     update(id, { pinned });
   }
   function remove(id: string) {
+    if (!currentOwner()) return;
     read();
     const thread = threads.find(item => item.id === id);
     if (!thread) return;
     deletedIds.add(id);
     const clearThreadDrafts = () => {
+      if (!currentOwner()) return;
       const draftPrefix = `media-${id}/`;
       for (const key of Object.keys(readPersistedStudioDrafts())) {
         if (key.startsWith(draftPrefix)) clearPersistedStudioDraft(key);
@@ -362,6 +381,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
       // create cannot land after DELETE and resurrect the conversation on reload.
       const prev = syncChains.get(id) ?? Promise.resolve();
       const del = prev.then(async () => {
+        if (!currentOwner()) throw new DOMException('The active workspace changed.', 'AbortError');
         await gatewayRequest(`media-threads/${encodeURIComponent(id)}`, 'DELETE');
         clearThreadDrafts();
       }).catch(err => {
@@ -383,16 +403,19 @@ function createStore(storageKey: string, cloudMode: boolean) {
     }
   }
   function append(id: string | undefined, batch: GenerationJob[], tool: MediaTool, options?: { navigate?: boolean }) {
+    if (!currentOwner()) return;
     read();
+    // A partial Home turn creates its thread with the first accepted job ID.
+    id ??= tool.previousIds?.[0];
     const previous = threads.find(thread => thread.id === id);
     // An in-flight follow-up must not recreate a thread that was just removed.
     if (!batch.length || (id && !previous)) return;
-    const turn: MediaTurn = { kind: tool.kind, scene: tool.scene, ...(tool.sound ? { sound: tool.sound } : {}), ids: batch.map(job => job.id) };
+    const turn: MediaTurn = { kind: tool.kind, scene: tool.scene, ...(tool.sound ? { sound: tool.sound } : {}), ids: [...(tool.previousIds ?? []), ...batch.map(job => job.id)] };
     const nextId = previous?.id ?? batch[0].id;
     const next: MediaThread = {
       ...previous,
       id: nextId,
-      turns: [...(previous?.turns ?? []), turn],
+      turns: appendMediaTurn(previous?.turns ?? [], turn),
       updatedAt: batch[0].updatedAt,
     };
     deletedIds.delete(nextId);
@@ -410,6 +433,7 @@ function createStore(storageKey: string, cloudMode: boolean) {
     return !jobs.has(id) && !unavailable.has(id);
   }
   function refresh() {
+    if (!currentOwner()) return Promise.resolve();
     return request ??= (async () => {
       if (cloudMode && storageKey) {
         await syncCloudThreads();
@@ -474,6 +498,7 @@ export function useMediaThreads(enabled = true) {
   const storeKey = `${cloudMode ? 'cloud' : 'local'}:${storageKey}`;
   let store = stores.get(storeKey);
   if (!store) { store = createStore(storageKey, cloudMode); stores.set(storeKey, store); }
+  const checking = useSyncExternalStore(subscribePrivateSwrIdentity, isVerifyingPrivateOwner, () => false);
   const state = useSyncExternalStore(subscribe, store.read, store.read);
   const active = state.threads.find(thread => mediaHash(thread.id) === state.hash);
   const hashId = parseMediaHashId(state.hash);
@@ -481,8 +506,10 @@ export function useMediaThreads(enabled = true) {
   const needsDeepLinkLoad = Boolean(cloudMode && storageKey && hashId && !active && !store.hasAttemptedDeepLink(hashId));
   const waiting = needsInitialCloudLoad || needsDeepLinkLoad || store.hasPendingCloudSync() || state.threads.some(thread => thread.turns.some(turn => turn.ids.some(id =>
     pending(state.jobs.get(id)) || ((active === thread || !store.loaded()) && store.missing(id)))));
-  useVisibilityPolling(store.refresh, { enabled: enabled && waiting, immediate: true, intervalMs: 2500, resetKey: storeKey });
-  return useMemo(() => ({ ...state, ...store, active }), [state, store, active]);
+  useVisibilityPolling(store.refresh, { enabled: enabled && !checking && waiting, immediate: true, intervalMs: 2500, resetKey: storeKey });
+  // The sidebar sits outside the hidden route. Keep its titles and previews private
+  // without unmounting the active editor inside the route.
+  return useMemo(() => ({ ...state, ...store, threads: checking ? [] : state.threads, active }), [state, store, active, checking]);
 }
 
 // Pass only the selected thread's job metadata, never media bytes or signed URLs.

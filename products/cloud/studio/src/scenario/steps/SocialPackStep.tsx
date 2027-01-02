@@ -1,5 +1,5 @@
 import { Button } from 'open-design-ui/button';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { assetMediaUrl } from '../../../../shared/asset-library';
 import { publicProductUrl, draftSocialPosts, socialPostsMarkdown } from '../../../../shared/scenario-content';
 import { findOutputIteration, type PoolItem, type SocialPost, type StepIteration } from '../../../../shared/scenario-runs';
@@ -96,6 +96,10 @@ function SocialImagePreview({ src, label }: { src: string; label: string }) {
   return <img src={src} alt={label} loading="lazy" onError={() => setFailed(true)} />;
 }
 
+function postsKey(posts: readonly SocialPost[]): string {
+  return JSON.stringify(posts.map(post => [post.platform, post.title || null, post.text, post.hashtags, post.mediaPoolItemIds, post.link || null]));
+}
+
 export function SocialPackStep({
   scenario,
   step,
@@ -156,11 +160,29 @@ export function SocialPackStep({
   const [drafting, setDrafting] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  // Edits belong to one workflow and version. An account check reconnects this effect without changing either.
+  const source = useRef({ runId: run?.id, iterationId: activeIteration?.id, known: state.iterations.map(item => item.id) });
+  const editedPosts = useRef<SocialPost[] | null>(null);
+  const submittedPosts = useRef<SocialPost[] | null>(null);
   useEffect(() => {
-    setPosts(extractPostsFromIteration(activeIteration));
+    const previous = source.current;
+    source.current = { runId: run?.id, iterationId: activeIteration?.id, known: state.iterations.map(item => item.id) };
+    const saved = extractPostsFromIteration(activeIteration);
+    if (editedPosts.current && (!previous.runId || previous.runId === run?.id)) {
+      if (previous.iterationId === activeIteration?.id) return;
+      // This editor's own save arrived after the user typed again. Choosing an older version replaces the edits.
+      if (activeIteration && !previous.known.includes(activeIteration.id) && submittedPosts.current && submittedPosts.current !== editedPosts.current
+        && postsKey(submittedPosts.current) === postsKey(saved)) {
+        submittedPosts.current = null;
+        return;
+      }
+    }
+    editedPosts.current = null;
+    submittedPosts.current = null;
+    setPosts(saved);
     setLastVariant(iterVariant);
     setDirty(false);
-  }, [activeIteration?.id, iterVariant]);
+  }, [run?.id, activeIteration?.id, iterVariant]);
 
   const boundMediaIds = state.bindings.postMedia ?? [];
 
@@ -168,6 +190,13 @@ export function SocialPackStep({
     setSelectedPlatforms(prev =>
       prev.includes(platformId) ? prev.filter(id => id !== platformId) : [...prev, platformId],
     );
+  };
+
+  // A response can arrive after the user edited the restored posts again.
+  const acceptPosts = (submitted: SocialPost[]) => {
+    if (editedPosts.current !== submitted) return;
+    editedPosts.current = null;
+    setDirty(false);
   };
 
   const handleDraftPosts = async (nextVariant: number) => {
@@ -185,6 +214,8 @@ export function SocialPackStep({
         link: link.trim() || undefined,
         locale: briefLocale,
       });
+      editedPosts.current = generated;
+      submittedPosts.current = generated;
       setPosts(generated);
       setLastVariant(nextVariant);
       await api.mutate(`social-draft:${step.id}:v${nextVariant}`, 'add_iteration', {
@@ -195,7 +226,7 @@ export function SocialPackStep({
           settings: { tone, variant: nextVariant, platforms: selectedPlatforms, link: link.trim() },
         },
       });
-      setDirty(false);
+      acceptPosts(generated);
       toast.showToast(nextVariant > 0 ? t('Drafts regenerated') : t('Social posts drafted'), 'info', 'feedback');
     } catch (error) {
       setDirty(true);
@@ -210,6 +241,7 @@ export function SocialPackStep({
   const handleSaveEdits = async () => {
     if (!posts.length) return;
     setSaving(true);
+    submittedPosts.current = posts;
     try {
       await api.mutate(`social-save:${step.id}`, 'add_iteration', {
         stepId: step.id,
@@ -219,7 +251,7 @@ export function SocialPackStep({
           settings: { tone, variant: Math.max(0, lastVariant), platforms: selectedPlatforms, link: link.trim() },
         },
       });
-      setDirty(false);
+      acceptPosts(posts);
       toast.showToast(t('Edits saved as new version'), 'info', 'feedback');
     } catch (error) {
       if (!isScenarioConflictError(error)) {
@@ -232,7 +264,8 @@ export function SocialPackStep({
 
   const updatePost = (postId: string, updater: (post: SocialPost) => SocialPost) => {
     setDirty(true);
-    setPosts(prev => prev.map(post => (post.id === postId ? updater(post) : post)));
+    editedPosts.current = (editedPosts.current ?? posts).map(post => post.id === postId ? updater(post) : post);
+    setPosts(editedPosts.current);
   };
 
   const handleAddHashtag = (postId: string) => {

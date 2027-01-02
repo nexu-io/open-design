@@ -1,5 +1,6 @@
 import type { GenerationJob } from '../../../shared/gateway';
-import type { MediaTool } from '../composer/mediaThreads';
+import { resumedBatches, type BatchDelivery } from '../motion/useGuestStudioSignIn';
+import { mediaHash, type MediaTool } from '../composer/mediaThreads';
 import { asFramePair } from '../motion/homeMediaDraft';
 import { Button } from 'open-design-ui/button';
 import { type RefObject, useMemo, useRef, useState } from 'react';
@@ -22,8 +23,10 @@ import { CreationTypeMenu, type CreationType } from './CreationTypeMenu';
 import '../motion/assets.css';
 import './homeMediaComposer.css';
 
-export default function HomeMediaComposer({ kind, scrollRef, active, guest, returnKey, onChange, onJobs, tool, seed, threadId }: {
+export default function HomeMediaComposer({ kind, scrollRef, active, guest, returnKey, onChange, onJobs, tool, seed, threadId, threadJobs, mergeThreadJobs }: {
   threadId?: string;
+  threadJobs?: ReadonlyMap<string, GenerationJob>;
+  mergeThreadJobs?: (jobs: GenerationJob[]) => void;
   tool?: MediaTool;
   seed?: AssetDraft;
   onJobs?: (jobs: GenerationJob[], tool: MediaTool) => void;
@@ -58,7 +61,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
   const drafts = useRef(new Map<string, AssetDraft>());
   const draftKey = prefix + toolId;
   const sharedKey = `${prefix}__shared__`;
-  const content = useRef<Pick<AssetDraft, 'prompt' | 'references'> | undefined>(undefined);
+  const content = useRef<Pick<AssetDraft, 'prompt' | 'references' | 'privateEpoch'> | undefined>(undefined);
   const initialDraft = useMemo(() => {
     const persisted = readPersistedStudioDrafts<AssetDraft>();
     const seedDraft = (tool?.sound ?? tool?.scene) === toolId ? seed : undefined;
@@ -70,6 +73,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       ...seedDraft,
       ...saved,
       modality: kind === 'music' ? 'audio' as const : kind,
+      privateEpoch: shared.privateEpoch,
       prompt: shared.prompt,
       references: editorScene === 'image-to-video' ? asFramePair(shared.references) : shared.references,
       ...(!isUnsent(shared as AssetDraft) && !isUnsent((saved ?? shared) as AssetDraft) ? { submittedContentKey: saved?.submittedContentKey ?? (shared as AssetDraft).submittedContentKey } : {}),
@@ -94,6 +98,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
     }
     const sharedDraft: AssetDraft = {
       modality: draft.modality,
+      privateEpoch: draft.privateEpoch,
       prompt: draft.prompt,
       references: draft.references,
     };
@@ -109,11 +114,29 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       clearGuestStudioAutoSubmit(key);
     }
   };
-  const receiveJobs = (jobs: GenerationJob[], submittedDraft?: AssetDraft) => {
+  // Verification replaces the media store. Deliver to its live callback with the tool used at submission.
+  const onJobsRef = useRef(onJobs);
+  onJobsRef.current = onJobs;
+  const receiveJobs = (jobs: GenerationJob[], submittedDraft?: AssetDraft, delivery?: BatchDelivery) => {
+    const source = { kind, scene: editorScene, sound: audioTool?.id, previousIds: delivery?.previousIds };
+    if (delivery?.pending) {
+      const { pending } = delivery;
+      if (!pending.canDispatch() || resumedBatches.get(draftKey) !== pending) return;
+      onJobsRef.current?.(jobs, source);
+      // Opening the first result replaces Home with the thread's own composer.
+      if (!threadId && location.hash === mediaHash(jobs[0].id) && pending.canDispatch()) {
+        const nextKey = `media-${jobs[0].id}/${kind}/${toolId}`;
+        resumedBatches.delete(draftKey);
+        resumedBatches.set(nextKey, pending);
+        savePersistedStudioDraft(nextKey, submittedDraft);
+        clearPrefixDrafts();
+      }
+      return;
+    }
     const accepted = jobs.some(job => job.state !== 'failed' && job.state !== 'cancelled');
     if (!accepted) {
       // Never clear the Create draft or navigate away when the submission immediately failed or was cancelled.
-      if (threadId) onJobs?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
+      if (threadId) onJobsRef.current?.(jobs, source);
       return;
     }
     const matchesSubmitted = (candidate: Pick<AssetDraft, 'prompt' | 'references'> | undefined) => {
@@ -145,7 +168,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       }
       clearGuestStudioAutoSubmit(draftKey);
     }
-    onJobs?.(jobs, { kind, scene: editorScene, sound: audioTool?.id });
+    onJobsRef.current?.(jobs, source);
   };
   const model = models[toolId] === undefined ? initialDraft?.model ?? initialDraft?.chosenModel ?? null : models[toolId];
   const destination = useMemo(() => mediaEditorDestination(editorScene, model), [editorScene, model]);
@@ -190,7 +213,7 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
     destination, catalog, guestPreview, soundTab: audioTool?.id, draftKey, initialDraft,
     remember: draft => {
       if (drafts.current.get(draftKey) === draft) return;
-      content.current = { prompt: draft.prompt, references: draft.references };
+      content.current = { privateEpoch: draft.privateEpoch, prompt: draft.prompt, references: draft.references };
       drafts.current.set(draftKey, draft);
       if (!draft.prompt.trim() && draft.references.length === 0) {
         for (const [entryKey, entry] of drafts.current.entries()) {
@@ -202,6 +225,6 @@ export default function HomeMediaComposer({ kind, scrollRef, active, guest, retu
       persistDraft(draftKey, draft);
     },
     chooseModel: next => setModels(prev => prev[toolId] === next ? prev : { ...prev, [toolId]: next }),
-    homeMediaControls: { onJobs: onJobs && receiveJobs, scrollRef, mode: active ? <CreationTypeMenu value={kind} onChange={onChange} /> : null, feature: active ? feature : null },
+    homeMediaControls: { threadJobs, mergeThreadJobs, onJobs: onJobs && receiveJobs, scrollRef, mode: active ? <CreationTypeMenu value={kind} onChange={onChange} /> : null, feature: active ? feature : null },
   }} />;
 }

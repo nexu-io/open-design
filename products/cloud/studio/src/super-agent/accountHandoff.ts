@@ -6,7 +6,7 @@ export type AccountHandoffState =
   | { status: 'authorizing'; authorizationUrl?: string; userCode?: string; browserOpened?: boolean }
   | { status: 'awaiting_upgrade'; planUrl?: string }
   | { status: 'resuming'; plan?: string }
-  | { status: 'failed'; reason: AccountHandoffFailure; phase?: 'sign_in' | 'upgrade'; message?: string };
+  | { status: 'failed'; reason: AccountHandoffFailure; plan?: string; phase?: 'sign_in' | 'upgrade'; message?: string };
 
 import { planMediaEntitlement } from '../../../shared/account-plan';
 

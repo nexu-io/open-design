@@ -898,6 +898,7 @@
   "Queue message": "Mettre en file",
   "Queued message updated": "Message en attente mis à jour",
   "Queued for next turn": "Ajouté à la file pour le prochain tour",
+  "This message is no longer queued. Your edits are in the composer. Nothing was sent.": "Ce message ne figure plus dans la file d’attente. Vos modifications restent dans la zone de saisie. Rien n’a été envoyé.",
   "Could not update queued message": "Impossible de modifier le message en attente",
   "Could not delete queued message": "Impossible de supprimer le message en attente",
   "Could not send queued message": "Impossible d’envoyer le message en attente",

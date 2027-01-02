@@ -57,6 +57,8 @@ export interface EntitlementModalRequest {
    * double-replaying or racing with an in-flight popup attempt.
    */
   pendingRedirectDraft?: Omit<AuthPendingDraft, 'returnTo' | 'idempotencyKey' | 'savedAt' | 'homeDraftSnapshot'>;
+  resumeNotice?: 'message' | 'generation';
+  canRedirect?: () => boolean;
   /** Persist caller-owned state only when a full-page sign-in is unavoidable. */
   onBeforeAuthRedirect?: () => void;
   /** Called in place after popup sign-in refreshes the session, before closing the modal. */
@@ -138,7 +140,11 @@ export function openEntitlementModal(request: EntitlementModalRequest, options?:
       const entryId = request.entryId ?? crypto.randomUUID();
       const confirm = beginGuestAction(saved.idempotencyKey, entryId);
       const resume = request.onAuthSuccess;
-      request = { ...request, entryId, onAuthSuccess: () => { if (confirm()) return resume?.(); } };
+      request = {
+        ...request, entryId,
+        ...(hostedPopupApi && draft.action === 'create_brief' ? { resumeNotice: 'message' } : {}),
+        onAuthSuccess: () => { if (confirm()) return resume?.(); },
+      };
     }
   }
   const message = hostedPopupApi && request.mode === 'guest' && !request.invitationRedirect && options?.signInClickReported

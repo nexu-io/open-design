@@ -251,3 +251,24 @@ it('warms the embedded showcase on idle, hover, focus and pointer down without s
     vi.unstubAllGlobals();
   }
 });
+
+it('keeps the keyboard trigger focusable while opening hosted sign-in', async () => {
+  const popup = await import('../utils/hostedPopup');
+  const login = await import('./accountLogin');
+  const pending = Promise.withResolvers<undefined>();
+  vi.spyOn(popup, 'hostedPopupApi', 'get').mockReturnValue('https://id.example.test');
+  vi.spyOn(login, 'startAccountLogin').mockReturnValue(pending.promise);
+  try {
+    render({ state: 'signed-out' });
+    const trigger = button();
+    trigger.focus();
+    await act(async () => trigger.click());
+    expect(trigger.disabled).toBe(false);
+    expect(document.activeElement).toBe(trigger);
+    await act(async () => trigger.click());
+    expect(login.startAccountLogin).toHaveBeenCalledOnce();
+  } finally {
+    await act(async () => pending.resolve(undefined));
+    vi.restoreAllMocks();
+  }
+});

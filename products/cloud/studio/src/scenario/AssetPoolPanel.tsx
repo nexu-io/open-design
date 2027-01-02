@@ -1,3 +1,4 @@
+import { captureScenarioUpload } from './scenarioUpload';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ChangeEvent, type DragEvent } from 'react';
 import { Dialog } from '@base-ui/react/dialog';
 import { Button } from 'open-design-ui/button';
@@ -16,10 +17,10 @@ import { Skeleton } from '../components/ui/Skeleton';
 import { designClient } from '../design/designClient';
 import type { useToast } from '../hooks/useToast';
 import { assetUploadFormatsHint, assetUploadMessage, recordAssetUploadFailure, type AssetUploadSummary } from '../i18n/assetUploadMessages';
+import { isVerifyingPrivateOwner } from '../motion/swrCache';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { AssetPicker } from '../motion/AssetBrowser';
-import { uploadLibraryAsset } from '../motion/assetClient';
 import { useOptionalWorkspaceChrome } from '../motion/WorkspaceChromeContext';
 import { downloadText } from './scenarioClient';
 import { PoolItemPreviewDialog, PoolThumb, resolvePoolTextContent } from './PoolItemPreview';
@@ -358,9 +359,11 @@ export function AssetPoolPanel({
       const toAdd: { ref: PoolRef; label: string; stepId: null; source: 'upload' }[] = [];
       const summary: AssetUploadSummary = { uploaded: 0, failed: 0, unknown: 0, reasons: new Set() };
 
+      const scope = captureScenarioUpload();
       for (const file of files) {
         try {
-          const uploaded = await uploadLibraryAsset(file);
+          const uploaded = await scope.upload(file);
+          if (!uploaded) return;
           toAdd.push({
             ref: {
               type: 'asset',
@@ -375,6 +378,7 @@ export function AssetPoolPanel({
           recordAssetUploadFailure(summary, file, error);
         }
       }
+      if (!scope.isCurrent()) return;
 
       if (toAdd.length > 0) {
         await addItemsBatched(toAdd);
@@ -627,6 +631,7 @@ export function AssetPoolPanel({
       skipRenameBlurRef.current = false;
       return;
     }
+    if (isVerifyingPrivateOwner()) return;
     const trimmed = renameDraft.trim();
     setRenamingId(null);
     if (!trimmed || trimmed === item.label) return;

@@ -34,6 +34,8 @@ export type EmbeddedAuthFormProps = {
   expired?: boolean;
   providerFailed?: boolean | 'github_email_unverified';
   initialEmail?: string;
+  onEmailFailure?: (retryPassword: boolean) => void;
+  onPasswordAccepted?: () => void;
   onEmailStart?: (email: string) => void;
   hostedRecoveryNotice?: string;
 };
@@ -179,13 +181,18 @@ export function EmbeddedAuthForm(props: EmbeddedAuthFormProps) {
         setToken(null);
       } else {
         if (profile) await props.transport.complete({ password, ...(needsName ? { name: name.trim() } : {}) });
-        else await props.transport.password({ email, password, ...challenge });
+        else {
+          await props.transport.password({ email, password, ...challenge });
+          props.onPasswordAccepted?.();
+        }
         await props.onAuthenticated();
       }
     } catch (failure) {
       const { code = 'AUTH_UNAVAILABLE', status, retryAfterSeconds } = failure as { code?: string; status?: number; retryAfterSeconds?: number };
+      const retryChallenge = direct && (code === 'TURNSTILE_FAILED' || code === 'CHALLENGE_UNAVAILABLE');
+      if (!retryChallenge) props.onEmailFailure?.(step === 'password' && code === 'INVALID_EMAIL_OR_PASSWORD');
       setErrorCode(code);
-      const ended = consumed.has(code) || (status && status >= 500 && !(direct && ['TURNSTILE_FAILED', 'CHALLENGE_UNAVAILABLE'].includes(code)));
+      const ended = consumed.has(code) || (status && status >= 500 && !retryChallenge);
       if (ended) setRestart(true);
       // The address stays editable, but an ended or replaced flow has no step to continue.
       if (ended || changed) setStep('email');

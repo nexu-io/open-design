@@ -123,6 +123,13 @@ export const I18N_EXTENSION_SOURCES: readonly I18nExtensionSource[] = [
   { kind: 'multi-locale-json', path: 'studio/src/i18n/desktop-platform-ui.json', namespace: 'core' },
 ];
 
+// A conflict can appear before either Studio or standalone Game loads the Agent dictionary.
+export const CHAT_CONFLICT_KEYS = [
+  'Your workspace changed. Refresh the page and send again.',
+  'Your workspace changed. Nothing was sent. Check your workspace before sending again.',
+  'Account changed. Nothing was sent. Switch back to the original account to retry.',
+] as const;
+
 export const COMPOSITION_ERROR_MESSAGES: readonly string[] = [
   'The project HTML is nested too deeply. Reduce the nesting and try again.',
   'Cannot read composition HTML. Check the root element in index.html and its linked compositions.',
@@ -140,6 +147,7 @@ export const COMPOSITION_ERROR_MESSAGES: readonly string[] = [
 export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   // The chat viewer and the editor both offer recovery of unsaved changes.
   'Unsaved changes', 'Discard changes',
+  ...CHAT_CONFLICT_KEYS,
   // The top-bar feedback dialog shares these labels with lazy feature modules.
   'Bilibili', 'Other', 'Sending…',
   // Shared by Game Studio and HTML Explore.

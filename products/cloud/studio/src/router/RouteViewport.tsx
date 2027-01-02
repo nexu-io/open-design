@@ -1,8 +1,10 @@
+import { captureChatSubmission } from '../motion/chatOwner';
 import { htmlCommunityAvailable } from '../utils/htmlCommunityAvailable';
 import type { ExploreCampaign } from '../motion/campaignAttribution';
 import { Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { DeferredHomeTemplateGallery } from './DeferredHomeTemplateGallery';
 import type { AdsStudioDraft } from '../scenario/ScenarioHub';
+import { GenerationSurface } from './GenerationSurface';
 import { useCloudDisklessMode } from '../utils/cloudRuntime';
 import { ShortDramaPreview } from './ShortDramaPreview';
 import type { GameCard } from '../../../shared/game-contract';
@@ -652,7 +654,7 @@ export function RouteViewport({
 
       {page.studio && (openAdsEnabled || page.studio.studio.id !== 'ads') && (gameStudioEnabled || page.studio.studio.id !== 'game') && (
         <div className="om-workspace-layer" hidden={templatesPage} aria-hidden={templatesPage} inert={templatesPage}>
-          <RouteSurface surface="creative_studio" domain={studioProductDomain(page.studio?.studio.id)}>
+          <GenerationSurface surface="creative_studio" domain={studioProductDomain(page.studio?.studio.id)}>
             <LazyCreativeWorkspace
               onOpenBrandKit={hostChrome && brandKitEnabled ? () => openSettings('brand-kit') : undefined}
               soundTab={page.soundTab ?? null}
@@ -710,7 +712,7 @@ export function RouteViewport({
                 )
               }
             />
-          </RouteSurface>
+          </GenerationSurface>
         </div>
       )}
 
@@ -762,7 +764,7 @@ export function RouteViewport({
         visited={keepAliveVisited}
         className="om-assets-host"
       >
-        <RouteSurface surface="assets" keepAlive domain="platform" routeTemplate={!assetsActive ? '/assets' : undefined}>
+        <GenerationSurface surface="assets" keepAlive domain="platform" routeTemplate={!assetsActive ? '/assets' : undefined}>
           <LazyAssetsPage
             hasProject={Boolean(projectId)}
             active={assetsActive}
@@ -776,7 +778,7 @@ export function RouteViewport({
             backLabel={fromSuperAgent ? t('Back to {studio}', { studio: backToStudioName ?? 'Super Agent' }) : undefined}
             onBackToSource={fromSuperAgent ? returnToSuperAgent : undefined}
           />
-        </RouteSurface>
+        </GenerationSurface>
       </KeepAliveSlot>
 
       <KeepAliveSlot
@@ -924,6 +926,7 @@ export function RouteViewport({
                 return { ok: false, error: msg };
               }
 
+              const submission = captureChatSubmission();
               const uploadController = new AbortController();
               let timedOut = false;
               const uploadTimeoutId = window.setTimeout(() => {
@@ -943,7 +946,7 @@ export function RouteViewport({
                 for (const file of files) {
                   if (interrupted()) return interruption();
                   try {
-                    uploadedAttachments.push(await uploadSuperAgentFile(file, undefined, { signal: uploadController.signal }));
+                    uploadedAttachments.push(await uploadSuperAgentFile(file, undefined, { signal: uploadController.signal, submission }));
                   } catch (error) {
                     if (interrupted()) return interruption();
                     const detail = error instanceof Error && error.message ? error.message : t('Upload failed');
@@ -989,6 +992,7 @@ export function RouteViewport({
                   : Boolean(prompt || files.length > 0);
                 if (interrupted()) return interruption();
                 queueSuperAgentHandoff({
+                  submission,
                   prompt: turn.prompt,
                   title,
                   mode: 'tv',

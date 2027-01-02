@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { isCurrentPrivateStorageEpoch } from './swrCache';
+import { getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, subscribePrivateSwrIdentity, verifiedPrivateScope } from './swrCache';
 import { Button } from 'open-design-ui/button';
 import { useI18n } from '../i18n/I18n';
 import { WORKSPACE_LOCATION_CHANGED } from '../utils/workspaceHistory';
@@ -11,6 +11,8 @@ import {
   AUTH_PENDING_DRAFT_CHANGED_EVENT,
   AUTH_RECOVERY_EVENT,
   PENDING_DRAFT_TTL_MS,
+  beginGuestRecoveryLogin,
+  capturePendingDraft,
   clearAuthPendingDraft,
   clearAuthReturnExpectation,
   consumeAuthCancelledFromUrl,
@@ -19,6 +21,7 @@ import {
   hasPreservedUnsavedDraft,
   isHomeBriefDraftAction,
   matchesAuthReturnPath,
+  pendingRecoveryOwner,
   readAuthPendingDraft,
   restoreHomeDraftIfMissing,
   saveAuthPendingDraft,
@@ -35,6 +38,7 @@ export interface AuthRecoveryNoticeProps {
   readonly signedIn?: boolean;
   readonly opening?: { draft: AuthPendingDraft; epoch: number } | null;
   readonly onDismissOpening?: () => void;
+  readonly accountRetryVisible?: boolean;
   readonly onRetry?: () => void;
   readonly onResumePendingDraft?: (draft: AuthPendingDraft) => Promise<boolean> | boolean;
   readonly onLoginNavigate?: (url: string) => void;
@@ -71,26 +75,34 @@ export function AuthRecoveryNotice({
   signedIn = true,
   opening,
   onDismissOpening,
+  accountRetryVisible,
   onRetry,
   onResumePendingDraft,
   onLoginNavigate,
 }: AuthRecoveryNoticeProps) {
   const { t } = useI18n();
-  const [recovery, setRecovery] = useState<AuthRecoveryDetail | null>(null);
+  // The editor and its notice remount when the current request expires the session.
+  const [recovery, setRecovery] = useState<AuthRecoveryDetail | null>(() =>
+    !getPrivateSwrIdentity() && pendingRecoveryOwner()
+      ? { kind: 'auth_required', status: 401, message: 'Session expired', sessionExpired: true, hasDraft: true }
+      : null);
   const [storedDraft, setPendingDraft] = useState<AuthPendingDraft | null>(() => {
     const draft = readAuthPendingDraft();
     restoreHomeDraftIfMissing(draft);
     return draft;
   });
   const pendingDraft = recovery ? storedDraft : opening?.draft ?? storedDraft;
-  const openingDeadline = opening ? opening.draft.savedAt + PENDING_DRAFT_TTL_MS : null;
   useEffect(() => {
-    if (openingDeadline === null || !onDismissOpening) return;
-    const remaining = openingDeadline - Date.now();
-    if (remaining <= 0) return onDismissOpening();
-    const timer = window.setTimeout(onDismissOpening, remaining);
+    const draft = opening?.draft ?? storedDraft;
+    if (!draft || draft.autoResume) return;
+    // Re-read storage so an old timer cannot discard a replacement draft.
+    const expire = opening ? onDismissOpening : () => setPendingDraft(readAuthPendingDraft());
+    if (!expire) return;
+    const remaining = draft.savedAt + PENDING_DRAFT_TTL_MS - Date.now();
+    if (remaining <= 0) return expire();
+    const timer = window.setTimeout(expire, remaining);
     return () => window.clearTimeout(timer);
-  }, [openingDeadline, onDismissOpening]);
+  }, [opening, storedDraft, onDismissOpening]);
   const submitting = useRef(false);
   const [resuming, setResuming] = useState(false);
 
@@ -150,12 +162,16 @@ export function AuthRecoveryNotice({
       restoreHomeDraftIfMissing(draft);
       setPendingDraft(draft);
     };
+    const unsubscribe = subscribePrivateSwrIdentity(() => {
+      if (verifiedPrivateScope()) onAccountChanged();
+    });
     window.addEventListener(AUTH_RECOVERY_EVENT, onRecovery);
     window.addEventListener('motion:account-changed', onAccountChanged);
     window.addEventListener(AUTH_PENDING_DRAFT_CHANGED_EVENT, onPendingDraftChanged);
     window.addEventListener(WORKSPACE_LOCATION_CHANGED, onLocationChanged);
     window.addEventListener('popstate', onLocationChanged);
     return () => {
+      unsubscribe();
       window.removeEventListener(AUTH_RECOVERY_EVENT, onRecovery);
       window.removeEventListener('motion:account-changed', onAccountChanged);
       window.removeEventListener(AUTH_PENDING_DRAFT_CHANGED_EVENT, onPendingDraftChanged);
@@ -166,7 +182,7 @@ export function AuthRecoveryNotice({
 
   const handleSignIn = useCallback(() => {
     const targetReturnTo = recovery?.returnTo ?? pendingDraft?.returnTo ?? currentReturnToPath();
-    if (!readAuthPendingDraft() && hasPreservedUnsavedDraft(recovery, pendingDraft)) {
+    if (!beginGuestRecoveryLogin() && !pendingRecoveryOwner() && !readAuthPendingDraft() && hasPreservedUnsavedDraft(recovery, pendingDraft)) {
       saveAuthPendingDraft({
         action: pendingDraft?.action ?? 'save_edit',
         returnTo: targetReturnTo,
@@ -198,13 +214,17 @@ export function AuthRecoveryNotice({
 
   const handleResumeDraft = useCallback(async () => {
     if (!pendingDraft || submitting.current || !matchesAuthReturnPath(pendingDraft.returnTo)) return;
+    const current = opening ? () => isCurrentPrivateStorageEpoch(opening.epoch) : capturePendingDraft(pendingDraft.idempotencyKey);
+    const dismissStaleDraft = () => setPendingDraft(draft => draft === pendingDraft ? null : draft);
     // Background timers can run late. Check the deadline again before any write.
-    if ((openingDeadline !== null && Date.now() >= openingDeadline) ||
-        (opening && !isCurrentPrivateStorageEpoch(opening.epoch))) return onDismissOpening?.();
+    if (!current() || Date.now() >= pendingDraft.savedAt + PENDING_DRAFT_TTL_MS) {
+      return opening ? onDismissOpening?.() : dismissStaleDraft();
+    }
     submitting.current = true;
     setResuming(true);
     try {
       const ok = onResumePendingDraft ? await onResumePendingDraft(pendingDraft) : true;
+      if (!current()) return dismissStaleDraft();
       if (ok && opening) onDismissOpening?.();
       else if (ok) {
         clearAuthPendingDraft();
@@ -214,14 +234,19 @@ export function AuthRecoveryNotice({
       submitting.current = false;
       setResuming(false);
     }
-  }, [pendingDraft, opening, openingDeadline, onDismissOpening, onResumePendingDraft]);
+  }, [pendingDraft, opening, onDismissOpening, onResumePendingDraft]);
 
   const handleDiscardDraft = useCallback(() => {
     if (opening) return onDismissOpening?.();
-    clearAuthPendingDraft();
+    if (pendingDraft && readAuthPendingDraft()?.idempotencyKey === pendingDraft.idempotencyKey) clearAuthPendingDraft();
     setPendingDraft(null);
-  }, [opening, onDismissOpening]);
+  }, [pendingDraft, opening, onDismissOpening]);
 
+  // The composer can retry the account read directly without restarting the workspace.
+  if (accountRetryVisible && recovery?.accountSummary && recovery.kind === 'auth_unavailable') {
+    setRecovery(null);
+    return null;
+  }
   if (recovery) {
     const isUnavailable = recovery.kind === 'auth_unavailable';
     const isSessionExpired = isBannerSessionExpired(recovery);

@@ -16,6 +16,7 @@ import { hasEntitlementModalListeners, openEntitlementModal } from './entitlemen
 import { send, slugField } from './reporting';
 import { queueSuperAgentHandoff } from './superAgentHandoff';
 import { trackV2ElementClicked } from './trackingV2';
+import { getPrivateStorageEpoch, isCurrentPrivateStorageEpoch } from './swrCache';
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
 import { sanitizeSnakeEnum } from '../../../tracking/v2/contract.ts';
 import './homeLanding.css';
@@ -81,8 +82,10 @@ export function StudioPromptBox({ active = true, hints, mode, onOpenAgent, label
     onResume: prompt => dispatchBriefRef.current(prompt),
   });
   const hint = hints[useRotatingIndex(hints.length)];
+  const draftEpoch = getPrivateStorageEpoch();
   const submit = (event?: FormEvent) => {
     event?.preventDefault();
+    if (!isCurrentPrivateStorageEpoch(draftEpoch)) return;
     const prompt = draft.trim();
     send('ui_click', { page_name: 'creative_studio', area: 'studio_bar', element: 'open_studio', ...slugField('studio_id', mode), nav_target: 'super-agent' });
     trackV2ElementClicked(
@@ -98,7 +101,7 @@ export function StudioPromptBox({ active = true, hints, mode, onOpenAgent, label
     if (prompt && (cloudGuest || chrome?.guestMode || isKnownCloudGuest())) {
       const returnTo = currentReturnToPath();
       const pendingRedirectDraft = { action: 'create_brief' as const, instruction: prompt };
-      const persistDraft = () => saveAuthPendingDraft({
+      const persistDraft = () => isCurrentPrivateStorageEpoch(draftEpoch) && saveAuthPendingDraft({
         ...pendingRedirectDraft,
         returnTo,
         autoResume: true,

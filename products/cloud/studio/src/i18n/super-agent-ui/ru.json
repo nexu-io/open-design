@@ -900,6 +900,7 @@
   "Queue message": "В очередь",
   "Queued message updated": "Сообщение в очереди обновлено",
   "Queued for next turn": "Добавлено в очередь на следующий шаг",
+  "This message is no longer queued. Your edits are in the composer. Nothing was sent.": "Этого сообщения больше нет в очереди. Ваши правки остались в поле ввода. Ничего не отправлено.",
   "Could not update queued message": "Не удалось обновить сообщение в очереди",
   "Could not delete queued message": "Не удалось удалить сообщение из очереди",
   "Could not send queued message": "Не удалось отправить сообщение из очереди",

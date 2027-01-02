@@ -1,6 +1,12 @@
+import { resumableJob, type GenerationJob } from '../../../shared/gateway';
+import { hostedPopupApi } from '../utils/hostedPopup';
+import { confirmedSubmission } from './chatOwner';
+import { useAccountSummary } from './AccountSettings';
+import { trackV2ElementViewed } from './trackingV2';
 import { useCallback, useEffect, useRef, type Dispatch, type MutableRefObject, type SetStateAction } from 'react';
 import { isDesktopApp } from '../utils/platformHost';
 import { beginGuestAction, claimGuestAction } from './guestAction';
+import { onStudioDraftsRetired } from './studioDraftSession';
 import { useGuestAction } from './useStudioDraftBoundary';
 import { startAccountLogin } from './accountLogin';
 import type { EntitlementHookId } from './entitlementModalBus';
@@ -202,4 +208,104 @@ export function useGuestStudioAutoSubmit(params: {
     onTrackRef.current(params.draftKey, params.modelId);
     void onSubmitRef.current();
   }, [approved, params.draftKey, params.ready, params.modelId, params.snapshot]);
+}
+
+type BatchResult = PromiseSettledResult<{ job: GenerationJob }>;
+
+function batchFailed(result: BatchResult) {
+  return result.status === 'rejected' || result.value.job.savePending || result.value.job.state === 'failed' || result.value.job.state === 'cancelled';
+}
+
+// Stop a resumed batch before the next billable request, even on an HTTP 200 failure.
+export async function submitGenerationBatch(ids: string[], create: (id: string) => Promise<{ job: GenerationJob }>, resumed: boolean, progress?: InterruptedBatch) {
+  if (!resumed) return Promise.allSettled(ids.map(create));
+  const results: BatchResult[] = [];
+  for (const id of ids) {
+    const [result] = await Promise.allSettled([create(id)]);
+    results.push(result);
+    if (batchFailed(result)) break;
+    // Keep the outstanding ID until its response arrives. The last item stays
+    // replayable until the mounted composer can deliver the completed batch.
+    if (progress && progress.ids.length > 1 && result.status === 'fulfilled') {
+      progress.ids = progress.ids.slice(1);
+      progress.accepted = [...progress.accepted, result.value.job];
+    }
+  }
+  return results;
+}
+
+export function trackStudioResume(
+  source: 'studio' | 'sound',
+  view: Pick<Parameters<typeof trackV2ElementViewed>[0], 'page' | 'scene'> | undefined,
+  context: Parameters<typeof trackV2ElementViewed>[1],
+) {
+  return (key: string, model: string) => {
+    if (view) trackV2ElementViewed({
+      ...view, area: 'onboarding', element: 'handoff', hook_id: 'onboarding_signin',
+    }, { ...context, viewKey: `guest_${source}_autosubmit:${key}:${model}` });
+  };
+}
+
+export type InterruptedBatch = {
+  ids: string[];
+  recoveryJobId?: string;
+  accepted: GenerationJob[];
+  deliveredIds?: string[];
+  rejected?: boolean;
+  snapshot: string;
+  canDispatch: () => boolean;
+};
+
+// Keep request IDs in this page only, including while the editor is unmounted.
+export const resumedBatches = new Map<string, InterruptedBatch>();
+onStudioDraftsRetired(() => resumedBatches.clear());
+
+export type BatchDelivery = { previousIds?: string[]; pending?: InterruptedBatch };
+
+export function needsJobRecovery(job: GenerationJob) {
+  return Boolean(job.savePending || (job.remoteId && resumableJob(job)));
+}
+
+export function useStudioGeneration(cloudWeb: boolean, modality: string) {
+  const { account, error, refresh } = useAccountSummary({ eager: cloudWeb });
+  const hosted = cloudWeb && hostedPopupApi && !isDesktopApp() && (modality === 'image' || modality === 'audio');
+  // A cold editor can accept input before the first account read succeeds.
+  useEffect(() => {
+    if (!hosted || !error || account) return;
+    const onReturn = () => { if (document.visibilityState === 'visible') void refresh(false, true); };
+    window.addEventListener('focus', onReturn);
+    document.addEventListener('visibilitychange', onReturn);
+    return () => {
+      window.removeEventListener('focus', onReturn);
+      document.removeEventListener('visibilitychange', onReturn);
+    };
+  }, [hosted, error, account, refresh]);
+  const submission = hosted && account?.state === 'signed-in' ? confirmedSubmission() : undefined;
+  return {
+    account, refresh,
+    // Include billing so the header can reuse this read when the owner is confirmed.
+    retryAccount: hosted && error && !submission ? () => refresh(true, true) : undefined,
+    blocked: Boolean(hosted && !submission),
+    submission,
+    async batch(ids: string[], create: (id: string) => Promise<{ job: GenerationJob }>, batch?: InterruptedBatch) {
+      const results = await submitGenerationBatch(ids, create, Boolean(batch), batch);
+      const createdJobs = results.flatMap(item => item.status === 'fulfilled' ? [item.value.job] : []);
+      const rejectedReasons = results.flatMap(item => item.status === 'rejected' ? [item.reason] : []);
+      const last = results.at(-1);
+      const pending = batch && last && batchFailed(last) ? batch : undefined;
+      if (pending && last?.status === 'rejected') pending.rejected = last.reason?.name !== 'AbortError';
+      if (pending && last?.status === 'fulfilled') {
+        // Keep the original request while its output can still be checked or saved.
+        if (needsJobRecovery(last.value.job)) pending.recoveryJobId = last.value.job.id;
+        else pending.ids = [crypto.randomUUID(), ...pending.ids.slice(1)];
+      }
+      return { createdJobs, rejectedReasons, pending };
+    },
+    resume(lowBalance: boolean, showBalance: () => void, submit: (resumed: boolean) => Promise<void>) {
+      if (!hosted) return submit(false);
+      if (!submission) return;
+      if (account?.hasBalance === false || lowBalance) return showBalance();
+      return submit(true);
+    },
+  };
 }

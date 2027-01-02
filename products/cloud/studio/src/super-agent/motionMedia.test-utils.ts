@@ -1,3 +1,4 @@
+import { bindChatAccount } from '../motion/chatOwner';
 import { buildBrowserTrackingRuntimeConfig } from '../../../shared/tracking-runtime-config';
 import * as v2 from '../motion/trackingV2';
 import { act } from 'react';
@@ -144,6 +145,7 @@ export function registerMotionMediaTests({ renderForSubmit, clickSend, flush, ge
     const views = vi.spyOn(v2, 'trackV2ElementViewed');
     const previews = () => views.mock.calls.filter(([p]) => p.element === 'motion_media_preview');
     const uploaded: string[] = [];
+    const owners: (string | null)[][] = [];
     const createUrl = vi.spyOn(URL, 'createObjectURL').mockImplementation(file => 'blob:' + (file as File).name);
     const revokeUrl = vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
     if (guest) {
@@ -155,6 +157,8 @@ export function registerMotionMediaTests({ renderForSubmit, clickSend, flush, ge
       vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
         if (String(url).endsWith('/super-agent/uploads')) {
           const title = new Headers(init?.headers).get('X-File-Name')!;
+          const headers = new Headers(init?.headers);
+          owners.push([headers.get('x-studio-draft-user-id'), headers.get('x-studio-draft-workspace-id')]);
           uploaded.push(title);
           return Response.json({ attachment: { kind: 'file', title, id: title, mimeType: 'image/png', previewUrl: '/' + title } });
         }
@@ -188,11 +192,15 @@ export function registerMotionMediaTests({ renderForSubmit, clickSend, flush, ge
       expect(picker.querySelectorAll('.om-sa-motion-media-thumb')).toHaveLength(1);
       if (guest) {
         expect(uploaded).toEqual([]);
-        await act(async () => setCloudAuthHint('authenticated'));
+        await act(async () => {
+          bindChatAccount({ state: 'signed-in', userId: 'first', activeWorkspace: { id: 'shared' } } as Parameters<typeof bindChatAccount>[0]);
+          setCloudAuthHint('authenticated');
+        });
         await flush();
         expect(uploaded).toEqual([]);
       }
       await clickSend();
+      expect(owners).toEqual(guest ? [['first', 'shared']] : [[null, null], [null, null]]);
       expect(uploaded).toEqual(guest ? ['second.png'] : ['first.png', 'second.png']);
       expect(previews()).toHaveLength(1);
       expect(previews()[0][0].area).toBe('motion_media_local_upload');
@@ -202,6 +210,7 @@ export function registerMotionMediaTests({ renderForSubmit, clickSend, flush, ge
     } finally {
       if (guest) {
         act(() => {
+          bindChatAccount(null);
           setCloudAuthHint(null);
           setCachedCloudDisklessMode(null);
         });

@@ -22,7 +22,7 @@ import { getOneTapGeneration } from './googleOneTap';
 import { hostedPopupPending } from '../utils/hostedPopup';
 import { odSilentSignInFrame, optOutOfOdSilentSignIn, resetOdSilentSignInForTest, startOdSilentSignInIfEligible } from './odSilentSignIn';
 import { readAuthPendingDraft, saveAuthPendingDraft, clearAuthPendingDraft } from './authRecoveryStore';
-import { dispatchPrivateAccountChanged } from './swrCache';
+import { dispatchPrivateAccountChanged, setPrivateSwrIdentity } from './swrCache';
 
 const email = 'guest@example.test';
 const account = { appUserId: 'expected', sessionId: 'initial', email };
@@ -286,6 +286,29 @@ it('keeps a configured email-only dialog and projects only public challenge fiel
     turnstile: { enabled: true, siteKey: 'fixture' },
   });
   expect(window.location.assign).not.toHaveBeenCalled();
+});
+
+it.each(['confirmed', 'cancelled'])('requires the original guest login attempt for manual 401 recovery (%s)', async outcome => {
+  setPrivateSwrIdentity(null);
+  const draft = { action: 'start_session', instruction: 'guest-text', idempotencyKey: 'guest-id' } as const;
+  saveAuthPendingDraft(draft, null);
+  const publish = () => setPrivateSwrIdentity({ userId: 'first', workspaceId: 'w' });
+  try {
+    const attempt = begin();
+    if (outcome === 'confirmed') {
+      fixture.publish.mockImplementationOnce(publish);
+      await attempt.exchange(email);
+      expect(options.complete).toHaveBeenCalledOnce();
+      expect(readAuthPendingDraft()).toMatchObject(draft);
+      expect(readAuthPendingDraft()?.autoResume).not.toBe(true);
+    } else {
+      attempt.abort();
+      publish();
+      expect(readAuthPendingDraft()).toBeNull();
+    }
+  } finally {
+    setPrivateSwrIdentity(null);
+  }
 });
 
 it('keeps the dialog available for email sign-in after a confirmed GitHub verification failure', async () => {

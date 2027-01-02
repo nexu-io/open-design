@@ -2,6 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { useFileManager } from './useFileManager';
 import { FileManagerProvider } from '../contexts/FileManagerContext';
 import { AssetsTab } from '../components/sidebar/AssetsTab';
@@ -57,6 +58,22 @@ beforeEach(() => {
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
 });
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+
+it.each(['empty', 'image', 'text'])('fails a cloud import before transmission (%s)', async kind => {
+  setCachedCloudDisklessMode(true);
+  try {
+    await render();
+    fetchMock.mockClear().mockRejectedValue(new TypeError('Offline'));
+    const file = new File(kind === 'empty' ? [] : ['x'], kind === 'text' ? 'note.txt' : 'photo.png');
+    await importFiles([file]);
+    expect(uploadCalls()).toHaveLength(0);
+    expect(assetImportResults).toHaveBeenCalledWith(expect.objectContaining({ failed: 1, unknown: 0 }));
+    if (kind === 'empty') expect(fetchMock).not.toHaveBeenCalled();
+    else expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/account/summary'), expect.anything());
+  } finally {
+    setCachedCloudDisklessMode(null);
+  }
+});
 
 it('retains two successes and explicitly uploads only the reselected failed file, then reveals an imported asset', async () => {
   let attempt = 0;

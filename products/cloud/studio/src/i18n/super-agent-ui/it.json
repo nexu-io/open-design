@@ -898,6 +898,7 @@
   "Queue message": "Metti in coda",
   "Queued message updated": "Messaggio in coda aggiornato",
   "Queued for next turn": "In coda per il turno successivo",
+  "This message is no longer queued. Your edits are in the composer. Nothing was sent.": "Questo messaggio non è più in coda. Le modifiche sono ancora nel campo di testo. Non è stato inviato nulla.",
   "Could not update queued message": "Impossibile aggiornare il messaggio in coda",
   "Could not delete queued message": "Impossibile eliminare il messaggio in coda",
   "Could not send queued message": "Impossibile inviare il messaggio in coda",

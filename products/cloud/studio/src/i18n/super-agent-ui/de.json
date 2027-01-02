@@ -898,6 +898,7 @@
   "Queue message": "Einreihen",
   "Queued message updated": "Wartende Nachricht aktualisiert",
   "Queued for next turn": "Für den nächsten Zug eingereiht",
+  "This message is no longer queued. Your edits are in the composer. Nothing was sent.": "Diese Nachricht ist nicht mehr in der Warteschlange. Ihre Änderungen stehen noch im Eingabefeld. Es wurde nichts gesendet.",
   "Could not update queued message": "Wartende Nachricht konnte nicht aktualisiert werden",
   "Could not delete queued message": "Wartende Nachricht konnte nicht gelöscht werden",
   "Could not send queued message": "Wartende Nachricht konnte nicht gesendet werden",

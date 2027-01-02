@@ -83,7 +83,20 @@ test('account changes retire private caches and live task streams in another tab
     write: false,
     platform: 'browser',
     format: 'esm',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    outfile: 'fixture.js',
+    banner: { js: 'const emptyGlob = () => ({});' },
+    loader: { '.css': 'empty', '.svg': 'dataurl' },
+    define: { 'process.env.NODE_ENV': '"production"', 'import.meta.env': '{}', 'import.meta.glob': 'emptyGlob' },
+    // The account check loads settings lazily, so the bundle needs Vite's virtual modules.
+    plugins: [{
+      name: 'vite-modules',
+      setup(plugin) {
+        plugin.onResolve({ filter: /^virtual:openmotion-i18n|\?url$/ }, args => ({ path: args.path, namespace: 'vite' }));
+        plugin.onLoad({ filter: /.*/, namespace: 'vite' }, () => ({
+          contents: 'export const knownMessageDeltas = [], legacyZhReverse = {}; export default {}',
+        }));
+      },
+    }],
   });
   let account = 'first';
   const requests = [];

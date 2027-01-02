@@ -21,6 +21,8 @@ import type {
 } from '../../../../shared/personal-agent';
 import type { RouteBriefs } from '../unsentContent';
 import { isUpstreamServiceAuthError } from '../authRecoveryStore';
+import { captureChatSubmission } from '../chatOwner';
+import type { GatewayRequestOptions } from '../gatewayClient';
 import { trackV2ElementClicked } from '../trackingV2';
 import { dismissOdiNewBadge } from './odiNewBadge';
 import { odiTurnModelId } from './odiTurnModel';
@@ -31,7 +33,7 @@ type OdiRequestFn = <T>(
   path: string,
   method: string,
   body?: unknown,
-  options?: { suppressAuthRecovery?: boolean; timeoutMs?: number; signal?: AbortSignal },
+  options?: GatewayRequestOptions,
 ) => Promise<T>;
 
 type UsePersonalAgentActionsArgs = {
@@ -259,7 +261,7 @@ export function usePersonalAgentActions({
         ...(model ? { model } : {}),
         ...(attachedTarget?.chatId ? { activeWorkerChatId: attachedTarget.chatId } : {}),
         ...(activeReply ? { replyToMessageId: activeReply.messageId } : {}),
-      } satisfies PersonalAgentTurnInput);
+      } satisfies PersonalAgentTurnInput, { submission: captureChatSubmission() });
       if (sendEpochRef.current !== activeSendEpoch) return;
       const dispatchedAsync = Boolean(
         (res as PersonalAgentTurnResponse & { dispatchedBackground?: boolean }).dispatchedBackground
@@ -325,6 +327,7 @@ export function usePersonalAgentActions({
         `personal-agent/sessions/${encodeURIComponent(chatId)}/action`,
         'POST',
         { action, ...(approvalId ? { approvalId } : {}) },
+        { submission: captureChatSubmission() },
       );
       applySnapshot(next, { forceRefresh: true, touchedChatId: chatId });
       const targetTitle = next.sessions.find((s) => s.chatId === chatId)?.title
