@@ -1,4 +1,4 @@
-import type { CloudAccountSummary, CloudSummaryApiResponse } from './cloudAccountTypes';
+import type { CloudAccountSummary, CloudSummaryApiResponse, CloudWorkspaceSummary } from './cloudAccountTypes';
 import { parseImageResolutionLimits } from '../../../shared/image-resolution-cap';
 import { parseSignupGrant, parseSignupGrantUsage } from '../../../shared/signup-grant';
 import { DEFAULT_CONSOLE_URL } from './accountOffer';
@@ -8,25 +8,39 @@ function normalizeBalance(value: string | number | null | undefined): string | n
   return typeof value === 'number' ? String(value) : value;
 }
 
+function cleanId(id: unknown): id is string {
+  return typeof id === 'string' && id.length > 0 && !/[\p{Cc}\p{Cf}\p{Z}]/u.test(id);
+}
+
+function privateUserId(id: unknown) {
+  return cleanId(id) && !/@|%40/.test(id) ? id : undefined;
+}
+
+// An incomplete workspace still restricts a waiting draft to its user.
+export function normalizeActiveWorkspace(workspace: CloudWorkspaceSummary) {
+  return cleanId(workspace.id) ? workspace : { ...workspace, id: '' };
+}
+
 // Keep incomplete account summaries displayable without binding private data to an email.
 export function privateAccountIdentity(value: CloudAccountSummary, previousScope: string | null | undefined) {
-  const id = value.userId;
-  if (value.state !== 'signed-in' || typeof id !== 'string' || !id.trim() || /@|%40/.test(id)) return null;
-  const workspaceId = value.activeWorkspace?.id?.trim();
+  const userId = privateUserId(value.userId);
+  if (value.state !== 'signed-in' || !userId) return null;
+  const workspaceId = value.activeWorkspace?.id;
+  if (cleanId(workspaceId)) return { userId, workspaceId };
   // The default is only safe when this account has no known, more specific workspace.
-  if (!workspaceId && previousScope?.startsWith(`${id}:`) && previousScope !== `${id}:default`) return null;
-  return { userId: id, workspaceId: workspaceId || 'default' };
+  if (previousScope?.startsWith(`${userId}:`) && previousScope !== `${userId}:default`) return null;
+  return { userId, workspaceId: 'default' };
 }
 
 export class InvalidAccountSummary extends Error {}
 
-const cleanId = (id: unknown) => typeof id === 'string' && !!id && id === id.trim();
-
-export function isAuthenticatedSummary(raw: CloudSummaryApiResponse) {
-  const id = raw?.user?.id;
-  // A missing ID can still show the account menu. A padded or non-string one is not a real account.
+function isAuthenticatedSummary(raw: CloudSummaryApiResponse) {
   return raw?.authenticated === true && !!raw.user && typeof raw.user === 'object' && !Array.isArray(raw.user)
-    && (!id || cleanId(id)) && (raw.state === undefined || raw.state === 'signed-in');
+    && (raw.state === undefined || raw.state === 'signed-in');
+}
+
+export function isCacheableSummary(raw: CloudSummaryApiResponse) {
+  return isAuthenticatedSummary(raw) && !!privateUserId(raw.user?.id);
 }
 
 export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAccountSummary {
@@ -35,13 +49,14 @@ export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAcco
   const guest = raw?.authenticated === false && (raw.state === undefined || raw.state === 'signed-out');
   const legacy = raw?.authenticated === undefined && (raw?.state === 'signed-in' || raw?.state === 'signed-out');
   if (!authenticated && !guest && !legacy) throw new InvalidAccountSummary('Could not update account');
-  // A malformed workspace is incomplete, but its user still limits who may see a waiting draft.
-  const activeWorkspace = raw.activeWorkspace && !cleanId(raw.activeWorkspace.id) ? { ...raw.activeWorkspace, id: '' } : raw.activeWorkspace;
+  // Both formats can show the account menu without identifying a private owner.
+  const userId = privateUserId(raw.user?.id);
+  const activeWorkspace = raw.activeWorkspace && normalizeActiveWorkspace(raw.activeWorkspace);
   const consoleUrl = raw.consoleUrl || DEFAULT_CONSOLE_URL;
   if (raw.state) {
     return {
       state: raw.state,
-      userId: raw.user?.id,
+      userId,
       appUserId: raw.user?.appUserId ?? null,
       consoleUrl,
       user: raw.user
@@ -73,7 +88,7 @@ export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAcco
   const plan = raw.billing?.plan ?? raw.user?.planTier ?? undefined;
   return {
     state: authenticated ? 'signed-in' : 'signed-out',
-    userId: raw.user?.id,
+    userId,
     appUserId: raw.user?.appUserId ?? null,
     consoleUrl,
     user: raw.user

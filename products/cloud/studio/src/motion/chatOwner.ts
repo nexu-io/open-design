@@ -1,7 +1,7 @@
 import { captureChatSubmission as capture, owners } from './chatOwnerBinding';
 import {
   getPrivateStorageEpoch, getPrivateSwrIdentity,
-  isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, isWorkspaceHydration, logoutRevision,
+  isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, isWorkspaceHydration, logoutRevision, subscribePrivateSwrIdentity,
 } from './swrCache';
 import type { ChatOwner, ChatSubmission } from '../../../shared/chat-submission';
 import type { CloudAccountSummary } from './cloudAccountTypes';
@@ -47,7 +47,17 @@ const accountBoundListeners = new Set<() => void>();
 export function onceChatAccountBound(listener: () => void) {
   // A storage event can publish a new scope before the page has verified it.
   const owner = owners.capture(true).binding.owner;
-  if (!owner || getPrivateSwrIdentity() !== `${owner.user}:${owner.workspace ?? ''}`) accountBoundListeners.add(listener);
+  if (!owner || getPrivateSwrIdentity() !== `${owner.user}:${owner.workspace ?? ''}`) {
+    accountBoundListeners.add(listener);
+  } else if (isVerifyingPrivateOwner()) {
+    // The same session can finish verification without binding the account again.
+    const stop = subscribePrivateSwrIdentity(() => {
+      if (isVerifyingPrivateOwner()) return;
+      stop();
+      listener();
+    });
+    return stop;
+  }
   return () => { accountBoundListeners.delete(listener); };
 }
 
