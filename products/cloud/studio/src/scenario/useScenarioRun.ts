@@ -10,7 +10,7 @@ import {
 } from '../../../shared/scenarios';
 import type { IterationOutput, ScenarioCommand, ScenarioRun, ScenarioStepState } from '../../../shared/scenario-runs';
 import { ScenarioApiError, scenarioClient, scenarioRequest } from './scenarioClient';
-import { briefChanges, briefReadReason, lostResponse, reconcileBrief } from './useBriefAutosave';
+import { briefChanges, lostResponse } from './useBriefAutosave';
 import type { BriefSaveRef, ScenarioEdits, ScenarioRunApi } from './stepContract';
 import type { useToast } from '../hooks/useToast';
 
@@ -104,7 +104,8 @@ export type UseScenarioRunResult = ScenarioRunApi & {
 
 type PendingRequest = {
   requestId: string;
-  revision: number;
+  revision?: number;
+  pageTitle?: string;
   command: ScenarioCommand;
   stepIds: string[];
   pending?: Promise<unknown>;
@@ -147,6 +148,7 @@ function stableArgsSignature(command: ScenarioCommand, args: Record<string, unkn
 function superseded(request: PendingRequest, previous: ScenarioRun | null, next: ScenarioRun) {
   // A later version can replace a save, but cannot undo a paid job.
   if (request.command === 'generate') return false;
+  if (request.revision === undefined) return false;
   if (!RETAIN_REQUEST.has(request.command)) return true;
   if (request.command === 'export') return request.revision < next.revision;
   // Compare each snapshot so even a temporary promotion retires a saved version.
@@ -182,22 +184,18 @@ async function sendCommand<T>(
     const lost = edit.retry && 'requestId' in edit.retry ? edit.retry : undefined;
     if (lost) await readCurrent?.();
     const run = draft.run;
-    const changes = lost ? briefChanges(versionBase ?? {}, lost.values, run.brief) : {};
-    if (lost && !Object.keys(changes).length) {
-      // Keep a later script active. An empty placeholder still needs an explicit version.
-      const step = run.steps[String(args.stepId)];
-      const saved = step.iterations.find(item => item.requestId === lost.requestId);
-      const active = step.iterations.find(item => item.id === step.activeIterationId);
-      if (saved && (active?.outputs.length || Object.keys(lost.values).length)) {
-        if (edit.retry === lost) {
-          edit.retry = undefined;
-          edit.versionBase = undefined;
-        }
-        return { run, iteration: saved } as T;
+    const saved = lost && run.steps[String(args.stepId)].iterations.find(item => item.requestId === lost.requestId);
+    if (saved) {
+      if (edit.retry === lost) {
+        edit.retry = undefined;
+        edit.versionBase = undefined;
       }
+      return { run, iteration: saved } as T;
     }
-    // The flush may have refreshed other fields before React rendered the new form.
-    const values = { ...brief.values, ...run.brief, ...changes };
+    // A retry owns only edited fields. A fresh snapshot also includes form defaults.
+    const values = lost
+      ? { ...run.brief, ...briefChanges(versionBase ?? {}, lost.values, run.brief) }
+      : { ...brief.values, ...run.brief };
     const outputs = iteration.outputs?.map(output => output === brief ? { ...brief, values } : output);
     args = { ...args, iteration: { ...iteration, outputs } };
   }
@@ -211,11 +209,17 @@ async function sendCommand<T>(
   if (retry?.pending) return retry.pending as Promise<T>;
   const request: PendingRequest = retry ?? {
     requestId: providedId ?? makeScenarioRequestId(command === 'create' ? intent : 'mut'),
-    revision,
     command,
     stepIds: typeof args.stepId === 'string' ? [args.stepId]
       : args.recordIteration && Array.isArray(args.items) ? args.items.flatMap(item => item.stepId ?? item.ref?.stepId ?? []) : [],
   };
+  request.revision ??= revision;
+  if (command === 'create_page' && !args.title && draft.run) {
+    // Design checks the original title on replay, even if the workflow was renamed.
+    const step = findScenario(draft.scenarioId)?.steps.find(item => item.id === args.stepId);
+    if (step) request.pageTitle ??= `${draft.run.title} · ${step.title}`.slice(0, 120);
+    args = { ...args, title: request.pageTitle };
+  }
   if (key) draft.requests.set(key, request);
   const forget = () => {
     if (key && draft.requests.get(key) === request) draft.requests.delete(key);
@@ -231,6 +235,11 @@ async function sendCommand<T>(
     }).catch(error => {
       // A failed follow-up read says nothing about whether the write was accepted.
       if (error instanceof ScenarioApiError) {
+        // The project may already exist when linking fails the revision check.
+        if (command === 'create_page' && error.code === 'SCENARIO_CONFLICT') {
+          request.revision = undefined;
+          throw error;
+        }
         const rejected = error.code === 'SCENARIO_CONFLICT' || error.code === 'INVALID_ARGUMENT';
         if (error.applied === false || (error.applied === undefined && (error.status ?? 0) < 500 && rejected)) forget();
       }
@@ -284,8 +293,8 @@ async function sendCommand<T>(
         edit.retry = { requestId: request.requestId, values };
       }
     }
-    if (command === 'update_brief' && intent === 'brief-autosave' && draft.run && lostResponse(error)) {
-      reconcileBrief(draft.edits.brief, draft.run.brief, args.brief as ScenarioRun['brief']);
+    if (command === 'update_brief' && lostResponse(error)) {
+      edit.unanswered = { revision, values: args.brief as ScenarioRun['brief'] };
     }
     throw error;
   } finally {
@@ -367,7 +376,6 @@ export function useScenarioRun({
       if (superseded(request, prev, next)) target.requests.delete(key);
     }
     if (prev?.revision === next.revision && JSON.stringify(prev) === JSON.stringify(next)) return;
-    reconcileBrief(target.edits.brief, next.brief);
     target.run = next;
     if (target !== requestScope.current) return;
     if (mountedRef.current && detectNewPool && prev) {
@@ -577,16 +585,16 @@ export function useScenarioRun({
           applyRun(draft, fresh.run, true);
         };
         const edit = draft.edits.brief;
-        const restore = intent === 'brief-restore' && edit.retry && 'restoreId' in edit.retry ? edit.retry : undefined;
-        const patch = restore?.values ?? (command === 'update_brief' ? args.brief as ScenarioRun['brief'] : undefined);
-        // A revert can look unchanged until we know whether the earlier save committed.
-        const read = patch && briefReadReason(edit, patch);
-        if (restore || read === 'revert') await readCurrent();
-        else if (read === 'retry') {
-          // An identical autosave can still try its guarded revision during a read outage.
-          await readCurrent().catch(error => {
-            if (!lostResponse(error)) throw error;
-          });
+        const patch = command === 'update_brief' ? args.brief as ScenarioRun['brief'] : undefined;
+        const unanswered = edit.unanswered;
+        if (patch && unanswered) {
+          // A no-op has no revision check at the gateway, so confirm it with a fresh read.
+          const guarded = intent === 'brief-autosave' && Object.keys(briefChanges(current.brief, patch)).length > 0;
+          if (!guarded || current.revision === unanswered.revision) {
+            await readCurrent().catch(error => {
+              if (!guarded || !(error instanceof ScenarioApiError) || !lostResponse(error)) throw error;
+            });
+          }
         }
         const send = () => {
           assertOwner();
@@ -597,8 +605,9 @@ export function useScenarioRun({
             for (const id of Object.keys(edit.values)) {
               if (!(id in edit.base)) edit.base[id] = current.brief[id];
             }
-            const base = restore?.base ?? { ...current.brief, ...edit.base };
-            const changes = briefChanges(base, patch, latest.brief);
+            const base = { ...current.brief, ...edit.base };
+            const prior = unanswered && latest.revision > unanswered.revision ? unanswered.values : undefined;
+            const changes = briefChanges(base, patch, latest.brief, prior);
             const explicit = args.expectedRevision === latest.revision;
             if (!explicit && !Object.keys(changes).length) return Promise.resolve({ run: latest } as T);
             payload = { ...args, brief: explicit ? patch : changes };
@@ -618,6 +627,9 @@ export function useScenarioRun({
         return result;
       } catch (err) {
         if (err instanceof ScenarioApiError && err.code === 'SCENARIO_CONFLICT' && isSelected()) {
+          // Only a conflict shown to this editor can be overridden by its next click.
+          if (intent === 'brief-autosave') draft.edits.brief.conflict = err;
+          if (intent === 'brief-restore') draft.edits.brief.unanswered = undefined;
           onToastRef.current(
             tRef.current('This workflow changed elsewhere. Showing the latest version.'),
             'error',

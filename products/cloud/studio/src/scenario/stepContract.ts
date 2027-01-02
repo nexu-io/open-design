@@ -24,8 +24,8 @@ export type BriefEdit = {
   versionBase?: Partial<ScenarioRun['brief']>;
   retry?:
     | { requestId: string; values: ScenarioRun['brief'] }
-    | { restoreId: string; base: ScenarioRun['brief']; values: ScenarioRun['brief'] };
-  unanswered?: Record<string, Set<string>>;
+    | { restoreId: string; values: ScenarioRun['brief'] };
+  unanswered?: { revision: number; values: ScenarioRun['brief'] };
   conflict?: Error;
   pending?: Promise<string | undefined>;
 };
