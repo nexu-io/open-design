@@ -12,7 +12,7 @@ function normalizeBalance(value: string | number | null | undefined): string | n
 export function privateAccountIdentity(value: CloudAccountSummary) {
   const id = value.userId;
   if (value.state !== 'signed-in' || typeof id !== 'string' || !id.trim() || /@|%40/.test(id)) return null;
-  return { userId: id, workspaceId: value.activeWorkspace?.id ?? 'default' };
+  return { userId: id, workspaceId: value.activeWorkspace?.id || 'default' };
 }
 
 export class InvalidAccountSummary extends Error {}

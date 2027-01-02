@@ -114,7 +114,7 @@ function render(
           draftStudio={overrides?.studio ?? null}
           {...(overrides?.studio ? { composerScopeKey: ['create', 'game', 'motion', 'design'].indexOf(overrides.studio) } : {})}
           {...(overrides?.scope === undefined ? {} : {
-            composerScopeKey: overrides.scope,
+            composerScopeKey: overrides.scope, composerRoute: 0,
             draftStudio: overrides.mode === 'motion' ? 'motion' as const : 'game' as const,
           })}
           chat={null}
@@ -1355,7 +1355,7 @@ it.each(['text', 'mode', 'attachment', 'template', 'unchanged'])('checks %s whil
   }
 });
 
-it.each(['during lookup', 'once', 'three times'])('uploads the original three files only on Retry after the account refreshes %s', async refresh => {
+it.each(['during lookup', 'once', 'three times', 'after placeholder', 'after user change'])('uploads the original three files only on Retry after the account refreshes %s', async refresh => {
   const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
   resetAccountSummaryCacheForTest();
   cloudState.guest = false;
@@ -1366,8 +1366,8 @@ it.each(['during lookup', 'once', 'three times'])('uploads the original three fi
   });
   const files = ['one', 'two', 'three'].map(name => new File([name], name));
   const uploads: RequestInit[] = [];
-  const bind = () => bindChatAccount({
-    state: 'signed-in', userId: 'first', activeWorkspace: { id: 'shared' },
+  const bind = (userId = 'first') => bindChatAccount({
+    state: 'signed-in', userId, activeWorkspace: { id: 'shared' },
   } as Parameters<typeof bindChatAccount>[0]);
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
     if (String(url).includes('/account/summary')) {
@@ -1379,13 +1379,29 @@ it.each(['during lookup', 'once', 'three times'])('uploads the original three fi
     const title = new Headers(init.headers).get('x-file-name');
     return Response.json({ attachment: { kind: 'file', title, id: title } });
   });
-  render();
+  const hydrate = refresh.startsWith('after');
+  const redraw = () => render(undefined, undefined, { key: 94, scope: getPrivateAccountLeaveEpoch() });
+  if (hydrate) {
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: 'default' });
+    redraw();
+  } else render();
   await flush();
   const input = container!.querySelector<HTMLInputElement>('input[type="file"]:not([webkitdirectory])')!;
   Object.defineProperty(input, 'files', { value: files });
   await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
   expect(container!.querySelectorAll('.om-sa-upload-status-item-retry')).toHaveLength(3);
-  if (refresh !== 'during lookup') await act(async () => bind());
+  if (hydrate) {
+    const userId = refresh === 'after user change' ? 'second' : 'first';
+    setPrivateSwrIdentity({ userId, workspaceId: 'shared' });
+    bind(userId);
+    redraw();
+    expect(uploads).toHaveLength(0);
+    if (userId === 'second') {
+      expect(container!.querySelector('.om-sa-upload-status')).toBeNull();
+      return;
+    }
+    expect(container!.querySelectorAll('.om-sa-upload-status-item-retry')).toHaveLength(3);
+  } else if (refresh !== 'during lookup') await act(async () => bind());
   if (refresh === 'three times') {
     await act(async () => bind());
     await act(async () => bind());

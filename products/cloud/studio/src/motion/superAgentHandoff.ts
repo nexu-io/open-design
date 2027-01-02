@@ -1,6 +1,6 @@
 import { hasDocumentCloudAuthMeta, isKnownCloudGuest } from '../utils/cloudRuntime';
 import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from './swrCache';
-import { captureChatSubmission, captureHandoffSubmission } from './chatOwner';
+import { captureChatSubmission, captureHandoffSubmission, type StudioSubmission } from './chatOwner';
 import { useSyncExternalStore } from 'react';
 import type { SuperAgentHandoffPayload } from '../../../shared/capability-hub';
 import { warmModule } from '../utils/chunkLoadRecovery';
@@ -50,8 +50,9 @@ function createHandoffEntry(payload: SuperAgentHandoffPayload): PendingSuperAgen
 
 // A refresh may replace the binding for the same owner. Leaving and returning cancels auto-send.
 export function ownsHandoff({ ownerEpoch, initialIdentity, payload }: Pick<PendingSuperAgentHandoffEntry, 'ownerEpoch' | 'initialIdentity' | 'payload'>) {
-  // An unsuccessful click read cannot borrow an identity published while it was pending.
-  if (payload.submission?.unconfirmed && initialIdentity !== getPrivateSwrIdentity()) return false;
+  const submission: StudioSubmission | undefined = payload.submission;
+  // Keep an unresolved click queued privately until it can become a manual draft.
+  if (submission?.canRestoreDraft && (submission.initial || submission.unconfirmed)) return submission.canRestoreDraft() !== false;
   return !payload.submission || ownsSubmission(ownerEpoch, initialIdentity, payload.submission);
 }
 
@@ -62,12 +63,7 @@ function ownsSubmission(ownerEpoch: number, initialIdentity: string | null, subm
   const identity = getPrivateSwrIdentity();
   // A persisted identity can rule out a different account, but cannot authorize a write.
   if (initialIdentity && initialIdentity !== identity) return false;
-  // Only a page confirmation can carry the unsent editor draft through first hydration.
-  // A storage event from another tab publishes its scope before this page has an owner.
-  if (submission.unconfirmed && !initialIdentity && identity) {
-    const confirmed = page?.binding.owner;
-    return !!confirmed && identity === `${confirmed.user}:${confirmed.workspace ?? ''}`;
-  }
+  if (submission.unconfirmed) return false;
   const owner = submission.binding.owner;
   return !owner || !identity || identity === `${owner.user}:${owner.workspace ?? ''}`;
 }

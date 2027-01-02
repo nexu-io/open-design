@@ -1,7 +1,11 @@
 import type { StudioSubmission } from '../motion/chatOwner';
 
-// A failed Home read can precede the first verified account. Sign-out in that
-// window retires the session even when the studio's verified owner never changed.
+// Dispatch requires a verified owner. A draft may wait privately for that verification.
+export function draftStatus(submission?: StudioSubmission) {
+  if (!submission?.unconfirmed) return true;
+  return submission.canRestoreDraft?.() ?? (submission.canDispatch?.(submission) !== false);
+}
+
 export function expiredHandoff(submission?: StudioSubmission) {
-  return submission?.unconfirmed && (submission.canDispatch?.(submission) === false || submission.canRestoreDraft?.() === false);
+  return draftStatus(submission) === false;
 }

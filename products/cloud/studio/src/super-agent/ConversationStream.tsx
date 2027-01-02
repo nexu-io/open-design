@@ -3,12 +3,12 @@ import { resolveStudioEntryMode, useStudioEntryTracking } from './studioEntryTra
 export type { AgentSelection, DraftStudio } from './composerDraftTypes';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
-import { expiredHandoff } from './composerDraft';
+import { draftStatus, expiredHandoff } from './composerDraft';
 import { useGuestChatOwner } from './useGuestChatOwner';
 import { isExactTurnRetry, type ChatSend, type ChatQueueEdit } from './chatSend';
 import { draftRoute, holdRejectedDraft, restoreRejectedChatDraft } from './rejectedChatDraft';
 import type { ChatSubmission } from '../../../shared/chat-submission';
-import { captureChatSubmission, onceChatAccountBound, type StudioSubmission } from '../motion/chatOwner';
+import { captureChatSubmission, onceChatAccountBound } from '../motion/chatOwner';
 import { CreationTypeMenu, type CreationType } from './CreationTypeMenu';
 import { SuspenseMountSignal } from './SuspenseMountSignal';
 import { applyFullDraftSeed, applyPreservedDraftSeed, buildSocialTemplateHiddenDirective, findSocialTemplateAttachment, getSocialUploadChipLabel, pickerAuthSuccessHandler, removeSocialTemplatesFromRef, SocialTemplateUploadChip, stageGuestFilesForSignIn, usePendingGuestUploads } from './socialTemplateComposer';
@@ -297,6 +297,7 @@ export function ConversationStream({
   externalPendingSubmission = null,
   routedChatId,
   composerScopeKey,
+  composerRoute,
   draftStudio = null,
   draftOwner,
   draftAccountUserId,
@@ -399,6 +400,7 @@ export function ConversationStream({
   routedChatId?: string | null;
   /** Monotonic task scope key from the workspace; stays unchanged when a blank draft materializes in-place. */
   composerScopeKey?: number;
+  composerRoute?: number;
   draftStudio?: DraftStudio | null;
   draftOwner?: string;
   draftAccountUserId?: string | null;
@@ -656,7 +658,9 @@ export function ConversationStream({
     activeUploadChatIdRef.current = activeUploadChatId;
     effectiveScopeKeyRef.current = effectiveScopeKey;
   }, [active, activeUploadChatId, effectiveScopeKey]);
-  const prevScopeKeyRef = useRef<string>(effectiveScopeKey);
+  // Workspace verification can reset the editor without changing the route.
+  const route = mediaThread ? effectiveScopeKey : composerRoute ?? effectiveScopeKey;
+  const previousScope = useRef({ key: effectiveScopeKey, route });
   const [previewingChipKey, setPreviewingChipKey] = useState<string | null>(null);
   const mediaModelsRef = useRef<Model[]>([]);
   const mediaRoutesRef = useRef<GatewayStatus['routes']>({});
@@ -808,7 +812,7 @@ export function ConversationStream({
   // leaving an open conversation) does not clear the prefill. Reset after every commit's effects.
   const seededThisCommitRef = useRef(false);
   const restoredStudioRef = useRef(false);
-  const invalidatePendingUploads = useCallback(() => {
+  const invalidatePendingUploads = useCallback((sameRoute = false) => {
     uploadSessionRef.current += 1;
     sampleAttachSeqRef.current += 1;
     uploadAbortRef.current?.abort();
@@ -820,7 +824,9 @@ export function ConversationStream({
     activeUploadIdRef.current = null;
     setUploading(false);
     setLocalMotionFiles([]); clearStagedGuestFilesRef.current();
-    setUploadBatchItems([]);
+    // Files rejected before upload still need a manual Retry from their verified owner.
+    setUploadBatchItems(sameRoute ? uploadBatchItemsRef.current.filter(({ upload }) =>
+      upload?.submission?.unconfirmed && upload.submission.canRestoreDraft?.() === true) : []);
     if (uploadInputRef.current) uploadInputRef.current.value = '';
     if (folderInputRef.current) folderInputRef.current.value = '';
   }, []);
@@ -839,6 +845,9 @@ export function ConversationStream({
     };
   }, []);
 
+  const [waitingDraft, setWaitingDraft] = useState<{
+    route: typeof route; seed: Omit<SuperAgentDraftSeed, 'id'>; editingQueuedId?: string | null;
+  }>();
   const applySeed = useCallback((draftSeed: Omit<SuperAgentDraftSeed, 'id'>) => {
     if (draftSeed.attachments && !draftSeed.composerDraft) onAttachmentsChange(draftSeed.attachments);
     draftSubmission.current = draftSeed.submission;
@@ -870,7 +879,10 @@ export function ConversationStream({
   useEffect(() => {
     if (!draftSeed || appliedDraftSeedRef.current === draftSeed.id) return;
     appliedDraftSeedRef.current = draftSeed.id;
-    if (expiredHandoff(draftSeed.submission)) return;
+    if (draftSeed.submission?.unconfirmed) {
+      setWaitingDraft({ route, seed: draftSeed });
+      return;
+    }
     if (draftSeed.restoreOnly) {
       // The trial copy is already attached when its drawing is sent.
       const current = attachmentsRef.current;
@@ -879,12 +891,13 @@ export function ConversationStream({
       if (composerRef.current?.getSnapshot().text || (current.length && !sameAttachments)) return;
     }
     applySeed(draftSeed);
-  }, [draftSeed, applySeed]);
+  }, [draftSeed, applySeed, route]);
 
   useEffect(() => {
-    if (prevScopeKeyRef.current === effectiveScopeKey) return;
-    prevScopeKeyRef.current = effectiveScopeKey;
-    invalidatePendingUploads();
+    const previous = previousScope.current;
+    previousScope.current = { key: effectiveScopeKey, route };
+    if (previous.key === effectiveScopeKey) return;
+    invalidatePendingUploads(previous.route === route);
     setPendingSubmission(null);
     setEditingQueuedId(null);
     // A game scaffold (`copy` / `create`) belongs to the composer scope that started it: reset its locked sending
@@ -908,7 +921,7 @@ export function ConversationStream({
       attachmentsRef.current = [];
       onAttachmentsChange([]);
     }
-  }, [effectiveScopeKey, invalidatePendingUploads, onAttachmentsChange]);
+  }, [effectiveScopeKey, route, invalidatePendingUploads, onAttachmentsChange]);
 
   useEffect(() => {
     if (!active) {
@@ -2286,28 +2299,29 @@ export function ConversationStream({
     }
   };
 
-  const cancelDraftRestore = useRef<(() => void) | undefined>(undefined);
-  useEffect(() => () => {
-    cancelDraftRestore.current?.();
-    cancelDraftRestore.current = undefined;
-  }, [effectiveScopeKey, cloudGuest]);
+  useEffect(() => {
+    if (!waitingDraft) return;
+    const { seed } = waitingDraft;
+    const status = waitingDraft.route === route && draftStatus(seed.submission);
+    if (status === 'pending') {
+      return onceChatAccountBound(() => setWaitingDraft({ ...waitingDraft }));
+    }
+    setWaitingDraft(undefined);
+    if (!status || composerRef.current?.getSnapshot().text || attachmentsRef.current.length) return;
+    if (waitingDraft.editingQueuedId !== undefined) setEditingQueuedId(waitingDraft.editingQueuedId);
+    applySeed(seed);
+  }, [waitingDraft, route, effectiveScopeKey, cloudGuest, applySeed]);
 
   const restoreComposerDraft = (snapshot: ComposerDraft & { scopeKey: string; editingQueuedId?: string | null }) => {
-    if (snapshot.submission?.ownerMismatch || expiredHandoff(snapshot.submission) || !mountedRef.current || effectiveScopeKeyRef.current !== snapshot.scopeKey
-      || previousDraft.current.draftOwner !== draftOwner) {
+    if (snapshot.submission?.ownerMismatch || !mountedRef.current) return;
+    if (snapshot.submission?.unconfirmed) {
+      draftSubmission.current = snapshot.submission;
+      setWaitingDraft({ route, editingQueuedId: snapshot.editingQueuedId, seed: {
+        text: snapshot.text, submission: snapshot.submission, composerDraft: snapshot,
+      } });
       return;
     }
-    const submission: StudioSubmission | undefined = snapshot.submission;
-    if (submission?.unconfirmed && submission.canRestoreDraft?.() === 'pending') {
-      // Keep the snapshot out of the editor and guest storage until the page verifies its owner.
-      draftSubmission.current = submission;
-      cancelDraftRestore.current?.();
-      cancelDraftRestore.current = onceChatAccountBound(() => {
-        cancelDraftRestore.current = undefined;
-        restoreComposerDraft(snapshot);
-      });
-      return;
-    }
+    if (effectiveScopeKeyRef.current !== snapshot.scopeKey || previousDraft.current.draftOwner !== draftOwner) return;
     const currentSnap = composerRef.current?.getSnapshot();
     if (
       (currentSnap && (currentSnap.text.trim() || currentSnap.mentions.length > 0))
