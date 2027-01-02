@@ -4,7 +4,7 @@ import type { CloudSummaryApiResponse } from '../motion/cloudAccountTypes';
 import { gatewayRequest } from '../motion/gatewayClient';
 import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
 import type { ChatOwner, ChatSubmission } from '../../../shared/chat-submission';
-import type { SuperAgentPromptSegment, SuperAgentQueuedMessage } from '../../../shared/super-agent';
+import type { SuperAgentPromptSegment, SuperAgentQueuedMessage, SuperAgentTurnInput } from '../../../shared/super-agent';
 import type { SuperAgentDraftSeed } from './optimisticHandoff';
 
 type Draft = Omit<SuperAgentDraftSeed, 'id'> & {
@@ -39,6 +39,18 @@ function currentDraftScope(route: string) {
   if (!owner || !session || getPrivateSwrIdentity() !== `${owner.user}:${owner.workspace ?? ''}`
     || !isCurrentPrivateStorageEpoch(epoch)) return;
   return { epoch, submission, session, id: key(owner, route) };
+}
+
+// A rejection only rules out this attempt. An earlier response may have been lost after acceptance.
+export function turnToRetry(error: unknown, submission: ChatSubmission | undefined, turn?: SuperAgentTurnInput, previous?: SuperAgentTurnInput) {
+  if (previous) return previous;
+  const status = (error as { status?: number })?.status;
+  if (!submission?.unconfirmed && (!status || status >= 500)) return turn;
+}
+
+export function draftForNewWorkspace(draft: Draft): Draft {
+  const { requestId, gameBriefRequestId, retryTurn, retryQueue, retryCreate, composerDraft, ...rest } = draft;
+  return rest;
 }
 
 export function accountMismatch(error: unknown) {

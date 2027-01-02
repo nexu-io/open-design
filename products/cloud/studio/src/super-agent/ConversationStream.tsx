@@ -874,7 +874,7 @@ export function ConversationStream({
     if (draftSeed.restoreOnly) {
       // The trial copy is already attached when its drawing is sent.
       const current = attachmentsRef.current;
-      const sameAttachments = draftSeed.retryTurn && current.length === draftSeed.attachments?.length
+      const sameAttachments = current.length === draftSeed.attachments?.length
         && current.every((item, i) => item === draftSeed.attachments?.[i]);
       if (composerRef.current?.getSnapshot().text || (current.length && !sameAttachments)) return;
     }

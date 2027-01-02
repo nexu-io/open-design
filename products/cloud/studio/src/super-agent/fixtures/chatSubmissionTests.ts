@@ -542,7 +542,22 @@ export function registerChatSubmissionTests(
     { existing: false, autoSend: false, edit: 'duration' },
     { existing: false, autoSend: false, edit: 'model' },
     { existing: false, autoSend: false, edit: 'mode' },
-  ])('retries a lost response after a workspace switch (case %#)', async ({ existing, autoSend, edit, loseFirst, running, customDuration }) => {
+    { existing: true, autoSend: true, reject: 'workspace' },
+    { existing: true, autoSend: false, running: 'queue', reject: 'workspace' },
+    { existing: false, autoSend: true, reject: 'workspace' },
+    { existing: false, autoSend: true, reject: 'move' },
+    { existing: false, autoSend: false, customDuration: true, reject: 'workspace' },
+    { existing: true, autoSend: true, reject: 'owner' },
+    { existing: false, autoSend: false, reject: 'stale' },
+    { existing: false, autoSend: true, reject: 402 },
+    { existing: true, autoSend: false, running: 'queue', reject: 429 },
+    { existing: true, autoSend: true, reject: 400, edit: 'text' },
+    { existing: true, autoSend: true, firstRejected: 'here' },
+    { existing: true, autoSend: true, firstRejected: 'away' },
+    { existing: true, autoSend: false, firstRejected: 'away' },
+  ])('restores a draft after a lost response or rejection (case %#)', async ({
+    existing, autoSend, edit, loseFirst, running, customDuration, reject, firstRejected,
+  }) => {
     const harness = setup();
     const container = getContainer();
     const chat = harness.handoffChat;
@@ -558,6 +573,7 @@ export function registerChatSubmissionTests(
     const chatPath = path + '/' + chat.id;
     const posts: { path: string; body: string; user: string | null; workspace: string | null }[] = [];
     const release = Promise.withResolvers<void>();
+    const rejection = Promise.withResolvers<Response>();
     const fallback = globalThis.fetch;
     globalThis.fetch = async (input, init) => {
       const url = String(input);
@@ -571,8 +587,10 @@ export function registerChatSubmissionTests(
         user: headers.get('x-studio-draft-user-id'), workspace: headers.get('x-studio-draft-workspace-id') });
       if (posts.length === 1) {
         await release.promise;
+        if (firstRejected) return Response.json({}, { status: 429 });
         throw new TypeError('Response lost');
       }
+      if (reject && posts.length === 2) return rejection.promise;
       return Response.json({ conversation: chat, turnStarted: true });
     };
     const publish = (userId: string, workspaceId: string) => act(async () => {
@@ -604,6 +622,14 @@ export function registerChatSubmissionTests(
     if (customDuration) await chooseDuration();
     if (!autoSend) await send();
     await vi.waitFor(() => expect(posts).toHaveLength(1));
+    if (firstRejected === 'here') {
+      await act(async () => release.resolve());
+      await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+      await send();
+      await vi.waitFor(() => expect(posts).toHaveLength(2));
+      expect(JSON.parse(posts[1].body).requestId).not.toBe(JSON.parse(posts[0].body).requestId);
+      return;
+    }
     if (loseFirst) await act(async () => release.resolve());
     await publish('first', 'other');
     if (!loseFirst) await act(async () => release.resolve());
@@ -627,6 +653,41 @@ export function registerChatSubmissionTests(
       await publish('first', 'shared');
       await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
     }
+    if (reject) {
+      onTestFinished(closeMonetizationGate);
+      await send();
+      await vi.waitFor(() => expect(posts).toHaveLength(2));
+      expect(posts[1]).toEqual(posts[0]);
+      const response = typeof reject === 'number' ? Response.json({}, { status: reject })
+        : Response.json(reject === 'owner'
+          ? { code: 'DRAFT_OWNER_MISMATCH', current: { user: 'second', workspace: 'shared' } }
+          : { code: 'DRAFT_WORKSPACE_MISMATCH', current: { user: 'first', workspace: 'other' } }, { status: 409 });
+      const late = typeof reject === 'string' && reject !== 'stale';
+      if (!late) {
+        await act(async () => rejection.resolve(response));
+        await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+        expect(readStorage('session', workspaceRetryKey) ?? '').not.toContain(prompt);
+      }
+      await publish('first', 'other');
+      expect(editor().textContent).toBe('');
+      if (reject !== 'move') {
+        await harness.unmount();
+        await publish('first', 'shared');
+        await harness.render(existing ? chat.id : null);
+      }
+      if (late) await act(async () => rejection.resolve(response));
+      await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+      if (reject === 'move') {
+        await send();
+        await vi.waitFor(() => expect(posts).toHaveLength(3));
+        expect(posts[2]).toMatchObject({ user: 'first', workspace: 'other' });
+        const moved = JSON.parse(posts[2].body);
+        expect(moved.requestId).not.toBe(JSON.parse(posts[0].body).requestId);
+        expect(moved.turn.requestId).toBe(moved.requestId);
+        expect(moved.title).toBeUndefined();
+        return;
+      }
+    }
     if (edit === 'text') await typeInComposer(editor(), '!');
     if (edit === 'attachment') await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-chip-remove')!.click());
     if (edit === 'duration') await chooseDuration();
@@ -642,9 +703,9 @@ export function registerChatSubmissionTests(
       await act(async () => modes.find(mode => mode.textContent?.includes('Motion'))!.click());
     }
     await send();
-    await vi.waitFor(() => expect(posts).toHaveLength(2));
+    await vi.waitFor(() => expect(posts).toHaveLength(reject ? 3 : 2));
     for (const post of posts) expect(post).toMatchObject({ user: 'first', workspace: 'shared' });
-    const [first, second] = posts.map(({ body }): SuperAgentTurnInput => {
+    const [first, second] = [posts[0], posts.at(-1)!].map(({ body }): SuperAgentTurnInput => {
       const request = JSON.parse(body);
       if (!existing) expect(request.requestId).toBe(request.turn.requestId);
       return request.turn ?? request;
@@ -655,7 +716,7 @@ export function registerChatSubmissionTests(
     if (existing && autoSend) expect(first.followUpBehavior).toBe('queue');
     if (running === 'queue') expect(posts[0].path).toBe(chatPath + '/queue');
     if (running === 'steer') expect(first.followUpBehavior).toBe('steer');
-    if (edit) {
+    if (edit || firstRejected) {
       expect(second.requestId).not.toBe(first.requestId);
       if (edit === 'text') expect(second.text).toBe(prompt + '!');
       if (edit === 'attachment') expect(second.attachments).toEqual([]);
@@ -663,7 +724,7 @@ export function registerChatSubmissionTests(
       if (edit === 'mode') expect(second.mode).toBe('motion');
       if (edit === 'duration') expect(second.hiddenInstructions).toContain('duration="30s"');
     } else {
-      expect(posts[1]).toEqual(posts[0]);
+      expect(posts.at(-1)).toEqual(posts[0]);
     }
   });
 

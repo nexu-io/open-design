@@ -6273,12 +6273,12 @@ it.each(['game route', 'pinned bookmark', 'reskin tile'] as const)('copies the o
   expect(chat.artifacts[0].projectId).toBe('second-trial-copy');
 });
 
-it.each([false, true])('copies a cloud trial and sends AI hero drawing as the copy conversation\'s first turn (lost response: %s)', async lost => {
+it.each(['accepted', 'lost', 'rejected'])('copies a cloud trial and sends AI hero drawing as the copy conversation\'s first turn (%s response)', async outcome => {
   const publish = (workspaceId: string) => {
     bindChatAccount({ state: 'signed-in', userId: 'first', activeWorkspace: { id: workspaceId } } as Parameters<typeof bindChatAccount>[0]);
     setPrivateSwrIdentity({ userId: 'first', workspaceId });
   };
-  if (lost) {
+  if (outcome !== 'accepted') {
     publish('shared');
     onTestFinished(() => setPrivateSwrIdentity(null));
   }
@@ -6315,7 +6315,8 @@ it.each([false, true])('copies a cloud trial and sends AI hero drawing as the co
     if (url === `${SUPER_AGENT_API}/chats/${chat.id}`) return Response.json({ conversation: chat });
     if (url.endsWith('/turn') && init?.method === 'POST') {
       turns.push(JSON.parse(String(init.body)));
-      if (lost && turns.length === 1) throw new TypeError('Lost response');
+      if (outcome === 'rejected' && turns.length === 1) return Response.json({}, { status: 400 });
+      if (outcome === 'lost' && turns.length === 1) throw new TypeError('Lost response');
       return Response.json({ conversation: chat });
     }
     return fallback(input, init);
@@ -6341,7 +6342,7 @@ it.each([false, true])('copies a cloud trial and sends AI hero drawing as the co
   await act(async () => heroAi.click());
   await act(async () => document.querySelectorAll<HTMLButtonElement>('[data-testid="remix-hero-example"]')[0]!.click());
   const draw = document.querySelector<HTMLButtonElement>('[data-testid="remix-hero-generate"]')!;
-  if (lost) await act(async () => draw.click());
+  if (outcome !== 'accepted') await act(async () => draw.click());
   else await submitTrialDrawing(draw);
   await flush();
   await flush();
@@ -6350,7 +6351,11 @@ it.each([false, true])('copies a cloud trial and sends AI hero drawing as the co
   expect(turns[0].attachments).toEqual([expect.objectContaining({ kind: 'game-project', id: copy.id })]);
   expectTrialSubmissionOwner(chat.id);
   expect(chat.artifacts[0].projectId).toBe(copy.id);
-  if (!lost) return;
+  if (outcome === 'accepted') return;
+  if (outcome === 'rejected') {
+    await vi.waitFor(() => expect(getComposerEditor().textContent).toContain('Draw a new hero'));
+    return;
+  }
   await act(async () => publish('other'));
   expect(container.textContent).not.toContain('Draw a new hero');
   await act(async () => root.render(null));
