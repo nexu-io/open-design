@@ -415,6 +415,25 @@ describe('SocialPackStep', () => {
     }
   });
 
+  it('shows a chosen version that matches an earlier failed save', async () => {
+    const mutateImpl = vi.fn(async () => { throw new Error('offline'); });
+    const first = createStepProps('black-friday', 'social', { run: withPosts('first', ['One', 'Two']), mutateImpl });
+    const mounted = await mountStep(<SocialPackStep {...first.props} />);
+    try {
+      const field = () => mounted.container.querySelector<HTMLTextAreaElement>('[data-social-platform="x"] textarea')!;
+      const save = [...mounted.container.querySelectorAll('button')].find(b => b.textContent?.includes('Save edits'))!;
+      await act(async () => setFieldValue(field(), 'One'));
+      await act(async () => save.click());
+      await act(async () => setFieldValue(field(), 'Later edit'));
+      const chosen = createStepProps('black-friday', 'social', { run: withPosts('first', ['One', 'Two'], 0) });
+      await mounted.rerender(<SocialPackStep {...chosen.props} />);
+      expect(field().value).toBe('One');
+      expect(save.disabled).toBe(true);
+    } finally {
+      await mounted.unmount();
+    }
+  });
+
   it('keeps text typed while its earlier edits are being saved', async () => {
     const response = Promise.withResolvers<never>();
     const first = createStepProps('black-friday', 'social', { run: withPosts('first', ['One']), mutateImpl: () => response.promise });

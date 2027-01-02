@@ -26,29 +26,39 @@ afterEach(() => {
 
 const editors = { step: ['productName', 'input'], studio: ['idea', 'textarea'] } as const;
 
-async function open(kind: keyof typeof editors) {
+async function open(kind: keyof typeof editors, blank = false) {
   const [fieldId, tag] = editors[kind];
-  let run = makeBaseRun('black-friday', { brief: { [fieldId]: 'Original' } });
+  let run = makeBaseRun('black-friday', { brief: blank ? {} : { [fieldId]: 'Original' } });
+  const receipts = new Map<string, typeof run>();
+  let runId = blank ? null : run.id;
   const writes: { revision: number; value: unknown }[] = [];
   const messages: string[] = [];
-  const network = { lost: false };
+  const network: { lost: false | 'before' | 'after'; wait?: Promise<void> } = { lost: false };
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
     const request = JSON.parse(String(init.body)).arguments.scenario;
     if (request.command === 'update_brief') {
       writes.push({ revision: request.expectedRevision, value: request.brief[fieldId] });
-      if (network.lost) throw new TypeError('offline');
+      const lost = network.lost;
+      if (lost === 'before') throw new TypeError('offline');
+      const receipt = receipts.get(request.requestId);
+      if (receipt) return Response.json({ run: receipt });
       if (request.expectedRevision !== run.revision) {
         return Response.json({ error: 'SCENARIO_CONFLICT: changed elsewhere' }, { status: 409 });
       }
       run = { ...run, revision: run.revision + 1, brief: { ...run.brief, ...request.brief } };
+      const result = run;
+      receipts.set(request.requestId, result);
+      if (lost) throw new TypeError('offline');
+      await network.wait;
+      return Response.json({ run: result });
     }
     return Response.json({ run: structuredClone(run) });
   });
   let api!: UseScenarioRunResult;
   function Editor() {
-    api = useScenarioRun({ scenarioId: 'black-friday', runId: run.id, active: true, locale: 'en',
-      t: message => message, onRunCreated: vi.fn(), onToast: message => messages.push(message) });
-    if (!api.run) return null;
+    api = useScenarioRun({ scenarioId: 'black-friday', runId, active: true, locale: 'en', resumeLatest: false,
+      t: message => message, onRunCreated: id => { runId = id; }, onToast: message => messages.push(message) });
+    if (!api.run && !blank) return null;
     if (kind === 'step') {
       const { props } = createStepProps('black-friday', 'brief', { run: api.run });
       return <BriefStep {...props} run={api.run} api={api} renderExportMenu={() => null} />;
@@ -102,9 +112,11 @@ describe.each(Object.keys(editors) as (keyof typeof editors)[])('%s brief editor
     expect(page.saved()).toBe('Remote');
   });
 
-  it.each([false, true])('reports a conflict when the field changed during the check (interrupted save=%s)', async interrupted => {
-    const page = await open(kind);
-    page.network.lost = interrupted;
+  it.each([
+    [false, false], [true, false], [true, true],
+  ])('reports a conflict when the field changed during the check (interrupted save=%s, new draft=%s)', async (interrupted, blank) => {
+    const page = await open(kind, blank);
+    if (interrupted) page.network.lost = 'before';
     await page.type('Local');
     if (interrupted) await page.wait();
     page.network.lost = false;
@@ -118,11 +130,12 @@ describe.each(Object.keys(editors) as (keyof typeof editors)[])('%s brief editor
     await page.wait();
     expect(page.saved()).toBe('Mine');
     await page.unmount();
+    expect(page.saved()).toBe('Mine');
   });
 
   it('resumes an interrupted save when the field is unchanged', async () => {
     const page = await open(kind);
-    page.network.lost = true;
+    page.network.lost = 'before';
     await page.type('Local');
     await page.wait();
     page.network.lost = false;
@@ -133,21 +146,81 @@ describe.each(Object.keys(editors) as (keyof typeof editors)[])('%s brief editor
     await page.unmount();
   });
 
-  it('sends nothing when the interrupted save was already stored', async () => {
+  it('accepts an interrupted save that was already stored', async () => {
     const page = await open(kind);
-    page.network.lost = true;
+    page.network.lost = 'after';
     await page.type('Local');
     await page.wait();
     page.network.lost = false;
-    page.remote('Local');
     await page.verify(true);
     await page.wait();
-    expect(page.writes).toHaveLength(1);
+    expect(page.saved()).toBe('Local');
+    expect(page.messages).toEqual([]);
     page.remote('Later');
     await page.verify(true);
     await page.wait();
     expect(page.field().value).toBe('Later');
     await page.unmount();
     expect(page.saved()).toBe('Later');
+  });
+
+  it.each([false, true])('keeps a competing value when the editor closes after an interrupted save (waited=%s)', async waited => {
+    const page = await open(kind);
+    page.network.lost = 'before';
+    await page.type('Local');
+    await page.wait();
+    page.network.lost = false;
+    page.remote('Remote');
+    await page.verify();
+    if (waited) await page.wait();
+    await page.unmount();
+    await page.wait();
+    expect(page.saved()).toBe('Remote');
+  });
+
+  it.each(['', 'A', '草稿 ✨', 'x'.repeat(4_000)])('keeps an undo made while the earlier value is being saved (%#)', async value => {
+    const page = await open(kind);
+    const response = Promise.withResolvers<void>();
+    page.network.wait = response.promise;
+    await page.type(value);
+    await page.wait();
+    await page.type('Original');
+    await page.verify();
+    await page.wait();
+    await act(async () => response.resolve());
+    await page.wait();
+    expect(page.field().value).toBe('Original');
+    await page.unmount();
+    expect(page.saved()).toBe('Original');
+  });
+
+  it('reports a conflict when another editor restores a value saved here earlier', async () => {
+    const page = await open(kind);
+    await page.type('A');
+    await page.wait();
+    page.remote('B');
+    await page.verify(true);
+    expect(page.field().value).toBe('B');
+    await page.type('');
+    page.remote('A');
+    await page.verify(true);
+    await page.wait();
+    expect(page.saved()).toBe('A');
+    expect(page.messages).toContain('This workflow changed elsewhere. Showing the latest version.');
+    expect(page.field().value).toBe('');
+    await page.unmount();
+    await page.wait();
+    expect(page.saved()).toBe('A');
+  });
+
+  it('saves a field first edited after the check', async () => {
+    const page = await open(kind);
+    page.remote('Remote');
+    await page.verify(true);
+    await page.type('Mine');
+    await page.wait();
+    expect(page.saved()).toBe('Mine');
+    expect(page.messages).toEqual([]);
+    await page.unmount();
   });
 });

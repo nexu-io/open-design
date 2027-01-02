@@ -771,3 +771,21 @@ describe('authRecovery (A01 / A03)', () => {
     }
   });
 });
+
+it('saves a prompt with library references in local Studio but not for an unconfirmed hosted account', () => {
+  const draft = { privateEpoch: getPrivateStorageEpoch(), modality: 'image', prompt: 'Paper boat',
+    references: [{ reference: { assetId: 'asset', versionId: 'version' }, name: 'Boat' }] };
+  try {
+    setCachedCloudDisklessMode(false);
+    savePersistedStudioDraft('image:default', draft);
+    savePersistedStudioDraft('image:default', { ...draft, prompt: 'Paper boat at night' });
+    expect(readPersistedStudioDrafts<typeof draft>()['image:default'])
+      .toEqual({ modality: 'image', prompt: 'Paper boat at night', references: draft.references });
+    setCachedCloudDisklessMode(true);
+    savePersistedStudioDraft('image:default', draft);
+    expect(readPersistedStudioDrafts()['image:default']).toBeUndefined();
+  } finally {
+    setCachedCloudDisklessMode(null);
+    clearPersistedStudioDraft('image:default');
+  }
+});
