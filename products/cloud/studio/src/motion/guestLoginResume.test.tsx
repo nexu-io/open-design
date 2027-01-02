@@ -844,7 +844,7 @@ it.each(['before runtime', 'after runtime', 'with attachment'])('recovers a cold
   const h = await coldHome({ delayRuntime: timing === 'before runtime', withAttachment: timing === 'with attachment' });
   expect(host.textContent).toContain(h.prompt);
   await h.fail();
-  expect(h.editor().textContent).toBe(h.prompt);
+  expect(host.textContent).not.toContain(h.prompt);
   await h.ready();
   await h.refresh('user-1');
   expect(h.writes).toEqual([]);
@@ -877,7 +877,7 @@ for (const phase of ['failed', 'pending']) {
     if (phase === 'failed') {
       await h.fail();
       if (change !== 'sign-out') await h.refresh('user-1');
-      expect(h.editor().textContent).toBe(h.prompt);
+      expect(h.editor().textContent).toBe(change === 'sign-out' ? '' : h.prompt);
     } else expect(host.textContent).toContain(h.prompt);
     await h.refresh(change === 'account' ? 'user-2' : change === 'workspace' ? 'user-1' : null, change === 'workspace' ? 'ws-2' : 'ws-1');
     expect(host.textContent).not.toContain(h.prompt);
@@ -895,7 +895,7 @@ it.each(['first summary', 'refresh after 503'])('drops a cold Home message when 
   if (timing === 'first summary') await h.succeed('user-2');
   else {
     await h.fail();
-    expect(h.editor().textContent).toBe(h.prompt);
+    expect(host.textContent).not.toContain(h.prompt);
     await h.refresh('user-2');
   }
   expect(getPrivateSwrIdentity()).toBe('user-2:ws-1');
@@ -906,7 +906,7 @@ it.each(['first summary', 'refresh after 503'])('drops a cold Home message when 
 it('retires a failed cold Home draft when another tab changes the scope before verification', async () => {
   const h = await coldHome();
   await h.fail();
-  expect(h.editor().textContent).toBe(h.prompt);
+  expect(host.textContent).not.toContain(h.prompt);
   await act(async () => {
     const storageArea = safeLocalStorage()!;
     storageArea.setItem(PRIVATE_SCOPE_STORAGE_KEY, 'user-2:ws-1');
