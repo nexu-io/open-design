@@ -15,6 +15,7 @@ import { V2RouteContext } from '../router/V2RouteContext';
 import { resetAccountSummaryCacheForTest } from './AccountSettings';
 import { SidebarLoginBonusCard, resetSignupGrantActiveCardDismissal } from './SidebarLoginBonusCard';
 import { SidebarUpgradeCard } from './SidebarUpgradeCard';
+import * as upgradeRouting from './upgradeRouting';
 import { trackMotion } from './tracking';
 
 vi.mock('./tracking', () => ({ trackMotion: vi.fn(async () => 'queued') }));
@@ -38,12 +39,12 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  act(() => root.unmount());
   setCachedCloudDisklessMode(false);
   resetSignupGrantActiveCardDismissal();
   resetAccountSummaryCacheForTest();
   window.history.replaceState(null, '', '/');
   safeSessionStorage()!.clear();
-  act(() => root.unmount());
   container.remove();
   vi.unstubAllGlobals();
   vi.useRealTimers();
@@ -163,6 +164,65 @@ it('promotes annual plans for non-annual subscribers and upgrades annual lower t
   await render(<SidebarUpgradeCard key="ultra-unknown" trackingPage="explore" />);
   expect(container.querySelector('section')).toBeNull();
 });
+
+for (const hosted of [true, false]) {
+  it.each([
+    ['go', 'year', 'pro', 'yearly'],
+    ['plus', 'year', 'pro', 'yearly'],
+    ['pro', 'year', 'max', 'yearly'],
+    ['max', 'year', 'ultra', 'yearly'],
+    ['go', 'month', null, 'yearly'],
+    ['plus', 'month', 'plus', 'yearly'],
+    ['pro', 'month', 'pro', 'yearly'],
+    ['max', 'month', 'max', 'yearly'],
+    ['ultra_400', 'month', 'ultra', 'yearly'],
+    ['free', undefined, null, null],
+    ['guest', undefined, null, null],
+    ['pro', undefined, null, null],
+  ])(`keeps the sidebar offer on the ${hosted ? 'hosted' : 'direct'} link and click for %s (%s)`, async (plan, billingInterval, target, cycle) => {
+    vi.stubGlobal('__OM_SOURCE_PRODUCT__', 'opengame');
+    setCachedCloudDisklessMode(hosted);
+    const signedIn = plan !== 'guest';
+    const account = hosted
+      ? {
+          authenticated: signedIn,
+          user: { id: 'user', appUserId: 'user' },
+          activeWorkspace: { id: 'ws', externalWorkspaceId: 'ws' },
+          billing: { plan, billingInterval },
+        }
+      : { state: signedIn ? 'signed-in' : 'signed-out', plan, billingInterval };
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(account)));
+    await render(<SidebarUpgradeCard trackingPage="explore" />);
+
+    const link = container.querySelector('a')!;
+    const checkLink = () => {
+      const { pathname, searchParams } = new URL(link.href);
+      expect(pathname).toBe(hosted ? '/auth/upgrade-handoff' : '/zh/pricing/');
+      expect(searchParams.get('targetPath')).toBe(hosted ? '/zh/pricing' : null);
+      expect(searchParams.get('expectedAppUserId')).toBe(hosted && signedIn ? 'user' : null);
+      expect(searchParams.get('expectedExternalWorkspaceId')).toBe(hosted && signedIn ? 'ws' : null);
+      expect(searchParams.get('plan')).toBe(target);
+      expect(searchParams.get('interval')).toBe(cycle);
+    };
+    checkLink();
+
+    const route = vi.spyOn(upgradeRouting, 'routeUpgradeClick').mockImplementation(() => {});
+    try {
+      link.addEventListener('click', event => event.preventDefault());
+      // Check the href rewritten by open() before the next entry renders.
+      link.href = '/';
+      act(() => { link.click(); });
+      checkLink();
+      if (!hosted) {
+        const context = route.mock.calls[0][3]?.context;
+        expect(context?.recommendedPlan).toBe(target ?? undefined);
+        expect(context?.billingCycle).toBe(cycle ?? undefined);
+      }
+    } finally {
+      route.mockRestore();
+    }
+  });
+}
 
 it('respects and updates the saved collapse preference while billing is unavailable', async () => {
   const key = 'openmotion.sidebar-upgrade.collapsed';
