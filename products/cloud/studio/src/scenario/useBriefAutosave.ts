@@ -2,7 +2,7 @@ import { isVerifyingPrivateOwner } from '../motion/swrCache';
 import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import type { ScenarioBriefField } from '../../../shared/scenarios';
 import type { ScenarioRun } from '../../../shared/scenario-runs';
-import { useBriefResume } from './briefResume';
+import { useBriefConflict } from './briefConflict';
 import type { BriefSaveRef, ScenarioRunApi } from './stepContract';
 
 const AUTOSAVE_DELAY_MS = 800;
@@ -29,10 +29,10 @@ export function useBriefAutosave(
   run: ScenarioRun | null,
   briefSaveRef?: BriefSaveRef,
 ) {
-  const resume = useBriefResume(run, dirtyFields);
+  const conflict = useBriefConflict(run, dirtyFields);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<Promise<string | undefined> | null>(null);
-  const flushBrief = useCallback(() => {
+  const flushBrief = useCallback((keepLocal = false) => {
     if (timer.current) {
       clearTimeout(timer.current);
       timer.current = null;
@@ -43,43 +43,46 @@ export function useBriefAutosave(
     const save = async () => {
       let savedRunId: string | undefined;
       while (dirtyFields.current.size) {
+        conflict.settle(cleanBriefForSave(fields, latestValues.current));
         const dirty = fields.filter(field => dirtyFields.current.has(field.id));
         if (!dirty.length) break;
         const patch = cleanBriefForSave(dirty, latestValues.current);
-        const expectedRevision = resume.expectedRevision();
-        const result = await mutate('brief-autosave', 'update_brief', {
-          brief: patch, ...(expectedRevision !== undefined && { expectedRevision }),
-        });
+        const request = keepLocal ? undefined : conflict.request();
+        keepLocal = false;
+        const result = await mutate('brief-autosave', 'update_brief', { brief: patch, ...request });
         savedRunId = result?.run?.id ?? savedRunId;
         const current = cleanBriefForSave(dirty, latestValues.current);
         for (const { id } of dirty) {
           if (JSON.stringify(current[id]) === JSON.stringify(patch[id])) dirtyFields.current.delete(id);
         }
-        resume.saved(result?.run);
+        conflict.saved(result?.run);
       }
       return savedRunId;
     };
     pending.current = save()
       .catch((error: unknown) => {
-        resume.failed(error);
+        conflict.failed(error);
         throw error;
       })
       .finally(() => { pending.current = null; });
     return pending.current;
-  }, [dirtyFields, fields, latestValues, mutate, resume]);
+  }, [dirtyFields, fields, latestValues, mutate, conflict]);
+
+  /** Saves for an explicit action. A conflict is reported once, and repeating the action keeps the local text. */
+  const saveBrief = useCallback(() => flushBrief(conflict.held), [flushBrief, conflict]);
 
   const flushInBackground = useCallback(() => {
-    if (resume.held) return;
+    if (conflict.held) return;
     void flushBrief().catch(() => {
       // Keep failed edits dirty so the next save can retry them.
     });
-  }, [flushBrief, resume]);
+  }, [flushBrief, conflict]);
 
   const scheduleAutosave = useCallback(() => {
-    resume.edited();
+    conflict.edited();
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flushInBackground, AUTOSAVE_DELAY_MS);
-  }, [flushInBackground, resume]);
+  }, [flushInBackground, conflict]);
 
   useEffect(() => {
     if (!briefSaveRef) return;
@@ -94,10 +97,9 @@ export function useBriefAutosave(
     if (dirtyFields.current.size) timer.current = setTimeout(() => flushInBackgroundRef.current(), AUTOSAVE_DELAY_MS);
     return () => {
       if (timer.current) clearTimeout(timer.current);
-      if (isVerifyingPrivateOwner()) resume.hidden();
-      else flushInBackgroundRef.current();
+      if (!isVerifyingPrivateOwner()) flushInBackgroundRef.current();
     };
-  }, [dirtyFields, resume]);
+  }, [dirtyFields]);
 
-  return { flushBrief, flushInBackground, scheduleAutosave };
+  return { flushBrief, saveBrief, flushInBackground, scheduleAutosave };
 }

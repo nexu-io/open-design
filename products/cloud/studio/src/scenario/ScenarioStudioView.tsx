@@ -11,7 +11,7 @@ import { Menu, MenuGroup, MenuGroupLabel, MenuItem } from '../components/ui/Menu
 import type { useToast } from '../hooks/useToast';
 import { captureChatSubmission } from '../motion/chatOwner';
 import { usePoolUpload } from './poolUploadScope';
-import { useBriefResume } from './briefResume';
+import { useBriefConflict } from './briefConflict';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { useUnsentContent } from '../motion/unsentContent';
@@ -425,33 +425,35 @@ export function ScenarioStudioView({
   }, [runBrief]);
 
   const pendingSave = useRef<Promise<boolean> | null>(null);
-  const resume = useBriefResume(run, dirty);
-  const flush = useCallback((): Promise<boolean> => {
+  const conflict = useBriefConflict(run, dirty);
+  // A conflict is reported once. Repeating an explicit action then keeps the local text.
+  const flush = useCallback((keepLocal = false): Promise<boolean> => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     if (pendingSave.current) return pendingSave.current.then(ok => (ok && dirty.current.size ? flushRef.current() : ok));
     if (!dirty.current.size) return Promise.resolve(true);
     const save = async () => {
       try {
         while (dirty.current.size) {
+          conflict.settle(latest.current);
           const patch = Object.fromEntries([...dirty.current].map(id => [id, latest.current[id] ?? '']));
-          const expectedRevision = resume.expectedRevision();
-          const result = await api.mutate('studio-brief', 'update_brief', {
-            brief: patch, ...(expectedRevision !== undefined && { expectedRevision }),
-          });
+          if (!Object.keys(patch).length) break;
+          const request = keepLocal ? undefined : conflict.request();
+          keepLocal = false;
+          const result = await api.mutate('studio-brief', 'update_brief', { brief: patch, ...request });
           for (const id of Object.keys(patch)) if (latest.current[id] === patch[id]) dirty.current.delete(id);
-          resume.saved(result?.run);
+          conflict.saved(result?.run);
         }
         setSaveState('saved');
         return true;
       } catch (error) {
-        resume.failed(error);
+        conflict.failed(error);
         setSaveState('error');
         return false;
       }
     };
     pendingSave.current = save().finally(() => { pendingSave.current = null; });
     return pendingSave.current;
-  }, [api, resume]);
+  }, [api, conflict]);
 
   const flushRef = useRef(flush);
   flushRef.current = flush;
@@ -468,21 +470,20 @@ export function ScenarioStudioView({
   }, [onRegisterFlush, t, toast]);
   useEffect(() => {
     if (dirty.current.size) {
-      timer.current = setTimeout(() => { if (!resume.held) void flushRef.current(); }, AUTOSAVE_DELAY_MS);
+      timer.current = setTimeout(() => { if (!conflict.held) void flushRef.current(); }, AUTOSAVE_DELAY_MS);
     }
     return () => {
       if (timer.current) clearTimeout(timer.current);
-      if (isVerifyingPrivateOwner()) resume.hidden();
-      else if (dirty.current.size && !resume.held) void flushRef.current();
+      if (dirty.current.size && !isVerifyingPrivateOwner() && !conflict.held) void flushRef.current();
     };
-  }, [resume]);
+  }, [conflict]);
 
   const update = (patch: Record<string, string>) => {
     setSaveState('saving');
     for (const id of Object.keys(patch)) {
       if (briefFieldIds.has(id)) dirty.current.add(id);
     }
-    resume.edited();
+    conflict.edited();
     const next = { ...latest.current, ...patch };
     latest.current = next;
     setValues(next);
@@ -879,7 +880,7 @@ export function ScenarioStudioView({
     setMaking(true);
     try {
       if (!(await productSyncRef.current())) return;
-      if (!(await flush())) {
+      if (!(await flush(conflict.held))) {
         toast.showToast(t('Could not save brief revision.'), 'error', 'feedback');
         return;
       }
@@ -2510,7 +2511,7 @@ export function ScenarioStudioView({
                 <div className="om-ads-save-pill om-ads-save-pill--rail" role="status" aria-live="polite" data-brief-save="error">
                   <i className="om-ads-save-dot" aria-hidden="true" />
                   <span>{isZh ? '草稿保存失败，尚未保存的修改仍保留在此页' : 'Draft save failed. Unsaved edits remain on this page.'}</span>
-                  <Button variant="plain" size="sm" onClick={() => void flush()}>{t('Retry')}</Button>
+                  <Button variant="plain" size="sm" onClick={() => void flush(conflict.held)}>{t('Retry')}</Button>
                 </div>
               )}
               {pendingSource && (

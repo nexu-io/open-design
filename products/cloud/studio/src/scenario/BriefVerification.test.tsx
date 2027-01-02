@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findScenario } from '../../../shared/scenarios';
 import { beginPrivateOwnerVerification, dispatchPrivateAccountChanged, isVerifyingPrivateOwner, setPrivateSwrIdentity, subscribePrivateSwrIdentity } from '../motion/swrCache';
 import { ScenarioStudioView } from './ScenarioStudioView';
+import type { BriefSaveRef } from './stepContract';
 import { BriefStep } from './steps/BriefStep';
 import { createStepProps, makeBaseRun, mountStep, setFieldValue } from './steps/stepTestHelpers';
 import { useScenarioRun, type UseScenarioRunResult } from './useScenarioRun';
@@ -55,17 +56,19 @@ async function open(kind: keyof typeof editors, blank = false) {
     return Response.json({ run: structuredClone(run) });
   });
   let api!: UseScenarioRunResult;
+  const briefSaveRef: BriefSaveRef = { current: null };
+  let flushStudio: (() => Promise<boolean>) | null = null;
   function Editor() {
     api = useScenarioRun({ scenarioId: 'black-friday', runId, active: true, locale: 'en', resumeLatest: false,
-      t: message => message, onRunCreated: id => { runId = id; }, onToast: message => messages.push(message) });
+      t: message => message, onRunCreated: id => { runId = id; }, onToast: message => messages.push(message), briefSaveRef });
     if (!api.run && !blank) return null;
     if (kind === 'step') {
       const { props } = createStepProps('black-friday', 'brief', { run: api.run });
-      return <BriefStep {...props} run={api.run} api={api} renderExportMenu={() => null} />;
+      return <BriefStep {...props} run={api.run} api={api} briefSaveRef={briefSaveRef} renderExportMenu={() => null} />;
     }
     return <ScenarioStudioView scenario={findScenario('black-friday')!} run={api.run} api={api}
       toast={{ showToast: vi.fn() }} poolItems={[]} onAddPoolItems={vi.fn()} onRemovePoolItem={vi.fn()}
-      onCreateProductDraft={vi.fn()} onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()}
+      onRegisterFlush={flush => { flushStudio = flush; }} onCreateProductDraft={vi.fn()} onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()}
       onCopyAgentPrompt={vi.fn()} onExportBundle={vi.fn()} exportingBundle={false} onOpenMcp={vi.fn()} />;
   }
   function Page() {
@@ -82,6 +85,9 @@ async function open(kind: keyof typeof editors, blank = false) {
       run = { ...run, revision: run.revision + 1, brief: { ...run.brief, [id]: value } };
     },
     type: (value: string) => act(async () => setFieldValue(field(), value)),
+    refresh: () => act(async () => api.refresh()),
+    /** What changing the draft or mode does first. */
+    leave: () => act(async () => { await (kind === 'studio' ? flushStudio!() : briefSaveRef.current!()?.catch(() => {})); }),
     wait: () => act(async () => { await vi.advanceTimersByTimeAsync(1_000); }),
     verify: (refresh = false) => act(async () => {
       beginPrivateOwnerVerification();
@@ -221,6 +227,48 @@ describe.each(Object.keys(editors) as (keyof typeof editors)[])('%s brief editor
     await page.wait();
     expect(page.saved()).toBe('Mine');
     expect(page.messages).toEqual([]);
+    await page.unmount();
+  });
+
+  it.each([
+    ['before', false], ['before', true], ['after', false],
+  ] as const)('keeps a competing value loaded before the check starts (%s, new draft=%s)', async (lost, blank) => {
+    const page = await open(kind, blank);
+    page.network.lost = lost;
+    await page.type('Local');
+    await page.wait();
+    page.network.lost = false;
+    page.remote('Remote');
+    await page.refresh();
+    await page.verify();
+    await page.wait();
+    expect(page.saved()).toBe('Remote');
+    expect(page.field().value).toBe('Local');
+    expect(page.messages).toContain('This workflow changed elsewhere. Showing the latest version.');
+    await page.verify();
+    await page.wait();
+    await page.unmount();
+    await page.wait();
+    expect(page.saved()).toBe('Remote');
+  });
+
+  it('keeps a competing value when opening a new draft after the conflict', async () => {
+    const page = await open(kind);
+    page.network.lost = 'before';
+    await page.type('Local');
+    await page.wait();
+    page.network.lost = false;
+    page.remote('Remote');
+    await page.verify(true);
+    await page.wait();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await page.leave();
+      expect(page.saved()).toBe('Remote');
+      expect(page.field().value).toBe('Local');
+    }
+    await page.type('Mine');
+    await page.leave();
+    expect(page.saved()).toBe('Mine');
     await page.unmount();
   });
 });
