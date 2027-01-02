@@ -1,5 +1,5 @@
 export const PREBUNDLE_RUNTIME_DEPENDENCIES = {
-  "better-sqlite3": "12.10.0",
+  "better-sqlite3": "13.2.0",
   "blake3-wasm": "2.1.5",
 } as const;
 

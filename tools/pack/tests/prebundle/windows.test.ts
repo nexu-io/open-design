@@ -94,7 +94,7 @@ describe("win standalone prebundle policy", () => {
     // the daemon dies at boot with ERR_MODULE_NOT_FOUND (issue #4638).
     expect(WIN_PREBUNDLE_RUNTIME_DEPENDENCIES).toEqual({
       "@ffmpeg-installer/ffmpeg": "1.1.0",
-      "better-sqlite3": "12.10.0",
+      "better-sqlite3": "13.2.0",
       "blake3-wasm": "2.1.5",
       "hyperframes": "0.8.1",
       "gsap": "3.14.2",
