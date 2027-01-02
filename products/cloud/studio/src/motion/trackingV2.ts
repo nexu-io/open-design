@@ -52,6 +52,11 @@ import {
   readTrackingRuntimeConfigFromDocument,
   type BrowserTrackingRuntimeConfig,
 } from '../../../shared/tracking-runtime-config.ts';
+import {
+  buildInternalHosts,
+  resolveAuthHandoffFirstTouch,
+  resolveFirstTouchForCapture,
+} from './trackingV2LegacyFirstTouch.ts';
 import { readStorage, writeStorage } from '../gameHostBoundary/storage';
 import { appendLoginCampaign, readLoginCampaign, type LoginCampaign } from './loginReferral';
 
@@ -527,15 +532,7 @@ export function captureV2AttributionFromLocation(
   if (!suppressed) {
     captureAgentAttribution(firstTouch, attributionCookies, runtimeConfigState, landing, now);
   }
-  const currentHost = typeof window !== 'undefined' ? window.location.hostname : undefined;
-  const internalHosts = [
-    'open-design.ai',
-    'open-design.app',
-    'opendesign.ai',
-    'localhost',
-    '127.0.0.1',
-    ...(currentHost ? [currentHost] : []),
-  ];
+  const internalHosts = buildInternalHosts(typeof window !== 'undefined' ? window.location.hostname : undefined);
   const referrerKind = classifyReferrerKind(referrer, internalHosts);
 
   const { utmSource, utmMedium, utmCampaign, utmContent, utmTerm } = pageUtm(landing);
@@ -565,21 +562,14 @@ export function captureV2AttributionFromLocation(
   const deviceId = getOrCreateV2DeviceId(trustedDeviceCandidate);
 
   const isoNow = now.toISOString();
-  if (!firstTouch) {
-    const candidate: V2FirstTouch = {
-      ...(landing?.utm_source ? { utm_source: landing.utm_source } : {}),
-      ...(landing?.utm_medium ? { utm_medium: landing.utm_medium } : {}),
-      ...(landing?.utm_campaign ? { utm_campaign: landing.utm_campaign } : {}),
-      ...(landing?.utm_content ? { utm_content: landing.utm_content } : {}),
-      ...(landing?.utm_term ? { utm_term: landing.utm_term } : {}),
-      ...(refShareId ? { ref_share_id: refShareId } : {}),
-      ...(refWorkId ? { ref_work_id: refWorkId } : {}),
-      ...(referralCode ? { referral_code: referralCode } : {}),
-      referrer_kind: referrerKind,
-      at: isoNow,
-    };
-    writeCookie(V2_COOKIE_NAMES.firstTouch, JSON.stringify(candidate), THIRTY_DAYS_SEC);
-    firstTouch = candidate;
+  const { firstTouch: resolvedFirstTouch, legacyFirstTouch, shouldPersist } = resolveFirstTouchForCapture({
+    existing: firstTouch, referrerKind, internalHosts, isoNow,
+    utmSource: landing?.utm_source, utmMedium: landing?.utm_medium, utmCampaign: landing?.utm_campaign,
+    utmContent: landing?.utm_content, utmTerm: landing?.utm_term, refShareId, refWorkId, referralCode,
+  });
+  firstTouch = resolvedFirstTouch;
+  if (shouldPersist) {
+    writeCookie(V2_COOKIE_NAMES.firstTouch, JSON.stringify(firstTouch), THIRTY_DAYS_SEC);
   }
 
   let lastTouch = readV2LastTouch();
@@ -602,21 +592,24 @@ export function captureV2AttributionFromLocation(
   // `visit_id` (30m inactivity / calendar-day rollover) so downstream pages such as Home/Explore
   // and Super Agent retain agent-launch attribution without mutating `od_first_touch` or leaking
   // across separate browser tabs.
-  const campaign = landing ? captureVisitCampaign(landing, now) : readVisitScopedUtm(getV2VisitId(now));
+  const existingVisitUtm = landing ? undefined : readVisitScopedUtm(getV2VisitId(now));
+  const legacyLanding: LoginCampaign | undefined =
+    !landing && !existingVisitUtm && referrerKind === 'internal' && legacyFirstTouch?.utm_source
+      ? {
+          utm_source: legacyFirstTouch.utm_source,
+          ...(legacyFirstTouch.utm_medium ? { utm_medium: legacyFirstTouch.utm_medium } : {}),
+          ...(legacyFirstTouch.utm_campaign ? { utm_campaign: legacyFirstTouch.utm_campaign } : {}),
+          ...(legacyFirstTouch.utm_content ? { utm_content: legacyFirstTouch.utm_content } : {}),
+          ...(legacyFirstTouch.utm_term ? { utm_term: legacyFirstTouch.utm_term } : {}),
+        }
+      : undefined;
+  const campaign = landing ? captureVisitCampaign(landing, now) : legacyLanding ? captureVisitCampaign(legacyLanding, now) : existingVisitUtm;
 
   return {
-    deviceId,
-    firstTouch,
-    lastTouch,
-    referrerKind,
-    utmSource: campaign?.utmSource,
-    utmMedium: campaign?.utmMedium,
-    utmCampaign: campaign?.utmCampaign,
-    utmContent: campaign?.utmContent,
-    utmTerm: campaign?.utmTerm,
-    refShareId,
-    refWorkId,
-    referralCode,
+    deviceId, firstTouch, lastTouch, referrerKind,
+    utmSource: campaign?.utmSource, utmMedium: campaign?.utmMedium,
+    utmCampaign: campaign?.utmCampaign, utmContent: campaign?.utmContent,
+    utmTerm: campaign?.utmTerm, refShareId, refWorkId, referralCode,
   };
 }
 
@@ -687,7 +680,10 @@ export function hasV2LoginInvitation(): boolean {
 
 export function readV2LoginAttribution() {
   const lastTouch = readV2LastTouch();
-  const firstTouch = readV2FirstTouch();
+  const firstTouch = resolveAuthHandoffFirstTouch(
+    readV2FirstTouch(),
+    typeof window !== 'undefined' ? window.location?.hostname : undefined,
+  );
   const refShare = lastTouch?.ref_share_id ?? firstTouch?.ref_share_id;
   const refWork = lastTouch?.ref_work_id ?? firstTouch?.ref_work_id;
   const { current, campaign } = readLoginVisit();
