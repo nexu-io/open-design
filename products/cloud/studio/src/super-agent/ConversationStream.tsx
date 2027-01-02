@@ -8,7 +8,7 @@ import { useGuestChatOwner } from './useGuestChatOwner';
 import { isExactTurnRetry, type ChatSend, type ChatQueueEdit } from './chatSend';
 import { draftRoute, holdRejectedDraft, restoreRejectedChatDraft } from './rejectedChatDraft';
 import type { ChatSubmission } from '../../../shared/chat-submission';
-import { captureChatSubmission } from '../motion/chatOwner';
+import { captureChatSubmission, onceChatAccountBound, type StudioSubmission } from '../motion/chatOwner';
 import { CreationTypeMenu, type CreationType } from './CreationTypeMenu';
 import { SuspenseMountSignal } from './SuspenseMountSignal';
 import { applyFullDraftSeed, applyPreservedDraftSeed, buildSocialTemplateHiddenDirective, findSocialTemplateAttachment, getSocialUploadChipLabel, pickerAuthSuccessHandler, removeSocialTemplatesFromRef, SocialTemplateUploadChip, stageGuestFilesForSignIn, usePendingGuestUploads } from './socialTemplateComposer';
@@ -33,7 +33,7 @@ import { captureStorageScope } from '../gameHostBoundary/storage';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowRightUpLine, RiArrowUpLine, RiCheckboxBlankFill, RiClapperboardLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiEyeLine, RiFileCopyLine, RiFolderLine, RiGitForkLine, RiLayoutColumnLine, RiLayoutLine, RiLoader4Line, RiLockLine, RiMovieLine, RiPlugLine, RiRefreshLine, RiRobotLine, RiShieldCheckLine, RiSideBarLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
-import { startTransition, Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { startTransition, Suspense, useCallback, useContext, useEffect, useImperativeHandle, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import { designRoutes, findDesignScenario } from '../../../shared/design-project';
 import { isTvStudioArtifact } from '../../../shared/tv-studio-host';
@@ -871,7 +871,7 @@ export function ConversationStream({
     if (draftSeed.restoreOnly) {
       // The trial copy is already attached when its drawing is sent.
       const current = attachmentsRef.current;
-      const sameAttachments = draftSeed.retryTurn && current.length === draftSeed.attachments?.length
+      const sameAttachments = current.length === draftSeed.attachments?.length
         && current.every((item, i) => item === draftSeed.attachments?.[i]);
       if (composerRef.current?.getSnapshot().text || (current.length && !sameAttachments)) return;
     }
@@ -2283,8 +2283,26 @@ export function ConversationStream({
     }
   };
 
+  const cancelDraftRestore = useRef<(() => void) | undefined>(undefined);
+  // Activity hides this editor during verification. Keep waiting until the draft changes or unmounts.
+  useInsertionEffect(() => () => {
+    cancelDraftRestore.current?.();
+    cancelDraftRestore.current = undefined;
+  }, [effectiveScopeKey, cloudGuest]);
+
   const restoreComposerDraft = useComposerDraftRestore(mountedRef, effectiveScopeKeyRef, snapshot => {
     if (previousDraft.current.draftOwner !== draftOwner) return;
+    const submission: StudioSubmission | undefined = snapshot.submission;
+    if (submission?.unconfirmed && submission.canRestoreDraft?.() === 'pending') {
+      // Keep the snapshot out of the editor and guest storage until the page verifies its owner.
+      draftSubmission.current = submission;
+      cancelDraftRestore.current?.();
+      cancelDraftRestore.current = onceChatAccountBound(() => {
+        cancelDraftRestore.current = undefined;
+        restoreComposerDraft(snapshot);
+      });
+      return;
+    }
     const currentSnap = composerRef.current?.getSnapshot();
     if (
       (currentSnap && (currentSnap.text.trim() || currentSnap.mentions.length > 0))
