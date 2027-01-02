@@ -24,8 +24,8 @@ export type TurnRetry = {
 
 // A lost response or a proxy failure can hide an accepted turn.
 export function mayHaveStarted(error: unknown) {
-  const status = (error as { status?: number })?.status;
-  return status ? status >= 500 : !(error instanceof DOMException && error.name === 'AbortError');
+  const { status, dispatched } = (error ?? {}) as { status?: number; dispatched?: boolean };
+  return status ? status >= 500 : dispatched || !(error instanceof DOMException && error.name === 'AbortError');
 }
 
 // Compare what the user could edit. Rebuilding the turn would add defaults to an auto-send.

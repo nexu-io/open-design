@@ -211,12 +211,18 @@ async function saRequest<T>(path: string, method = 'GET', body?: unknown, signal
   const scope = submission && owner !== 'local' ? captureChatResponseScope(submission) : undefined;
   const headers = submission ? await chatHeaders(submission) : {};
   assertChatDispatch(method, path, submission);
-  const response = await gameFetch(`${SUPER_AGENT_API}${path}`, {
-    method,
-    ...(signal ? { signal } : {}),
-    ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }),
-  });
-  const text = await response.text();
+  let response: Response, text: string;
+  try {
+    response = await gameFetch(`${SUPER_AGENT_API}${path}`, {
+      method,
+      ...(signal ? { signal } : {}),
+      ...(body === undefined ? {} : { headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) }),
+    });
+    text = await response.text();
+  } catch (error) {
+    // An interruption after dispatch looks like one before it, but the gateway may have accepted the turn.
+    throw error instanceof DOMException ? Object.assign(error, { dispatched: true }) : error;
+  }
   if (owner !== superAgentCacheOwner() && response.status !== 409) {
     if (!submission || !response.ok) {
       // Retry decisions still need the status, even when the response body belongs to a previous owner.

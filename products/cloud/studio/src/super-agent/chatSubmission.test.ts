@@ -569,6 +569,19 @@ it.each([
   });
 });
 
+it.each([['after', turn], ['before', undefined]] as const)(
+  'keeps the request ID only for a send interrupted %s dispatch', async (when, retry) => {
+    bind('first', 'shared');
+    const submission = captureChatSubmission()!;
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new DOMException('Interrupted', 'AbortError'); }));
+    if (when === 'before') submission.canDispatch = () => false;
+    const error = await startSuperAgentTurn('chat', turn, submission).catch(error => error);
+    expect(error).toMatchObject({ name: 'AbortError' });
+    expect(fetch).toHaveBeenCalledTimes(when === 'after' ? 1 : 0);
+    expect(turnToRetry(error, submission, turn)).toEqual(retry);
+  },
+);
+
 it('strips the saved turn and all request IDs when moving a retry to a verified workspace', () => {
   const draft = draftForNewWorkspace({
     text: turn.text, requestId: turn.requestId, gameBriefRequestId: 'brief', retryTurn: turn,
