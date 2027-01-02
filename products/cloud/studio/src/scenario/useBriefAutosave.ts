@@ -28,37 +28,14 @@ export function lostResponse(error: unknown) {
   return !(error instanceof DOMException && error.name === 'AbortError');
 }
 
-// A refresh and a lost response can arrive in either order.
-export function reconcileBrief(edit: BriefEdit, latest: BriefValues, unanswered?: BriefValues) {
-  if (unanswered) {
-    const values = edit.unanswered ??= {};
-    for (const [id, value] of Object.entries(unanswered)) {
-      (values[id] ??= new Set()).add(JSON.stringify(value));
-    }
-  }
-  if (!edit.unanswered) return;
-  for (const [id, values] of Object.entries(edit.unanswered)) {
-    // Only replacement text starts from a confirmed earlier submission.
-    if (!sameValue(latest[id], edit.values[id]) && values.has(JSON.stringify(latest[id]))) {
-      edit.base[id] = latest[id];
-      delete edit.unanswered[id];
-    }
-  }
-}
-
-export function briefReadReason(edit: BriefEdit, patch: BriefValues) {
-  if (!edit.unanswered) return;
-  for (const [id, value] of Object.entries(patch)) {
-    if (edit.unanswered[id] && sameValue(edit.base[id], value)) return 'revert';
-  }
-  if (Object.entries(patch).some(([id, value]) => edit.unanswered?.[id]?.has(JSON.stringify(value)))) return 'retry';
-}
-
-export function briefChanges(base: Partial<BriefValues>, values: BriefValues, latest = base) {
+export function briefChanges(base: Partial<BriefValues>, values: BriefValues, latest = base, unanswered?: BriefValues) {
   const changes: BriefValues = {};
   for (const [id, value] of Object.entries(values)) {
-    if (sameValue(value, base[id]) || sameValue(value, latest[id])) continue;
-    if (!sameValue(latest[id], base[id])) {
+    if (sameValue(value, latest[id])) continue;
+    // A later revision may have reverted an unanswered write, even back to its base.
+    const submitted = unanswered?.[id];
+    if (submitted === undefined && sameValue(value, base[id])) continue;
+    if (!sameValue(latest[id], submitted ?? base[id])) {
       throw new ScenarioApiError('SCENARIO_CONFLICT', 'Brief changed elsewhere');
     }
     changes[id] = value;
@@ -75,12 +52,12 @@ export function useBriefAutosave(
   const [failed, setFailed] = useState(false);
   const edit = edits?.brief ?? local.current;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const resetBrief = () => {
+  const resetBrief = (unanswered?: BriefEdit['unanswered']) => {
     edit.values = {};
     edit.base = {};
     edit.versionBase = undefined;
     edit.retry = undefined;
-    edit.unanswered = undefined;
+    edit.unanswered = unanswered;
     edit.conflict = undefined;
     setFailed(false);
   };
@@ -94,10 +71,8 @@ export function useBriefAutosave(
 
     if (edit.conflict) {
       if (!explicit) return Promise.reject(edit.conflict);
-      // A background flush can discover a conflict while this run is hidden.
-      for (const id of Object.keys(edit.values)) {
-        if (!edit.unanswered?.[id]) edit.base[id] = run?.brief[id];
-      }
+      for (const id of Object.keys(edit.values)) edit.base[id] = run?.brief[id];
+      edit.unanswered = undefined;
       edit.conflict = undefined;
     }
     const save = async () => {
@@ -131,7 +106,6 @@ export function useBriefAutosave(
       return savedRunId;
     };
     edit.pending = save().catch(error => {
-      if (error instanceof ScenarioApiError && error.code === 'SCENARIO_CONFLICT') edit.conflict = error;
       setFailed(true);
       throw error;
     }).finally(() => { edit.pending = undefined; });
@@ -148,6 +122,7 @@ export function useBriefAutosave(
     // Autosave advances the run before Save version captures the whole form.
     const base = { ...edit.versionBase };
     edit.versionBase = base;
+    if (edit.retry && 'restoreId' in edit.retry) edit.values = { ...edit.retry.values, ...edit.values };
     edit.retry = undefined;
     for (const id of Object.keys(patch)) {
       if (!(id in base)) base[id] = run?.brief[id];
@@ -159,7 +134,6 @@ export function useBriefAutosave(
     edit.conflict = undefined;
     setFailed(false);
     edit.values = { ...edit.values, ...patch };
-    if (run) reconcileBrief(edit, run.brief);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flushInBackground, AUTOSAVE_DELAY_MS);
   }, [edit, flushInBackground, run]);

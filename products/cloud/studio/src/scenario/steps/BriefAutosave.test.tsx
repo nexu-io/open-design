@@ -54,15 +54,19 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
     return { job: { id: String(jobId), state, libraryAssets: [{ assetId: String(jobId), versionId: 'v1' }] } };
   });
   const host = {
-    assets,
+    assets, origin: () => 'https://fixture.invalid',
     resolveAsset: async () => ({ asset: { id: 'tote', modality: 'image' }, version: { id: 'v1' } }),
   } as ScenarioHost;
   const calls: string[] = [];
-  const network = { delay: '', lose: false as boolean | 'body' | 'incomplete' | 503, holdResponse: false, release: Promise.withResolvers<void>() };
+  const network = { delay: '', lose: false as boolean | 'before' | 'body' | 'incomplete' | 503, holdResponse: false, release: Promise.withResolvers<void>() };
   vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
     const request = JSON.parse(String(init.body)).arguments.scenario;
     calls.push(request.command);
     if (network.delay === request.command) await network.release.promise;
+    if (network.lose === 'before') {
+      network.lose = false;
+      throw new TypeError('Request lost');
+    }
     let response: Response;
     try {
       response = Response.json(await scenarioOperation(runs, request, host));
@@ -112,7 +116,7 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
     [...mounted.container.querySelectorAll('button')].find(button => button.textContent?.includes(label))!.click();
   });
   return {
-    runs, network, calls, click, field, stored, onToast, stepToast, assets, dispatches, copy, unmount: mounted.unmount,
+    runs, host, network, calls, click, field, stored, onToast, stepToast, assets, dispatches, copy, unmount: mounted.unmount,
     container: mounted.container,
     api: () => api,
     mode: (mode: 'studio' | 'agent') => mounted.rerender(<Editor runId={a} mode={mode} />),
@@ -684,7 +688,7 @@ it.each([
   { local: '', remote: 'Replacement', reopen: false },
   { local: '  café 世界 ', remote: '  café 世界', reopen: true },
   { local: '文'.repeat(3000), remote: 'Other notes', reopen: false },
-])('keeps the local brief on a competing version retry (case %#)', async ({ local, remote, reopen }) => {
+])('keeps the newer brief on a committed version retry (case %#)', async ({ local, remote, reopen }) => {
   const page = await editor(false, 'ai-influencer');
   try {
     const notes = () => page.container.querySelector<HTMLTextAreaElement>('#brief-ai-influencer-scriptOutline')!;
@@ -707,9 +711,12 @@ it.each([
     await page.version();
     expect((await page.stored()).brief.scriptOutline).toBe(remote);
     expect((await page.stored()).revision).toBe(run.revision + 1);
-    expect(notes().value).toBe(local);
-    expect(page.onToast).toHaveBeenCalledWith('This workflow changed elsewhere. Showing the latest version.', 'error', 'feedback');
-    expect(page.stepToast).not.toHaveBeenCalledWith('Version saved', 'info', 'feedback');
+    expect(notes().value).toBe(remote);
+    expect(page.onToast).not.toHaveBeenCalled();
+    expect(page.stepToast).toHaveBeenCalledWith('Version saved', 'info', 'feedback');
+    await page.reopen();
+    expect((await page.stored()).brief.scriptOutline).toBe(remote);
+    expect(page.calls.filter(call => call === 'add_iteration')).toHaveLength(1);
   } finally { await page.unmount(); }
 });
 
@@ -756,21 +763,168 @@ it('snapshots the refreshed brief when Save version flushes a pending edit', asy
   } finally { await page.unmount(); }
 });
 
-it('keeps other fields when a lost version still needs a local change', async () => {
+it.each([true, false])('checks the original version before merging a retry (committed %s)', async committed => {
   const page = await editor();
   try {
     await page.type('Local');
     await page.advance(850);
-    page.network.lose = true;
+    page.network.lose = committed ? true : 'before';
     await page.version();
     await page.remoteScript();
     await page.change({ productName: 'Original', promoCode: 'Other' });
+    const before = await page.stored();
+    page.calls.length = 0;
     await page.version();
     await page.reopen();
     const latest = await page.stored();
-    expect(latest.brief).toMatchObject({ productName: 'Local', promoCode: 'Other' });
-    expect(latest.steps.brief.iterations.at(-1)?.outputs[0]).toMatchObject({ type: 'brief', values: latest.brief });
+    expect(latest.revision).toBe(before.revision + (committed ? 0 : 1));
+    expect(page.calls.filter(call => call !== 'get')).toEqual(committed ? [] : ['add_iteration']);
+    expect(latest.brief).toMatchObject({ productName: committed ? 'Original' : 'Local', promoCode: 'Other' });
+    expect(page.field().value).toBe(latest.brief.productName);
+    if (committed) expect(latest.steps.brief).toEqual(before.steps.brief);
+    else expect(latest.steps.brief.iterations.at(-1)?.outputs[0]).toMatchObject({ type: 'brief', values: latest.brief });
+    expect(page.stepToast).toHaveBeenCalledWith('Version saved', 'info', 'feedback');
     expect(page.onToast).not.toHaveBeenCalled();
+  } finally { await page.unmount(); }
+});
+
+it('reports a competing field when a lost version never committed', async () => {
+  const page = await editor();
+  try {
+    await page.type('Local');
+    await page.blur();
+    page.network.lose = 'before';
+    await page.version();
+    await page.change({ productName: 'Other' });
+    await page.version();
+    await page.reopen();
+    expect(page.onToast).toHaveBeenCalledTimes(1);
+    expect(page.field().value).toBe('Local');
+    expect((await page.stored()).brief.productName).toBe('Other');
+    expect(page.calls.filter(call => call === 'add_iteration')).toHaveLength(1);
+  } finally { await page.unmount(); }
+});
+
+it.each(['', 'x', '世界 🚀', 'x'.repeat(120)])('waits for the blur save before confirming Restore (case %#)', async text => {
+  const page = await editor();
+  try {
+    await page.version();
+    const before = await page.stored();
+    page.network.delay = 'update_brief';
+    await page.type(text);
+    await page.blur();
+    expect(page.busy('brief-autosave')).toBe(true);
+    await page.click('Restore');
+    expect(page.stepToast).not.toHaveBeenCalledWith('Brief restored', 'info', 'feedback');
+    await act(async () => page.network.release.resolve());
+    expect(page.stepToast).toHaveBeenCalledWith('Brief restored', 'info', 'feedback');
+    await page.reopen();
+    const latest = await page.stored();
+    expect(latest.brief).toEqual(before.brief);
+    expect(page.field().value).toBe('Original');
+    expect(latest.revision).toBe(before.revision + 2);
+    expect(page.calls.filter(call => call === 'update_brief')).toHaveLength(2);
+  } finally { await page.unmount(); }
+});
+
+it('checks a lost blur save before restoring the original brief', async () => {
+  const page = await editor();
+  try {
+    await page.version();
+    page.network.lose = true;
+    await page.type('Changed');
+    await page.blur();
+    await page.click('Restore');
+    await page.reopen();
+    expect((await page.stored()).brief.productName).toBe('Original');
+    expect(page.calls.filter(call => call === 'update_brief')).toHaveLength(2);
+  } finally { await page.unmount(); }
+});
+
+it('keeps an uncommitted Restore when another field is edited', async () => {
+  const page = await editor();
+  try {
+    await page.version();
+    await page.type('Changed');
+    await page.blur();
+    page.network.lose = 'before';
+    await page.click('Restore');
+    const before = await page.stored();
+    await page.click('All fields');
+    await act(async () => setFieldValue(page.container.querySelector<HTMLInputElement>('#brief-black-friday-promoCode')!, 'NEW'));
+    await page.advance(850);
+    await page.reopen();
+    const latest = await page.stored();
+    expect(latest.brief).toMatchObject({ productName: 'Original', promoCode: 'NEW' });
+    expect(latest.revision).toBe(before.revision + 1);
+  } finally { await page.unmount(); }
+});
+
+it.each([
+  ['Retry', 'Original'], ['Retry', 'Other'], ['Restore', 'Local'], ['Restore', 'Other'],
+])('allows a deliberate %s after reporting a lost write conflict with "%s"', async (action, remote) => {
+  const restore = action === 'Restore';
+  const page = await editor(!restore);
+  try {
+    if (restore) await page.version();
+    await page.type('Local');
+    if (restore) await page.blur();
+    page.network.lose = true;
+    if (restore) await page.click(action);
+    else await page.advance(850);
+    if (remote !== 'Other') await page.refresh();
+    await page.change({ productName: remote, promoCode: 'Remote' });
+    if (remote === 'Other') await page.refresh();
+    const before = await page.stored();
+    page.calls.length = 0;
+    await page.click(action);
+    expect(page.onToast).toHaveBeenCalledTimes(1);
+    expect((await page.stored()).brief).toEqual(before.brief);
+    expect(page.calls).not.toContain('update_brief');
+    await page.click(action);
+    await page.reopen();
+    const latest = await page.stored();
+    expect(latest.brief).toMatchObject({ productName: restore ? 'Original' : 'Local', promoCode: 'Remote' });
+    expect(latest.revision).toBe(before.revision + 1);
+    expect(page.calls.filter(call => call === 'update_brief')).toHaveLength(1);
+    expect(page.onToast).toHaveBeenCalledTimes(1);
+    if (!restore) {
+      await page.click('make with Agent');
+      expect(page.copy).toHaveBeenCalledTimes(1);
+    }
+  } finally { await page.unmount(); }
+});
+
+it.each(['template', 'blank'])('links the original %s project after a workflow conflict', async mode => {
+  const page = await editor();
+  try {
+    const projects = new Map<string, string>();
+    const create = vi.fn(async ({ requestId, title }: { requestId: string; title?: string }) => {
+      const first = !projects.size;
+      const id = projects.get(requestId) ?? crypto.randomUUID();
+      projects.set(requestId, id);
+      if (first) {
+        const run = await page.stored();
+        await page.runs.updateRun({ runId: run.id, expectedRevision: run.revision,
+          requestId: 'rename', changes: { title: 'Renamed' } });
+      }
+      return { id, title, revision: 1, versionId: 'v1' };
+    });
+    page.host.design = { create } as ScenarioHost['design'];
+    const stepId = 'detail-page';
+    const save = () => page.api().mutate('create-page', 'create_page', {
+      stepId, mode, ...(mode === 'template' && { templateId: 'dashboard' }),
+    });
+    await act(async () => { await expect(save()).rejects.toMatchObject({ code: 'SCENARIO_CONFLICT' }); });
+    const [original] = projects.values();
+    await act(async () => { await save(); });
+    await page.reopen();
+    const run = await page.stored();
+    expect(projects.size).toBe(1);
+    expect(create.mock.calls[1]).toEqual(create.mock.calls[0]);
+    expect(run.steps[stepId].links.designProjectId).toBe(original);
+    expect(run.steps[stepId].iterations).toHaveLength(1);
+    expect(page.calls.filter(call => call === 'create_page')).toHaveLength(2);
   } finally { await page.unmount(); }
 });
 
@@ -818,9 +972,11 @@ it('checks a replay against later versions even without a focus refresh', async 
     await page.runs.addIteration({ runId: first.id, expectedRevision: first.revision, requestId: 'remote', stepId: 'brief',
       iteration: { source: 'manual', outputs: [] } });
     await page.version();
+    await page.reopen();
     const { iterations, activeIterationId } = (await page.stored()).steps.brief;
-    expect(iterations).toHaveLength(3);
-    expect(activeIterationId).toBe(iterations[2].id);
+    expect(iterations).toHaveLength(2);
+    expect(activeIterationId).toBe(iterations[1].id);
+    expect(page.calls.filter(call => call === 'add_iteration')).toHaveLength(1);
   } finally { await page.unmount(); }
 });
 
