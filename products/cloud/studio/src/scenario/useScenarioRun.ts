@@ -10,9 +10,9 @@ import {
   type ScenarioId,
   type ScenarioStepDefinition,
 } from '../../../shared/scenarios';
-import type { ScenarioCommand, ScenarioRun, ScenarioStepState } from '../../../shared/scenario-runs';
+import type { IterationOutput, ScenarioCommand, ScenarioRun, ScenarioStepState } from '../../../shared/scenario-runs';
 import { ScenarioApiError, scenarioClient, scenarioRequest } from './scenarioClient';
-import { briefChanged, lostResponse, reconcileBrief } from './useBriefAutosave';
+import { briefChanges, briefReadReason, lostResponse, reconcileBrief } from './useBriefAutosave';
 import type { BriefSaveRef, ScenarioEdits, ScenarioRunApi } from './stepContract';
 import type { useToast } from '../hooks/useToast';
 
@@ -180,6 +180,33 @@ async function sendCommand<T>(
   checkOwner: () => void,
   readCurrent?: () => Promise<void>,
 ): Promise<T> {
+  const edit = draft.edits.brief;
+  const versionBase = edit.versionBase;
+  const iteration = command === 'add_iteration' ? args.iteration as { outputs?: IterationOutput[] } : undefined;
+  const brief = iteration?.outputs?.find(output => output.type === 'brief');
+  if (brief && iteration && draft.run) {
+    const lost = edit.retry && 'requestId' in edit.retry ? edit.retry : undefined;
+    if (lost) await readCurrent?.();
+    const run = draft.run;
+    const changes = lost ? briefChanges(versionBase ?? {}, lost.values, run.brief) : {};
+    if (lost && !Object.keys(changes).length) {
+      // Keep a later script active. An empty placeholder still needs an explicit version.
+      const step = run.steps[String(args.stepId)];
+      const saved = step.iterations.find(item => item.requestId === lost.requestId);
+      const active = step.iterations.find(item => item.id === step.activeIterationId);
+      if (saved && (active?.outputs.length || Object.keys(lost.values).length)) {
+        if (edit.retry === lost) {
+          edit.retry = undefined;
+          edit.versionBase = undefined;
+        }
+        return { run, iteration: saved } as T;
+      }
+    }
+    // The flush may have refreshed other fields before React rendered the new form.
+    const values = { ...brief.values, ...run.brief, ...changes };
+    const outputs = iteration.outputs?.map(output => output === brief ? { ...brief, values } : output);
+    args = { ...args, iteration: { ...iteration, outputs } };
+  }
   const revision = draft.run?.revision ?? 0;
   const retain = RETAIN_REQUEST.has(command);
   const providedId = retain && typeof args.requestId === 'string' ? args.requestId : undefined;
@@ -255,10 +282,22 @@ async function sendCommand<T>(
     const pending = submit();
     request.pending = pending;
     const result = await pending;
+    if (brief && edit.versionBase === versionBase) {
+      edit.retry = undefined;
+      edit.versionBase = undefined;
+    }
     forget();
     return result;
   } catch (error) {
     checkOwner();
+    if (brief && lostResponse(error)) {
+      forget();
+      if (edit.versionBase === versionBase) {
+        // Only fields edited here belong to the retry, even though a version stores the full form.
+        const values = briefChanges({ ...brief.values, ...versionBase }, brief.values);
+        edit.retry = { requestId: request.requestId, values };
+      }
+    }
     if (command === 'update_brief' && intent === 'brief-autosave' && draft.run && lostResponse(error)) {
       reconcileBrief(draft.edits.brief, draft.run.brief, args.brief as ScenarioRun['brief']);
     }
@@ -609,26 +648,49 @@ export function useScenarioRun({
       try {
         checkWrite();
         const current = await ensureRun();
-        const patch = command === 'update_brief' ? args.brief as ScenarioRun['brief'] : undefined;
+        const readCurrent = async () => {
+          checkWrite();
+          const fresh = await scenarioClient.get(current.id);
+          checkWrite();
+          applyRun(draft, fresh.run, true);
+        };
+        const edit = draft.edits.brief;
+        const restore = intent === 'brief-restore' && edit.retry && 'restoreId' in edit.retry ? edit.retry : undefined;
+        const patch = restore?.values ?? (command === 'update_brief' ? args.brief as ScenarioRun['brief'] : undefined);
+        // A revert can look unchanged until we know whether the earlier save committed.
+        const read = patch && briefReadReason(edit, patch);
+        if (restore || read === 'revert') await readCurrent();
+        else if (read === 'retry') {
+          // An identical autosave can still try its guarded revision during a read outage.
+          await readCurrent().catch(error => {
+            if (!lostResponse(error)) throw error;
+          });
+        }
         const send = () => {
           checkWrite();
           const latest = draft.run ?? current;
-          if (patch && briefChanged(draft.edits.brief, current.brief, latest.brief, patch)) {
-            throw new ScenarioApiError('SCENARIO_CONFLICT', 'Brief changed elsewhere');
+          let payload = args;
+          if (patch) {
+            // A blank draft only learns its starting values when creation finishes.
+            for (const id of Object.keys(edit.values)) {
+              if (!(id in edit.base)) edit.base[id] = current.brief[id];
+            }
+            const base = restore?.base ?? { ...current.brief, ...edit.base };
+            const changes = briefChanges(base, patch, latest.brief);
+            const explicit = args.expectedRevision === latest.revision;
+            if (!explicit && !Object.keys(changes).length) return Promise.resolve({ run: latest } as T);
+            payload = { ...args, brief: explicit ? patch : changes };
           }
-          return sendCommand<T>(draft, intent, command, { ...args, runId: latest.id }, checkWrite, async () => {
-            const fresh = await scenarioClient.get(latest.id);
-            checkWrite();
-            applyRun(draft, fresh.run, true);
-          });
+          return sendCommand<T>(draft, intent, command, { ...payload, runId: latest.id }, checkWrite, readCurrent);
         };
         const result = await send().catch(async error => {
           if (!(error instanceof ScenarioApiError && error.code === 'SCENARIO_CONFLICT')) throw error;
           checkWrite();
-          const latest = await scenarioClient.get(current.id).catch(() => null);
-          checkWrite();
-          if (latest) applyRun(draft, latest.run, true);
-          if (!latest || !patch) throw error;
+          await readCurrent().catch(() => {
+            checkWrite();
+            throw error;
+          });
+          if (!patch) throw error;
           return send();
         });
         checkWrite();

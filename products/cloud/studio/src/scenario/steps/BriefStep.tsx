@@ -18,7 +18,7 @@ import { useMediaCatalog } from '../../motion/useMediaCatalog';
 import { briefSnapshot, formatBriefFieldValue } from '../briefVersion';
 import { downloadText } from '../scenarioClient';
 import type { StepProps } from '../stepContract';
-import { cleanBriefForSave, useBriefAutosave } from '../useBriefAutosave';
+import { briefChanges, cleanBriefForSave, lostResponse, useBriefAutosave } from '../useBriefAutosave';
 import type { BriefPreset } from './briefPresets';
 import { BriefPromptComposer } from './BriefPromptComposer';
 import { StepCapabilityBar, StepMediaOutputs } from './StepCapabilityBar';
@@ -86,7 +86,7 @@ export function BriefStep({
 
   const { edit, resetBrief, flushBrief: flushBriefSave, flushInBackground, scheduleAutosave } = useBriefAutosave(scenario.briefFields, api, briefSaveRef);
   const [values, setValues] = useState<Record<string, string | string[]>>(() =>
-    initialBriefValues(scenario.briefFields, { ...run?.brief, ...edit.values }, locale),
+    initialBriefValues(scenario.briefFields, { ...run?.brief, ...edit.retry?.values, ...edit.values }, locale),
   );
   const [editorMode, setEditorMode] = useState<'guided' | 'form'>('guided');
   const [promptsExpanded, setPromptsExpanded] = useState(false);
@@ -140,7 +140,7 @@ export function BriefStep({
       let changed = false;
       for (const field of scenario.briefFields) {
         if (field.id in edit.values || activeFieldRef.current === field.id) continue;
-        const remote = run.brief[field.id];
+        const remote = edit.retry?.values[field.id] ?? run.brief[field.id];
         if (remote === undefined) continue;
         const prevSerialized = JSON.stringify(prev[field.id] ?? '');
         const nextSerialized = JSON.stringify(remote);
@@ -151,7 +151,7 @@ export function BriefStep({
       }
       return changed ? next : prev;
     });
-  }, [run?.brief, run?.revision, scenario.briefFields]);
+  }, [run?.brief, run?.revision, scenario.briefFields, edit.retry]);
 
   const updateField = (fieldId: string, value: string | string[]) => {
     const next = { ...latestValuesRef.current, [fieldId]: value };
@@ -198,16 +198,26 @@ export function BriefStep({
     }
   };
 
-  const handleRestoreBrief = async (savedValues: Record<string, string | string[]>) => {
+  const handleRestoreBrief = async (id: string, savedValues: Record<string, string | string[]>) => {
     const merged = initialBriefValues(scenario.briefFields, savedValues, locale);
-    resetBrief();
-    setValues(merged);
+    const retry = edit.retry && 'restoreId' in edit.retry && edit.retry.restoreId === id ? edit.retry : undefined;
+    if (!retry) {
+      resetBrief();
+      setValues(merged);
+    }
+    const brief = cleanBriefForSave(scenario.briefFields, merged);
+    const base = run?.brief ?? {};
     try {
-      await api.mutate('brief-restore', 'update_brief', {
-        brief: cleanBriefForSave(scenario.briefFields, merged),
-      });
+      const result = await api.mutate('brief-restore', 'update_brief', { brief });
+      if (retry && edit.retry === retry) {
+        edit.retry = undefined;
+        setValues(initialBriefValues(scenario.briefFields, result?.run?.brief ?? merged, locale));
+      }
       toast.showToast(t('Brief restored'), 'info', 'feedback');
     } catch (error) {
+      if (!retry && !edit.versionBase && lostResponse(error)) {
+        edit.retry = { restoreId: id, base, values: briefChanges(base, brief) };
+      }
       if (!isScenarioConflictError(error)) {
         toast.showToast(extractErrorMessage(error, t('Could not restore brief.')), 'error', 'feedback');
       }
@@ -846,7 +856,7 @@ export function BriefStep({
                 <Button
                   variant="ghost"
                   size="xs"
-                  onClick={() => void handleRestoreBrief(savedBrief)}
+                  onClick={() => void handleRestoreBrief(iteration.id, savedBrief)}
                 >
                   {t('Restore')}
                 </Button>

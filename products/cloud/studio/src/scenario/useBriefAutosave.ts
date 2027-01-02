@@ -38,20 +38,32 @@ export function reconcileBrief(edit: BriefEdit, latest: BriefValues, unanswered?
   }
   if (!edit.unanswered) return;
   for (const [id, values] of Object.entries(edit.unanswered)) {
-    if (!sameValue(latest[id], edit.base[id]) && values.has(JSON.stringify(latest[id]))) {
+    // Only replacement text starts from a confirmed earlier submission.
+    if (!sameValue(latest[id], edit.values[id]) && values.has(JSON.stringify(latest[id]))) {
       edit.base[id] = latest[id];
       delete edit.unanswered[id];
     }
   }
 }
 
-export function briefChanged(edit: BriefEdit, original: BriefValues, latest: BriefValues, patch: BriefValues) {
-  return Object.keys(patch).some(id => {
-    // A blank draft only learns its starting values when creation finishes.
-    if (id in edit.values && !(id in edit.base)) edit.base[id] = original[id];
-    const base = id in edit.values ? edit.base[id] : original[id];
-    return !sameValue(latest[id], base) && !sameValue(latest[id], patch[id]);
-  });
+export function briefReadReason(edit: BriefEdit, patch: BriefValues) {
+  if (!edit.unanswered) return;
+  for (const [id, value] of Object.entries(patch)) {
+    if (edit.unanswered[id] && sameValue(edit.base[id], value)) return 'revert';
+  }
+  if (Object.entries(patch).some(([id, value]) => edit.unanswered?.[id]?.has(JSON.stringify(value)))) return 'retry';
+}
+
+export function briefChanges(base: Partial<BriefValues>, values: BriefValues, latest = base) {
+  const changes: BriefValues = {};
+  for (const [id, value] of Object.entries(values)) {
+    if (sameValue(value, base[id]) || sameValue(value, latest[id])) continue;
+    if (!sameValue(latest[id], base[id])) {
+      throw new ScenarioApiError('SCENARIO_CONFLICT', 'Brief changed elsewhere');
+    }
+    changes[id] = value;
+  }
+  return changes;
 }
 
 export function useBriefAutosave(
@@ -66,6 +78,8 @@ export function useBriefAutosave(
   const resetBrief = () => {
     edit.values = {};
     edit.base = {};
+    edit.versionBase = undefined;
+    edit.retry = undefined;
     edit.unanswered = undefined;
     edit.conflict = undefined;
     setFailed(false);
@@ -80,7 +94,10 @@ export function useBriefAutosave(
 
     if (edit.conflict) {
       if (!explicit) return Promise.reject(edit.conflict);
-      for (const id of Object.keys(edit.values)) edit.base[id] = run?.brief[id];
+      // A background flush can discover a conflict while this run is hidden.
+      for (const id of Object.keys(edit.values)) {
+        if (!edit.unanswered?.[id]) edit.base[id] = run?.brief[id];
+      }
       edit.conflict = undefined;
     }
     const save = async () => {
@@ -128,7 +145,12 @@ export function useBriefAutosave(
   }, [flushBrief]);
 
   const scheduleAutosave = useCallback((patch: BriefValues) => {
+    // Autosave advances the run before Save version captures the whole form.
+    const base = { ...edit.versionBase };
+    edit.versionBase = base;
+    edit.retry = undefined;
     for (const id of Object.keys(patch)) {
+      if (!(id in base)) base[id] = run?.brief[id];
       if (!(id in edit.values) || edit.conflict) {
         if (run) edit.base[id] = run.brief[id];
         else delete edit.base[id];
@@ -137,6 +159,7 @@ export function useBriefAutosave(
     edit.conflict = undefined;
     setFailed(false);
     edit.values = { ...edit.values, ...patch };
+    if (run) reconcileBrief(edit, run.brief);
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(flushInBackground, AUTOSAVE_DELAY_MS);
   }, [edit, flushInBackground, run]);
