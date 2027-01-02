@@ -18,7 +18,7 @@ it('renders a static, untranslated Beta label without link, button or tooltip tr
   act(() => root.render(<BetaBadge />));
   const badge = container.querySelector('.om-beta-badge')!;
   expect(badge.tagName).toBe('SPAN');
-  expect(badge.textContent).toBe('Beta');
+  expect(badge.textContent).toBe('BETA');
   expect(badge.getAttribute('data-size')).toBe('xs');
   expect(container.querySelector('a, button, [tabindex], [data-base-ui-tooltip-trigger]')).toBeNull();
 });

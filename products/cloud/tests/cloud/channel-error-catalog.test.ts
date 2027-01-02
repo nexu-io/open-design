@@ -820,3 +820,43 @@ test('402 BILLING_INSUFFICIENT_CREDITS Feishu card links directly to /settings/s
   assert.ok(outbound.links?.some((link) => link.url === 'https://cloud.example.test/settings/subscription'));
   assert.equal(outbound.links?.some((link) => link.url.includes('/settings/billing')), false);
 });
+
+test('classifyChannelError recognizes Feishu "app_id is invalid" and missing-credential messages without matching transient errors', () => {
+  for (const rawMessage of [
+    'app_id is invalid',
+    'app_secret is invalid',
+    'AppID is invalid (code 10003)',
+    'app id or app secret is invalid',
+    'Feishu App ID and App Secret are required.',
+  ]) {
+    assert.equal(
+      classifyChannelError({ platform: 'feishu', rawMessage }).code,
+      'FEISHU_INVALID_CREDENTIALS',
+      `expected FEISHU_INVALID_CREDENTIALS for "${rawMessage}"`,
+    );
+  }
+
+  for (const rawMessage of [
+    '401: Unauthorized',
+    'Discord Bot Token is required for Gateway mode.',
+  ]) {
+    assert.equal(
+      classifyChannelError({ platform: 'discord', rawMessage }).code,
+      'DISCORD_INVALID_TOKEN',
+      `expected DISCORD_INVALID_TOKEN for "${rawMessage}"`,
+    );
+  }
+
+  assert.equal(
+    classifyChannelError({ platform: 'feishu', httpStatus: 503, rawMessage: 'Feishu WS endpoint failed (503)' }).code,
+    'TURN_EXECUTION_FAILED',
+  );
+  assert.equal(
+    classifyChannelError({ platform: 'discord', httpStatus: 503, rawMessage: 'Discord gateway lookup failed (503)' }).code,
+    'TURN_EXECUTION_FAILED',
+  );
+  assert.equal(
+    classifyChannelError({ platform: 'discord', rawMessage: 'Gateway closed with code 4401 (ray 10401)' }).code,
+    'TURN_EXECUTION_FAILED',
+  );
+});

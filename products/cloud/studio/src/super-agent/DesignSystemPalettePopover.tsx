@@ -1,10 +1,7 @@
 import { apiPath } from '../../../shared/public-base';
 import { Button } from 'open-design-ui/button';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { CloudDesignSystemsModal } from '../../../packages/opendesign-studio/src/components/cloud/CloudCatalogGallery';
-import { DesignSystemPreviewPane } from '../../../packages/opendesign-studio/src/components/cloud/CloudDesignSystemPopover';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { isDesignSystemsFresh, peekCachedDesignSystems } from '../../../packages/opendesign-studio/src/providers/design-cloud-cache';
-import { OpenDesignLocaleProvider } from '../../../packages/opendesign-studio/src/i18n';
 import type {
   DesignCloudClient,
   DesignSystemDetail as CloudDesignSystemDetail,
@@ -15,8 +12,18 @@ import { GallerySearchField } from '../components/ui/GallerySearchField';
 import { Popover } from '../components/ui/Popover';
 import { designClient } from '../design/designClient';
 import { useI18n } from '../i18n/I18n';
+import { warmModule } from '../utils/chunkLoadRecovery';
+import { lazyWithChunkReload } from '../utils/chunkReload';
 import styles from './DesignSystemPalettePopover.module.css';
 import { RiArrowDownSLine, RiCheckLine, RiCloseLine, RiPaletteLine } from 'open-design-ui/icons';
+
+const loadPanels = () => import('./DesignSystemPalettePanels');
+const DesignSystemPreviewPane = lazyWithChunkReload(async () => ({ default: (await loadPanels()).DesignSystemPreviewPane }));
+const PaletteGallery = lazyWithChunkReload(async () => ({ default: (await loadPanels()).PaletteGallery }));
+
+function warmPanels() {
+  void warmModule(loadPanels);
+}
 
 export interface PaletteDesignSystemItem {
   id: string;
@@ -137,6 +144,8 @@ export function DesignSystemPalettePopover({
   onSelect: (system: { id: string; name: string } | null) => void;
   onPreviewAll?: (initialId?: string) => void;
 }) {
+  // The composer mounts this trigger only in design mode.
+  useEffect(warmPanels, []);
   const { locale, t } = useI18n();
   const isZh = (locale ?? '').toLowerCase().startsWith('zh');
   const useLabel = isZh ? '使用此体系' : 'Use system';
@@ -252,6 +261,8 @@ export function DesignSystemPalettePopover({
       trigger={
         <Button
           ref={captureWorkspace}
+          onMouseEnter={warmPanels}
+          onFocus={warmPanels}
           variant="plain"
           type="button"
           className="om-sa-composer-top-pill"
@@ -351,39 +362,42 @@ export function DesignSystemPalettePopover({
             )}
           </div>
 
-          <DesignSystemPreviewPane
-            system={previewSystem && {
-              ...previewSystem,
-              category: t(previewSystem.category),
-              description: previewSystem.description.startsWith('Bundled OpenDesign package for ')
-                ? '' : previewSystem.description,
-            }}
-            classes={styles}
-            emptyLabel={loading ? '' : (isZh ? '试试其他关键词' : 'Try a different search')}
-            action={previewSystem ? (
-              <>
-                <Button className={styles.previewButton} variant="ghost" size="md" type="button" onClick={handlePreviewAll}>
-                  {isZh ? '预览' : 'Preview'}
-                </Button>
-                <Button
-                  variant="primary"
-                  size="md"
-                  type="button"
-                  onClick={() => { onSelect({ id: previewSystem.id, name: previewSystem.name }); onOpenChange(false); }}
-                >
-                  {selectedId === previewSystem.id
-                    ? (isZh ? '已选中当前体系' : 'Selected')
-                    : useLabel}
-                </Button>
-              </>
-            ) : null}
-          />
+          <Suspense fallback={<div className={styles.previewCol} role="status">{t('Loading…')}</div>}>
+            <DesignSystemPreviewPane
+              system={previewSystem && {
+                ...previewSystem,
+                category: t(previewSystem.category),
+                description: previewSystem.description.startsWith('Bundled OpenDesign package for ')
+                  ? '' : previewSystem.description,
+              }}
+              classes={styles}
+              emptyLabel={loading ? '' : (isZh ? '试试其他关键词' : 'Try a different search')}
+              action={previewSystem ? (
+                <>
+                  <Button className={styles.previewButton} variant="ghost" size="md" type="button" onClick={handlePreviewAll}>
+                    {isZh ? '预览' : 'Preview'}
+                  </Button>
+                  <Button
+                    variant="primary"
+                    size="md"
+                    type="button"
+                    onClick={() => { onSelect({ id: previewSystem.id, name: previewSystem.name }); onOpenChange(false); }}
+                  >
+                    {selectedId === previewSystem.id
+                      ? (isZh ? '已选中当前体系' : 'Selected')
+                      : useLabel}
+                  </Button>
+                </>
+              ) : null}
+            />
+          </Suspense>
         </div>
       </div>
     </Popover>
     {galleryOpen && (
-      <OpenDesignLocaleProvider locale={locale}>
-        <CloudDesignSystemsModal
+      <Suspense fallback={<span role="status">{t('Loading…')}</span>}>
+        <PaletteGallery
+          locale={locale}
           client={paletteModalClient}
           systems={cloudSystems}
           initialSystemId={galleryInitialId}
@@ -394,7 +408,7 @@ export function DesignSystemPalettePopover({
           attachLabel={useLabel}
           onClose={() => setGalleryOpen(false)}
         />
-      </OpenDesignLocaleProvider>
+      </Suspense>
     )}
     </>
   );

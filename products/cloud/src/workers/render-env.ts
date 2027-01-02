@@ -33,6 +33,7 @@ export const RENDER_ENV_ALLOWLIST: ReadonlySet<string> = new Set([
   'HYPERFRAMES_GSAP_WRITER',
   'HYPERFRAMES_PREVIEW_HOST',
   'HYPERFRAMES_RENDER_DETACHED',
+  'HYPERFRAMES_RENDER_EGRESS_PROXY_URL',
   'HYPERFRAMES_FONT_CACHE_DIR',
   'HYPERFRAMES_CACHE_DIR',
   'HYPERFRAMES_CONFIG_DIR',
@@ -79,12 +80,32 @@ export interface RenderSubprocessEnvOptions {
   ephemeralTmpDir: string;
   fontCacheDir?: string;
   captureFixUrl?: string;
+  egressProxyUrl?: string;
   sourceEnv?: NodeJS.ProcessEnv;
   extraSafeEnv?: {
     lang?: string;
     tz?: string;
     fontconfigPath?: string;
   };
+}
+
+const LOOPBACK_EGRESS_PROXY_URL_RE = /^http:\/\/127\.0\.0\.1:(\d{1,5})$/;
+
+/**
+ * Validate that the render egress guard proxy URL strictly targets loopback `http://127.0.0.1:<port>`
+ * with no credentials, path, query, or fragment.
+ */
+export function assertValidRenderEgressProxyUrl(raw: string): string {
+  const trimmed = raw.trim();
+  const match = LOOPBACK_EGRESS_PROXY_URL_RE.exec(trimmed);
+  if (!match) {
+    throw new Error(`RENDER_ENV_SECURITY_VIOLATION: Invalid HYPERFRAMES_RENDER_EGRESS_PROXY_URL "${raw}"`);
+  }
+  const port = Number.parseInt(match[1], 10);
+  if (!Number.isInteger(port) || port < 1 || port > 65_535) {
+    throw new Error(`RENDER_ENV_SECURITY_VIOLATION: Invalid HYPERFRAMES_RENDER_EGRESS_PROXY_URL port "${raw}"`);
+  }
+  return trimmed;
 }
 
 function nonEmpty(value: string | undefined): string | undefined {
@@ -156,6 +177,11 @@ export function buildRenderSubprocessEnv(options: RenderSubprocessEnvOptions): R
     env.FONTCONFIG_PATH = fontconfigPath;
   }
 
+  const egressProxyUrl = nonEmpty(options.egressProxyUrl);
+  if (egressProxyUrl) {
+    env.HYPERFRAMES_RENDER_EGRESS_PROXY_URL = assertValidRenderEgressProxyUrl(egressProxyUrl);
+  }
+
   assertRenderSubprocessEnvClean(env);
   return env;
 }
@@ -178,6 +204,9 @@ export function assertRenderSubprocessEnvClean(env: Readonly<Record<string, stri
   }
   if (violations.length > 0) {
     throw new Error(`RENDER_ENV_SECURITY_VIOLATION: Refusing render spawn with ${violations.join(', ')}`);
+  }
+  if (env.HYPERFRAMES_RENDER_EGRESS_PROXY_URL !== undefined) {
+    assertValidRenderEgressProxyUrl(env.HYPERFRAMES_RENDER_EGRESS_PROXY_URL);
   }
 }
 

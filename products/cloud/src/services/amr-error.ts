@@ -63,7 +63,8 @@ export function httpGatewayError(
   const error = classifyGatewayError({
     ...details,
     status,
-    retryable: details.retryable ?? (status === 408 || status === 429 || status >= 500),
+    // Flat 400 envelopes can also veto legacy video adaptation.
+    retryable: details.retryable ?? ((status === 400 && body.retryable === true) || status === 408 || status === 429 || status >= 500),
   });
   const validation = {
     invalidParams: details.invalidParams, invalidReason: details.invalidReason,

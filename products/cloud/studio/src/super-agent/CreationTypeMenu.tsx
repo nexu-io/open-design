@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Menu, MenuGroup, MenuItem } from '../components/ui/Menu';
 import { useI18n } from '../i18n/I18n';
@@ -29,9 +30,10 @@ export function CreationTypeMenu({ value, onChange }: {
   onChange: (value: CreationType) => void;
 }) {
   const { t } = useI18n();
+  const [open, setOpen] = useState(false);
   const current = creationTypes[value];
   return (
-    <Menu modal={false} align="start" side="bottom" aria-label={t('Creation type')} className="om-creation-mode-menu"
+    <Menu modal={false} open={open} onOpenChange={setOpen} align="start" side="bottom" aria-label={t('Creation type')} className="om-creation-mode-menu"
       trigger={<Button variant="plain" type="button" className="om-creation-mode-trigger">
         <CreationTypeIcon type={value} />
         {t(current.label)}
@@ -41,7 +43,10 @@ export function CreationTypeMenu({ value, onChange }: {
         {(Object.keys(creationTypes) as CreationType[]).map(id => (
           <MenuItem key={id} data-creation-option={id} data-selected={id === value || undefined}
             icon={<CreationTypeIcon type={id} />}
-            onClick={() => onChange(id)}>
+            onClick={() => {
+              setOpen(false);
+              onChange(id);
+            }}>
             <span className="om-creation-mode-choice">{t(creationTypes[id].label)}{id === value && <RemixIcon name="check-line" size={17} />}</span>
           </MenuItem>
         ))}

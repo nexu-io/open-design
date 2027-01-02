@@ -8,6 +8,7 @@ import {
   localizedHtmlCommunityPath,
   type HtmlCommunityLocale,
 } from '../../../../shared/localized-html-community';
+import { toPublic } from '../../../../shared/public-base';
 import { useI18n } from '../../i18n/I18n';
 import { RemixIcon } from '../../icons/RemixIcons';
 import { copyTextToClipboard } from '../../utils/clipboard';
@@ -260,9 +261,9 @@ export function HtmlUploadResultPanel({
     ? localizedHtmlCommunityPath(htmlLocale, item.slug)
     : null;
   const fullShareUrl = communityDetailPath
-    ? `${window.location.origin}${communityDetailPath}`
+    ? `${window.location.origin}${toPublic(communityDetailPath)}`
     : item.shareUrl
-      ? (item.shareUrl.startsWith('/') ? `${window.location.origin}${item.shareUrl}` : item.shareUrl)
+      ? (item.shareUrl.startsWith('/') ? `${window.location.origin}${toPublic(item.shareUrl)}` : item.shareUrl)
       : '';
 
   useEffect(() => {

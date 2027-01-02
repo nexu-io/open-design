@@ -59,12 +59,13 @@ function sdkErrorCode(details: WireRequest): string | undefined {
 function velaGatewayError(details: WireRequest, status: number, rawCode?: string): GatewayError {
   const restriction = signupRestrictionError(status, { error: rawCode, issues: details.issues });
   if (restriction) return restriction;
+  const { validationMessage, ...validation } = readAmrValidation(details);
   const classified = classifyGatewayError({
-    rawCode, status,
+    rawCode, status, validationMessage,
     retryAfterMs: typeof details.retryAfterMs === 'number' ? details.retryAfterMs : undefined,
   });
   return new GatewayError(classified.code, classified.message, {
-    ...classified, status, ...readAmrValidation(details),
+    ...classified, status, ...validation,
   });
 }
 

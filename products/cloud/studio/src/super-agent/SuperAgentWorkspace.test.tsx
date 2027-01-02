@@ -5,6 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { describe, onTestFinished, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GameCard } from '../../../shared/game-contract';
 import { collectDirtyWorkspaceDrafts } from '../../../shared/workspace-switch-guard';
+import { bindVitePreloadErrorReload } from '../utils/chunkLoadRecovery';
 import { UnsentContent } from '../motion/unsentContent';
 import { AgentTasksProvider, useOptionalAgentTasks } from './AgentTasksContext';
 import type { SuperAgentArtifact, SuperAgentChat, SuperAgentChatSummary, SuperAgentResourceCatalog } from '../../../shared/super-agent';
@@ -582,14 +583,45 @@ describe('project conversation drafts', () => {
     clearSuperAgentCache();
   });
 
-  async function visit(chatId: string | null, active = Boolean(chatId)) {
+  async function visit(chatId: string | null, active = Boolean(chatId), mode?: 'design') {
     await act(async () => root.render(<I18nProvider initialLocale="en">
       <SuperAgentWorkspace active={active} chatId={chatId} onChatIdChange={vi.fn()}
+        requestedMode={mode} requestedDesignModule={mode ? 'prototype' : null}
         onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
         onOpenBrandKit={vi.fn()} onOpenAgentSettings={vi.fn()} onOpenMcp={vi.fn()} />
     </I18nProvider>));
     await flush();
   }
+
+  it('keeps an unsent draft in another conversation when design panel warming fails', async () => {
+    await visit(CHAT_ID);
+    await typeInComposer(getComposerEditor(), 'Unsent revision');
+
+    const reload = vi.fn();
+    const dispose = bindVitePreloadErrorReload(window, { reload, storage: sessionStorage });
+    const failImport = vi.fn(() => {
+      const payload = new TypeError('Failed to fetch dynamically imported module');
+      window.dispatchEvent(Object.assign(new Event('vite:preloadError'), { payload }));
+      throw payload;
+    });
+    // Reject during import resolution. Vitest wraps factory throws, but Vite
+    // dispatches the very same error object that rejects the import.
+    vi.doMock('./DesignSystemPalettePanels', () => ({
+      get then() { return failImport(); },
+    }));
+    onTestFinished(() => {
+      dispose();
+      vi.doUnmock('./DesignSystemPalettePanels');
+    });
+
+    await visit(null, true, 'design');
+    await act(async () => vi.dynamicImportSettled());
+    await flush();
+    expect(failImport).toHaveBeenCalled();
+    expect(reload).not.toHaveBeenCalled();
+    await visit(CHAT_ID);
+    expect(getComposerEditor().textContent).toBe('Unsent revision');
+  });
 
   it('restores each conversation independently after leaving the workspace view', async () => {
     await visit(CHAT_ID);

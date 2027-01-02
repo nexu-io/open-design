@@ -15,6 +15,7 @@ import { queueSuperAgentHandoff } from '../motion/superAgentHandoff';
 import { buildLoginUrl, navigateToHostedLogin } from '../motion/accountLogin';
 import { startDirectAccountSignIn } from '../motion/directSignIn';
 import { reportEditorSaveFailed, type EditorSaveMode } from '../motion/editorStability';
+import { resolveDesignModuleV2 } from '../router/routeArrivalHelpers';
 import { trackV2ElementClicked } from '../motion/trackingV2';
 import { isInitialAccountHydrationEvent, subscribeStudioWindowEvent } from '../utils/cloudRuntime';
 import { sanitizeSnakeEnum, sanitizeV2EntityId } from '../../../tracking/v2/contract';
@@ -227,6 +228,9 @@ export default function OpenDesignStudioSurface({
   projectIdRef.current = projectId;
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
+  // Embedded projects and the catalog use fixed routing scenes.
+  const trackingSceneRef = useRef(activeScenario ?? scene);
+  trackingSceneRef.current = activeScenario ?? scene;
   const onNavigateDesignRef = useRef(onNavigateDesign);
   onNavigateDesignRef.current = onNavigateDesign;
 
@@ -409,7 +413,7 @@ export default function OpenDesignStudioSurface({
             ...(optionValue ? { option_value: optionValue } : {}),
             ...(hookId ? { hook_id: hookId as Parameters<typeof trackV2ElementClicked>[0]['hook_id'] } : {}),
           },
-          { studio: 'design' },
+          { studio: 'design', workType: resolveDesignModuleV2(trackingSceneRef.current).workType },
         );
       },
       setLocale: () => {},

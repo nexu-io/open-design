@@ -185,9 +185,22 @@ export type OutboundChannelMessage = {
 };
 
 
+export type AdapterStatusMeta = {
+  httpStatus?: number;
+  permanentCredentialError?: {
+    errorCode: string;
+    reason: string;
+  } | null;
+};
+
 export type AdapterInboundCallbacks = {
   onInbound: (event: InboundChannelEvent) => Promise<void>;
-  onStatus?: (status: ChannelStatus, error?: string | null, botIdentity?: ChannelBotIdentity | null) => Promise<void>;
+  onStatus?: (
+    status: ChannelStatus,
+    error?: string | null,
+    botIdentity?: ChannelBotIdentity | null,
+    meta?: AdapterStatusMeta,
+  ) => Promise<void>;
 };
 
 export type AdapterRuntimeOptions = {

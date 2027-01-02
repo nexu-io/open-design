@@ -12,6 +12,8 @@ import {
   OpenDesignRouterProvider,
   type OpenDesignRoute,
 } from '../../../packages/opendesign-studio/src/router';
+import { captureDesignClicks } from '../design/designClickTracking.test-utils';
+import { getV2ActivePageContext, resetTrackingV2ForTests } from '../motion/trackingV2';
 import * as accountLogin from '../motion/accountLogin';
 import * as directSignIn from '../motion/directSignIn';
 import OpenDesignStudioSurface from './OpenDesignStudioSurface';
@@ -36,7 +38,7 @@ vi.mock('../../../packages/opendesign-studio/src/components/cloud/CloudWorkspace
   CloudWorkspace: () => <div data-testid="mock-cloud-workspace" />,
 }));
 
-describe('OPEND-9261 OpenDesign module singleton cleanup on unmount', () => {
+describe('OpenDesign workbench host', () => {
   const roots: Array<{ root: Root; host: HTMLDivElement }> = [];
 
   beforeEach(() => {
@@ -45,6 +47,8 @@ describe('OPEND-9261 OpenDesign module singleton cleanup on unmount', () => {
   });
 
   afterEach(async () => {
+    resetTrackingV2ForTests();
+    vi.unstubAllGlobals();
     while (roots.length > 0) {
       const entry = roots.pop()!;
       await act(async () => {
@@ -76,6 +80,45 @@ describe('OPEND-9261 OpenDesign module singleton cleanup on unmount', () => {
       },
     };
   }
+
+  it.each([
+    ['projects', 'deck', 'ppt'],
+    ['projects', 'web-clone', 'website'],
+    ['projects', 'prototype', 'prototype'],
+    ['deck', undefined, 'ppt'],
+  ] as const)('attributes editor clicks to route %s with scenario %s', async (scene, scenario, workType) => {
+    const clicks = captureDesignClicks('/design/projects/proj_1', `?scene=${scene}`);
+    expect(getV2ActivePageContext()).toMatchObject({ page: 'work_detail', studio: 'design' });
+    await createMount().render(
+      <I18nProvider>
+        <OpenDesignStudioSurface embedded scene={scene} activeScenario={scenario} projectId="proj_1" onNavigateDesign={vi.fn()} />
+      </I18nProvider>,
+    );
+    workbenchHost()!.track('element_clicked', {
+      page: 'studio', area: 'design_editor', element: 'section_select', work_id: 'proj_1',
+    });
+    expect(await clicks()).toMatchObject([{
+      studio: 'design', work_type: workType,
+      properties: { page: 'studio', scene: 'design', area: 'design_editor', element: 'section_select', work_id: 'proj_1' },
+    }]);
+  });
+
+  it('attributes template detail clicks to the current Design scene', async () => {
+    const clicks = captureDesignClicks('/studios/design', '?scene=deck');
+    expect(getV2ActivePageContext()).toMatchObject({ page: 'studio', scene: 'deck' });
+    await createMount().render(
+      <I18nProvider>
+        <OpenDesignStudioSurface scene="prototype" activeScenario="deck" projectId={null} catalogOnly onNavigateDesign={vi.fn()} />
+      </I18nProvider>,
+    );
+    workbenchHost()!.track('element_clicked', {
+      page: 'template_detail', area: 'template_detail', element: 'use_template', work_id: 'tpl_1',
+    });
+    expect(await clicks()).toMatchObject([{
+      studio: 'design', work_type: 'ppt',
+      properties: { page: 'template_detail', area: 'template_detail', element: 'use_template', work_id: 'tpl_1' },
+    }]);
+  });
 
   it('uses the shared login handoff when direct sign-in fails inside Agent', async () => {
     const original = location.href;

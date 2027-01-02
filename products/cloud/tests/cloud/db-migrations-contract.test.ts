@@ -129,6 +129,19 @@ describe('Database migrations contract', () => {
     assert.ok(ledger.when > 1798358400000, 'Drizzle skips migrations at or below the 0032 timestamp');
   });
 
+  it('keeps both reservation keys in the installed upload ticket trigger function', async () => {
+    const { entries } = JSON.parse(await readFile(JOURNAL_PATH, 'utf8'));
+    for (const { tag } of entries.reverse()) {
+      const sql = stripSqlComments(await readFile(path.join(MIGRATIONS_DIR, tag + '.sql'), 'utf8'));
+      const definition = sql.match(/CREATE OR REPLACE FUNCTION "library_quota_sync_upload_ticket"\(\)[\s\S]*?\$\$ LANGUAGE plpgsql/i);
+      if (!definition) continue;
+      assert.match(definition[0], /'upload:'/);
+      assert.match(definition[0], /'project-upload:'/);
+      return;
+    }
+    assert.fail('Missing upload ticket trigger function');
+  });
+
   it('disables the 30s statement_timeout on migration pools unless explicitly overridden', async () => {
     const connectionString = 'postgres://postgres:postgres@127.0.0.1:5432/opengame';
     const defaultMigrationPool = createMigrationPool({ connectionString });
@@ -168,10 +181,13 @@ describe('Database migrations contract', () => {
         }
 
         await runMigrations({ connectionString: targetUrl });
-        await runMigrations({ connectionString: targetUrl });
 
         const checkPool = createDbPool({ connectionString: targetUrl, max: 2, allowExitOnIdle: true });
         try {
+          const history = () => checkPool.query('SELECT * FROM drizzle.__drizzle_migrations ORDER BY id');
+          const migrated = await history();
+          await runMigrations({ connectionString: targetUrl });
+          assert.deepEqual((await history()).rows, migrated.rows);
           const { rows } = await checkPool.query<{ table_name: string }>(
             `SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'`,
           );
