@@ -19,7 +19,7 @@ import { SUPER_AGENT_API, type SuperAgentChat, type SuperAgentTurnInput } from '
 import { setCachedCloudDisklessMode } from '../../utils/cloudRuntime';
 import { SA_GUEST_SEND_DRAFT_KEY } from '../../motion/authRecoveryStore';
 import { PRIVATE_SCOPE_STORAGE_KEY } from '../../motion/privateAccountStorage';
-import { dispatchPrivateAccountChanged, setPrivateSwrIdentity, subscribePrivateAccountChanged } from '../../motion/swrCache';
+import { beginPrivateOwnerVerification, dispatchPrivateAccountChanged, setPrivateSwrIdentity, subscribePrivateAccountChanged } from '../../motion/swrCache';
 import { bindChatAccount } from '../../motion/chatOwner';
 import { installPrivateSession } from '../../motion/privateSession';
 import { queueSuperAgentHandoff } from '../../motion/superAgentHandoff';
@@ -800,6 +800,8 @@ export function registerChatSubmissionTests(
     Response.json({ authenticated: true, user: { id: 'first' }, activeWorkspace });
   const malformed = (user: unknown) => () =>
     Response.json({ authenticated: true, user, activeWorkspace: { id: 'shared' } });
+  const legacy = (id?: unknown) => () =>
+    Response.json({ state: 'signed-in', user: { id }, activeWorkspace: { id: 'shared' } });
   const offline = () => { throw new TypeError('Offline'); };
   const unreadableSummary = () => new Response('{');
   const pendingLookups = [
@@ -815,6 +817,20 @@ export function registerChatSubmissionTests(
     { scenario: 'missing user id', sequence: [malformed({})] },
     { scenario: 'null user id', sequence: [malformed({ id: null })] },
     { scenario: 'empty user id', sequence: [malformed({ id: '' })] },
+    { scenario: 'false user id', sequence: [malformed({ id: false })] },
+    { scenario: 'zero user id', sequence: [malformed({ id: 0 })] },
+    { scenario: 'legacy missing user id', sequence: [legacy()] },
+    { scenario: 'legacy null user id', sequence: [legacy(null)] },
+    { scenario: 'legacy blank user id', sequence: [legacy(' ')] },
+    { scenario: 'legacy padded user id', sequence: [legacy(' first ')] },
+    { scenario: 'legacy missing id then another user', sequence: [legacy(), incomplete()], user: 'second' },
+    { scenario: 'tab in user id', sequence: [malformed({ id: 'fi\trst' })] },
+    { scenario: 'NUL in user id', sequence: [malformed({ id: 'first\0' })] },
+    { scenario: 'zero-width space in user id', sequence: [malformed({ id: 'fi\u200brst' })] },
+    { scenario: 'BOM in legacy user id', sequence: [legacy('fi\ufeffrst')] },
+    { scenario: 'separator in user id', sequence: [malformed({ id: 'fi\u00a0rst' })] },
+    { scenario: 'NUL in workspace id', sequence: [incomplete({ id: 'shared\0' })] },
+    { scenario: 'invisible workspace id then another user', sequence: [incomplete({ id: 'sh\u200bared' })], user: 'second' },
     { scenario: 'malformed between reads', sequence: [offline, malformed({ id: ' ' }), incomplete({ id: ' ' }), malformed({})] },
     { scenario: 'unreadable then incomplete', sequence: [unreadableSummary, incomplete(), offline, incomplete({})] },
     { scenario: 'offline then incomplete', sequence: [offline, incomplete(null), unreadableSummary, incomplete()] },
@@ -843,11 +859,14 @@ export function registerChatSubmissionTests(
     { route, scenario: 'two failures', twice: true, long: true },
     { route, scenario: 'two failures with stored scope', twice: true, identity: 'shared' },
     { route, scenario: 'overlapping refresh', overlap: true },
+    { route, scenario: 'same-account verification', verifying: true, identity: 'shared', body: '{', long: true },
+    { route, scenario: 'account switch during verification', verifying: true, identity: 'shared', body: '{', long: true, user: 'second' },
+    { route, scenario: 'workspace switch during verification', verifying: true, identity: 'shared', body: '{', long: true, workspace: 'other' },
     { route, scenario: 'replacement text', overlap: true, long: true, replace: true },
     { route, scenario: 'account change', user: 'second' },
     { route, scenario: 'workspace change', workspace: 'other' },
   ]))('recovers a failed initial account lookup only on explicit Send in $route ($scenario)', async ({
-    route, twice, long, overlap, replace, user, workspace, body, status, logout, sequence, identity, guarded,
+    route, twice, long, overlap, replace, user, workspace, body, status, logout, sequence, identity, guarded, verifying,
   }) => {
     const existing = route === 'chat';
     const { resetAccountSummaryCacheForTest, useAccountSummary } = await import('../../motion/AccountSettings');
@@ -901,7 +920,8 @@ export function registerChatSubmissionTests(
     await send();
     expect(reads).toBe(1);
     expect(editor().textContent).toBe('');
-    if (overlap) await act(async () => { await refresh(); });
+    if (overlap || verifying) await act(async () => { await refresh(); });
+    if (verifying) await act(async () => beginPrivateOwnerVerification());
     const unreadable = body !== undefined || status === 204;
     const initial = sequence?.[0] ?? (() => new Response(body, { status: status ?? (unreadable ? 200 : 503) }));
     await act(async () => first.resolve(Promise.resolve().then(initial)));
@@ -931,7 +951,9 @@ export function registerChatSubmissionTests(
     const boundWorkspace = identity === 'shared' || !sequence;
     const discarded = user || logout || (workspace && boundWorkspace);
     for (let i = 0; i < 3; i++) {
-      await act(async () => { await refresh(); });
+      // Verification can finish without publishing another chat binding.
+      if (verifying && i === 0) await act(async () => { setPrivateSwrIdentity({ userId: account.id, workspaceId: account.workspace }); });
+      else await act(async () => { await refresh(); });
       if (discarded) expectPrivate();
       else expect(editor().textContent).toBe(replace ? 'New idea' : prompt);
       expect(posts).toEqual([]);
@@ -943,6 +965,10 @@ export function registerChatSubmissionTests(
     }
     if (existing) expect(harness.onChatIdChange).not.toHaveBeenCalledWith(null, true);
     await send();
+    if (verifying) {
+      await act(async () => { await refresh(); });
+      expect(editor().textContent).toBe('');
+    }
     expect(posts).toMatchObject([{
       url: existing ? chatPath + '/turn' : path, user: 'first', workspace: account.workspace,
       turn: { text: replace ? 'New idea' : prompt, requestId: expect.any(String) },

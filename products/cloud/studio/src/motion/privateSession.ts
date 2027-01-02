@@ -58,8 +58,8 @@ const cancelled = () => new DOMException('Stale account request', 'AbortError');
 async function identityOwner(response: Response, account: Identity) {
   const user = account?.user?.id;
   const workspace = account?.activeWorkspaceId ?? account?.activeWorkspace?.id;
-  if (!isAuthenticatedSummary(account) || !user) throw new InvalidAccountSummary('Could not update account');
-  if (!workspace || !cleanId(workspace)) throw new InvalidAccountSummary('Could not update account', user);
+  if (!isAuthenticatedSummary(account) || !cleanId(user)) throw new InvalidAccountSummary('Could not update account');
+  if (!cleanId(workspace)) throw new InvalidAccountSummary('Could not update account', user);
   return response.headers.get('X-Studio-Owner') || ownerLabel(user, workspace);
 }
 

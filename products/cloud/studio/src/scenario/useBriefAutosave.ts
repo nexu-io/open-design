@@ -66,6 +66,8 @@ export function useBriefAutosave(
       clearTimeout(timer.current);
       timer.current = null;
     }
+    // Another mode can request a flush before the restored brief is available.
+    if (edit.restore) return Promise.reject(new DOMException('The brief is being restored.', 'AbortError'));
     if (edit.pending) return edit.pending;
     if (!Object.keys(edit.values).length) return Promise.resolve(undefined);
 

@@ -13,7 +13,7 @@ import {
 import type { IterationOutput, ScenarioCommand, ScenarioRun, ScenarioStepState } from '../../../shared/scenario-runs';
 import { ScenarioApiError, scenarioClient, scenarioRequest } from './scenarioClient';
 import { briefChanges, lostResponse, sameValue } from './useBriefAutosave';
-import type { BriefSaveRef, ScenarioEdits, ScenarioRunApi } from './stepContract';
+import type { BriefEdit, BriefSaveRef, ScenarioEdits, ScenarioRunApi } from './stepContract';
 import type { useToast } from '../hooks/useToast';
 
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
@@ -174,6 +174,27 @@ function confirmedGeneration(run: ScenarioRun | null | undefined, request: Pendi
   if (iteration?.job) return { run, iteration, job: { ...iteration.job, id: iteration.job.jobId } };
 }
 
+async function confirmedBriefValues(
+  unanswered: NonNullable<BriefEdit['unanswered']>,
+  patch: ScenarioRun['brief'],
+  latest: ScenarioRun,
+) {
+  const { requestId, revision, values, base } = unanswered;
+  if (latest.revision <= revision) return;
+  const disputed = Object.keys(values).filter(id =>
+    id in patch && !sameValue(latest.brief[id], values[id]) && !sameValue(latest.brief[id], patch[id]));
+  if (!requestId || !disputed.length || disputed.some(id => !sameValue(latest.brief[id], base[id]))) return values;
+  // One revision cannot both commit and revert a field. For a longer gap the
+  // stale revision makes replay a receipt check that cannot change the run.
+  if (latest.revision === revision + 1) return;
+  try {
+    await scenarioRequest('update_brief', { runId: latest.id, requestId, expectedRevision: revision, brief: values });
+    return values;
+  } catch (error) {
+    if (!(error instanceof ScenarioApiError && error.code === 'SCENARIO_CONFLICT')) throw error;
+  }
+}
+
 async function sendCommand<T>(
   draft: RequestScope,
   intent: string,
@@ -214,7 +235,7 @@ async function sendCommand<T>(
     args = { ...args, iteration: { ...iteration, outputs } };
   }
   const confirmed = draft.run;
-  const revision = draft.run?.revision ?? 0;
+  const revision = confirmed?.revision ?? 0;
   const retain = RETAIN_REQUEST.has(command);
   const providedId = retain && typeof args.requestId === 'string' ? args.requestId : undefined;
   // Brief retries reconcile the submitted fields against the latest run.
@@ -300,6 +321,8 @@ async function sendCommand<T>(
     const pending = submit();
     request.pending = pending;
     const result = await pending;
+    // Only a write sent against the click revision can advance a waiting Restore.
+    if (intent === 'brief-autosave' && edit.restore?.revision === revision) edit.restore.revision++;
     if (brief && edit.versionBase === versionBase) {
       edit.retry = undefined;
       edit.versionBase = undefined;
@@ -319,8 +342,12 @@ async function sendCommand<T>(
         };
       }
     }
-    if (command === 'update_brief' && lostResponse(error)) {
-      edit.unanswered = { revision, values: args.brief as ScenarioRun['brief'] };
+    if (command === 'update_brief' && args.brief && lostResponse(error)) {
+      const values = args.brief as ScenarioRun['brief'];
+      edit.unanswered = { requestId: request.requestId, revision, base: confirmed?.brief ?? {}, values };
+      if (intent === 'brief-restore' && edit.restore && edit.versionBase === versionBase) {
+        edit.retry = { restoreId: edit.restore.id, values };
+      }
     }
     throw error;
   } finally {
@@ -400,6 +427,12 @@ export function useScenarioRun({
       if (superseded(request, prev, next)) target.requests.delete(key);
     }
     if (prev?.revision === next.revision && JSON.stringify(prev) === JSON.stringify(next)) return;
+    // Once observed, a write needs no receipt check, even if a later refresh reverts it.
+    const unanswered = target.edits.brief.unanswered;
+    if (unanswered && next.revision > unanswered.revision
+      && Object.entries(unanswered.values).every(([id, value]) => sameValue(next.brief[id], value))) {
+      unanswered.requestId = undefined;
+    }
     target.run = next;
     if (target !== requestScope.current) return;
     if (mountedRef.current && detectNewPool && prev) {
@@ -657,6 +690,9 @@ export function useScenarioRun({
       command: ScenarioCommand,
       args: Record<string, unknown> = {},
     ): Promise<T> => {
+      const edit = draft.edits.brief;
+      const restore = intent === 'brief-restore' && edit.restore;
+      const versionBase = edit.versionBase;
       const checkPool = command === 'add_pool' ? guardPoolWrite(mountedRef) : undefined;
       const checkWrite = () => {
         checkAccount();
@@ -667,6 +703,8 @@ export function useScenarioRun({
       changeBusy(intent, 1);
       try {
         checkWrite();
+        // The blur save reports its own errors and must finish before Restore reads its base.
+        if (restore && edit.pending) await edit.pending;
         const current = await ensureRun();
         const readCurrent = async () => {
           checkWrite();
@@ -674,7 +712,6 @@ export function useScenarioRun({
           checkWrite();
           applyRun(draft, fresh.run, true);
         };
-        const edit = draft.edits.brief;
         const patch = command === 'update_brief' ? args.brief as ScenarioRun['brief'] : undefined;
         const unanswered = edit.unanswered;
         if (patch && unanswered) {
@@ -686,20 +723,29 @@ export function useScenarioRun({
             });
           }
         }
-        const send = () => {
+        const send = async () => {
           checkWrite();
           const latest = draft.run ?? current;
           let payload = args;
           if (patch) {
+            if (restore && latest.revision !== restore.revision) {
+              const ownSave = unanswered && !unanswered.requestId && unanswered.revision === restore.revision
+                && latest.revision === restore.revision + 1;
+              if (!ownSave) throw new ScenarioApiError('SCENARIO_CONFLICT', 'Brief changed elsewhere');
+            }
             // A blank draft only learns its starting values when creation finishes.
             for (const id of Object.keys(edit.values)) {
               if (!(id in edit.base)) edit.base[id] = current.brief[id];
             }
-            const base = { ...current.brief, ...edit.base };
-            const prior = unanswered && latest.revision > unanswered.revision ? unanswered.values : undefined;
+            const base = restore ? current.brief : { ...current.brief, ...edit.base };
+            const prior = unanswered && await confirmedBriefValues(unanswered, patch, latest);
+            checkWrite();
+            if (draft.run !== latest) throw new ScenarioApiError('SCENARIO_CONFLICT', 'Brief changed elsewhere');
+            // The blur save may already have drained input queued after the click.
+            if (restore && edit.versionBase !== versionBase) return { run: latest } as T;
             const changes = briefChanges(base, patch, latest.brief, prior);
             const explicit = args.expectedRevision === latest.revision;
-            if (!explicit && !Object.keys(changes).length) return Promise.resolve({ run: latest } as T);
+            if (!explicit && !Object.keys(changes).length) return { run: latest } as T;
             payload = { ...args, brief: explicit ? patch : changes };
           }
           return sendCommand<T>(draft, intent, command, { ...payload, runId: latest.id }, checkWrite, readCurrent);
@@ -711,21 +757,31 @@ export function useScenarioRun({
             checkWrite();
             throw error;
           });
-          if (!patch) throw error;
+          if (!patch || restore) throw error;
           return send();
         });
         checkWrite();
         if (result && typeof result === 'object' && 'run' in result) {
           const next = (result as { run?: ScenarioRun }).run;
-          if (next) applyRun(draft, next, true);
+          if (next) {
+            if (restore) {
+              // Input accepted during the request starts from our restored values.
+              for (const id of Object.keys(edit.values)) edit.base[id] = next.brief[id];
+              edit.unanswered = undefined;
+              if (draft.run && draft.run.revision > next.revision) {
+                throw new ScenarioApiError('SCENARIO_CONFLICT', 'Brief changed elsewhere');
+              }
+            }
+            applyRun(draft, next, true);
+          }
         }
         return result;
       } catch (err) {
         checkWrite();
-        if (err instanceof ScenarioApiError && err.code === 'SCENARIO_CONFLICT' && isSelected()) {
+        if (err !== edit.conflict && err instanceof ScenarioApiError && err.code === 'SCENARIO_CONFLICT' && isSelected()) {
           // Only a conflict shown to this editor can be overridden by its next click.
-          if (intent === 'brief-autosave') draft.edits.brief.conflict = err;
-          if (intent === 'brief-restore') draft.edits.brief.unanswered = undefined;
+          if (intent === 'brief-autosave') edit.conflict = err;
+          if (restore) edit.unanswered = undefined;
           onToastRef.current(
             tRef.current('This workflow changed elsewhere. Showing the latest version.'),
             'error',

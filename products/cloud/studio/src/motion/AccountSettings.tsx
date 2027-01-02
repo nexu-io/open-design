@@ -3,7 +3,7 @@ import { confirmPrivateLogout, privateSessionEnabled, summaryChange, verifyPriva
 import { hasOneTapGuestEvidence, isOneTapAccountCheckPending, pauseAutomaticOneTap, probeBrowserSession, publishOneTapAccount } from './oneTapAccountCheck';
 import { confirmCredentialAccount } from './useOneTimeCredential';
 import { type ResolutionTier } from '../../../shared/image-resolution-cap';
-import { isAuthenticatedSummary, normalizeAccountSummary, privateAccountIdentity } from './normalizeAccountSummary';
+import { isCacheableSummary, normalizeAccountSummary, normalizeActiveWorkspace, privateAccountIdentity } from './normalizeAccountSummary';
 import { takeBillingAccountRefresh } from './billingReturn';
 import { deferLogoutNavigation, motionLaneEnabled } from '../utils/motionLane';
 import type { CloudAccountSummary, CloudSummaryApiResponse, CloudWorkspaceSummary, CloudSummaryEpochStamp, PendingCloudSummaryEntry } from './cloudAccountTypes';
@@ -120,7 +120,7 @@ function invalidateCloudBillingSummary(): void {
   cloudBillingEpoch++;
 }
 function recordFreshCloudSummary(raw: CloudSummaryApiResponse, billing: boolean): void {
-  if (raw.authenticated !== true) return;
+  if (!isCacheableSummary(raw)) return;
   const at = Date.now();
   recentCloudAccountSummary = { value: raw, at };
   if (billing) {
@@ -185,7 +185,7 @@ function fetchCloudAccountSummary(
       let entry!: PendingCloudSummaryEntry;
       const promise = gatewayRequest<CloudSummaryApiResponse>('account/summary?refresh=true')
         .then(raw => {
-          if (change === hostedAccountChange && billingEpoch === cloudBillingEpoch && isAuthenticatedSummary(raw)) {
+          if (change === hostedAccountChange && billingEpoch === cloudBillingEpoch && isCacheableSummary(raw)) {
             const at = Date.now();
             recentCloudBillingSummary = { value: raw, at };
             if (accountEpoch === cloudAccountEpoch) recentCloudAccountSummary = { value: raw, at };
@@ -210,7 +210,7 @@ function fetchCloudAccountSummary(
     let entry!: PendingCloudSummaryEntry;
     const promise = gatewayRequest<CloudSummaryApiResponse>('account/summary')
       .then(raw => {
-        if (change === hostedAccountChange && accountEpoch === cloudAccountEpoch && isAuthenticatedSummary(raw)) {
+        if (change === hostedAccountChange && accountEpoch === cloudAccountEpoch && isCacheableSummary(raw)) {
           recentCloudAccountSummary = { value: raw, at: Date.now() };
         }
         return raw;
@@ -241,7 +241,7 @@ function fetchCloudAccountSummary(
     let entry!: PendingCloudSummaryEntry;
     const promise = gatewayRequest<CloudSummaryApiResponse>('account/summary')
       .then(raw => {
-        if (change === hostedAccountChange && accountEpoch === cloudAccountEpoch && isAuthenticatedSummary(raw)) {
+        if (change === hostedAccountChange && accountEpoch === cloudAccountEpoch && isCacheableSummary(raw)) {
           recentCloudAccountSummary = { value: raw, at: Date.now() };
         }
         return raw;
@@ -362,11 +362,12 @@ function clearHostedAccount(confirmed = false) {
  * so billing handoff links (e.g. Manage subscription) never read a stale previous workspace
  * while the fresh summary request is in flight.
  */
-export function syncHostedActiveWorkspace(activeWorkspace: CloudWorkspaceSummary): void {
+export function syncHostedActiveWorkspace(workspace: CloudWorkspaceSummary): void {
   hostedAccountChange++;
   invalidateCloudAccountSummary();
   invalidateCloudBillingSummary();
   if (!hostedAccountSummary || hostedAccountSummary.state !== 'signed-in') return;
+  const activeWorkspace = normalizeActiveWorkspace(workspace);
   const nextWorkspaces = hostedAccountSummary.workspaces?.some(ws => ws.id === activeWorkspace.id)
     ? hostedAccountSummary.workspaces.map(ws => (ws.id === activeWorkspace.id ? activeWorkspace : ws))
     : hostedAccountSummary.workspaces;

@@ -18,7 +18,7 @@ import { useMediaCatalog } from '../../motion/useMediaCatalog';
 import { briefSnapshot, formatBriefFieldValue } from '../briefVersion';
 import { downloadText } from '../scenarioClient';
 import type { StepProps } from '../stepContract';
-import { cleanBriefForSave, lostResponse, useBriefAutosave } from '../useBriefAutosave';
+import { cleanBriefForSave, useBriefAutosave } from '../useBriefAutosave';
 import type { BriefPreset } from './briefPresets';
 import { BriefPromptComposer } from './BriefPromptComposer';
 import { StepCapabilityBar, StepMediaOutputs } from './StepCapabilityBar';
@@ -198,32 +198,39 @@ export function BriefStep({
     }
   };
 
-  const handleRestoreBrief = async (id: string, savedValues: Record<string, string | string[]>) => {
+  const restoring = api.busy.has('brief-restore');
+  // History renders outside the step and can still have the previous render's handler.
+  const revision = useRef(run?.revision);
+  revision.current = run?.revision;
+  const restoreFocus = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    if (restoring) return;
+    if (document.activeElement === document.body) restoreFocus.current?.focus();
+    restoreFocus.current = null;
+  }, [restoring]);
+
+  const handleRestoreBrief = async (id: string, savedValues: Record<string, string | string[]>, button: HTMLButtonElement) => {
+    if (edit.restore || revision.current === undefined) return;
+    edit.restore = { id, revision: revision.current };
+    if (document.activeElement === button) restoreFocus.current = button;
     const merged = initialBriefValues(scenario.briefFields, savedValues, locale);
-    const previous = edit.unanswered;
     const retry = edit.retry && 'restoreId' in edit.retry && edit.retry.restoreId === id ? edit.retry : undefined;
+    const brief = retry?.values ?? cleanBriefForSave(scenario.briefFields, merged);
+    if (!edit.pending && !retry) resetBrief(edit.conflict ? undefined : edit.unanswered);
+    const versionBase = edit.versionBase;
     try {
-      // Blur starts an autosave before the Restore click reaches us.
-      if (edit.pending) await edit.pending;
-      if (!retry) {
-        resetBrief(edit.conflict ? undefined : edit.unanswered);
-        setValues(merged);
-      }
-      const brief = retry?.values ?? cleanBriefForSave(scenario.briefFields, merged);
       const result = await api.mutate('brief-restore', 'update_brief', { brief });
-      if (!edit.versionBase && edit.retry === retry) {
-        edit.retry = undefined;
-        edit.unanswered = undefined;
-        setValues(initialBriefValues(scenario.briefFields, result?.run?.brief ?? merged, locale));
-      }
+      if (edit.versionBase !== versionBase) return;
+      resetBrief();
+      setValues(initialBriefValues(scenario.briefFields, result?.run?.brief ?? merged, locale));
       toast.showToast(t('Brief restored'), 'info', 'feedback');
     } catch (error) {
-      if (!edit.versionBase && edit.unanswered && edit.unanswered !== previous && lostResponse(error)) {
-        edit.retry = { restoreId: id, values: edit.unanswered.values };
-      }
       if (!isScenarioConflictError(error)) {
         toast.showToast(extractErrorMessage(error, t('Could not restore brief.')), 'error', 'feedback');
       }
+    } finally {
+      edit.restore = undefined;
+      if (edit.versionBase && edit.versionBase !== versionBase) flushInBackground();
     }
   };
 
@@ -492,7 +499,13 @@ export function BriefStep({
   };
 
   return (
-    <div className="om-step-body" data-step-body="brief" inert={api.busy.has('create-new-run')}>
+    <fieldset
+      className="om-step-body"
+      data-step-body="brief"
+      disabled={restoring}
+      aria-busy={restoring}
+      inert={api.busy.has('create-new-run')}
+    >
       {renderExportMenu(exportMenuExtras)}
 
       {editorMode === 'guided' ? (
@@ -859,7 +872,9 @@ export function BriefStep({
                 <Button
                   variant="ghost"
                   size="xs"
-                  onClick={() => void handleRestoreBrief(iteration.id, savedBrief)}
+                  loading={edit.restore?.id === iteration.id}
+                  disabled={Boolean(edit.restore)}
+                  onClick={event => void handleRestoreBrief(iteration.id, savedBrief, event.currentTarget)}
                 >
                   {t('Restore')}
                 </Button>
@@ -889,6 +904,6 @@ export function BriefStep({
           );
         },
       })}
-    </div>
+    </fieldset>
   );
 }

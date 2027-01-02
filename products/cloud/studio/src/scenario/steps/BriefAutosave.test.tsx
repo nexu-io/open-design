@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { ScenarioError, ScenarioRuns, scenarioOperation, type ScenarioHost } from '../../../../gateway/scenario-runs';
 import type { ScenarioReceipt } from '../../../../src/contracts/scenario-store';
 import { useScenarioRun, type UseScenarioRunResult } from '../useScenarioRun';
+import { setPrivateSwrIdentity } from '../../motion/swrCache';
 import { ScenarioStudioView } from '../ScenarioStudioView';
 import { ScenarioAgentModeView } from '../ScenarioAgentModeView';
 import { findUpstreamScript } from './mediaStepParams';
@@ -87,7 +88,7 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
       if (network.holdResponse) await network.release.promise;
       throw new TypeError('Response lost');
     }
-    if (network.holdResponse && request.command === 'add_iteration') await network.release.promise;
+    if (network.holdResponse && ['add_iteration', 'update_brief'].includes(request.command)) await network.release.promise;
     return response;
   });
   const copy = vi.fn(async () => true);
@@ -112,11 +113,10 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
   const mounted = await mountStep(<Editor runId={a} />);
   const field = () => mounted.container.querySelector<HTMLInputElement>(studio ? '.om-studio-fields input' : '#brief-black-friday-productName')!;
   const stored = async () => (await runs.get(a)).run;
-  const click = (label: string) => act(async () => {
-    [...mounted.container.querySelectorAll('button')].find(button => button.textContent?.includes(label))!.click();
-  });
+  const button = (label: string) => [...mounted.container.querySelectorAll('button')].find(button => button.textContent?.includes(label))!;
+  const click = (label: string) => act(async () => button(label).click());
   return {
-    runs, host, network, calls, click, field, stored, onToast, stepToast, assets, dispatches, copy, unmount: mounted.unmount,
+    button, runs, host, network, calls, click, field, stored, onToast, stepToast, assets, dispatches, copy, unmount: mounted.unmount,
     container: mounted.container,
     api: () => api,
     mode: (mode: 'studio' | 'agent') => mounted.rerender(<Editor runId={a} mode={mode} />),
@@ -794,6 +794,33 @@ it.each(['', 'x', '世界 🚀', 'x'.repeat(120)])('keeps a restored brief and a
   }
 });
 
+it('conflicts without a new revision when another editor restores notes and promotes a different script', async () => {
+  const page = await editor(false, 'ai-influencer');
+  try {
+    const run = await page.stored();
+    const first = await page.runs.addIteration({ runId: run.id, expectedRevision: run.revision, requestId: 'first-script',
+      stepId: 'brief', iteration: { source: 'manual', outputs: [{ type: 'script', text: 'Earlier script' }] } });
+    await page.remoteScript();
+    await page.change({ scriptOutline: 'Original' });
+    await page.refresh();
+    await page.click('All fields');
+    await act(async () => setFieldValue(page.container.querySelector<HTMLTextAreaElement>('#brief-ai-influencer-scriptOutline')!, 'Local'));
+    await page.advance(850);
+    page.network.lose = 'before';
+    await page.version();
+    const saved = await page.stored();
+    expect(saved.brief.scriptOutline).toBe('Local');
+    await page.runs.updateBrief({ runId: run.id, expectedRevision: saved.revision, requestId: 'restore', brief: { scriptOutline: 'Original' } });
+    await page.runs.promote({ runId: run.id, expectedRevision: saved.revision + 1, requestId: 'promote',
+      stepId: 'brief', iterationId: first.iteration.id });
+    const before = await page.stored();
+    await page.version();
+    expect(page.onToast).toHaveBeenCalledExactlyOnceWith('This workflow changed elsewhere. Showing the latest version.', 'error', 'feedback');
+    expect(await page.stored()).toEqual(before);
+    expect(findUpstreamScript(before)).toBe('Earlier script');
+  } finally { await page.unmount(); }
+});
+
 it('reports a competing field when a lost version never committed', async () => {
   const page = await editor();
   try {
@@ -830,6 +857,190 @@ it.each(['', 'x', '世界 🚀', 'x'.repeat(120)])('waits for the blur save befo
     expect(page.field().value).toBe('Original');
     expect(latest.revision).toBe(before.revision + 2);
     expect(page.calls.filter(call => call === 'update_brief')).toHaveLength(2);
+  } finally { await page.unmount(); }
+});
+
+it.each(['success', 'failure', 'conflict'])('disables the brief until Restore settles and returns focus on %s', async outcome => {
+  const page = await editor();
+  try {
+    await page.version();
+    page.network.delay = 'update_brief';
+    await page.type('Changed');
+    await page.blur();
+    const restore = page.button('Restore');
+    await act(async () => { restore.focus(); restore.click(); });
+    for (const control of [page.field(), page.button('Save version'), page.button('All fields'), restore]) {
+      expect(control.disabled || !!control.closest('fieldset[disabled]')).toBe(true);
+    }
+    expect(restore.getAttribute('aria-busy')).toBe('true');
+    await act(async () => restore.blur());
+    if (outcome === 'failure') page.network.lose = 'before';
+    if (outcome === 'conflict') await page.change({ productName: 'Remote' });
+    await act(async () => page.network.release.resolve());
+    expect(document.activeElement).toBe(restore);
+    expect(restore.disabled).toBe(false);
+    expect(page.field().closest('fieldset[disabled]')).toBeNull();
+    await page.type('After');
+    await page.blur();
+    expect((await page.stored()).brief.productName).toBe('After');
+  } finally { await page.unmount(); }
+});
+
+for (const delay of ['blur', 'Restore']) {
+  it.each(['', 'x', '世界 🚀', 'x'.repeat(120)])(`keeps input delivered during a delayed ${delay} (case %#)`, async text => {
+    const page = await editor();
+    try {
+      await page.version();
+      await page.type('Changed');
+      if (delay === 'blur') page.network.delay = 'update_brief';
+      await page.blur();
+      page.network.delay = 'update_brief';
+      await page.click('Restore');
+      // Deliver an already queued change even though the field is now disabled.
+      await act(async () => setFieldValue(page.field(), text));
+      if (delay === 'blur') await page.advance(850);
+      await act(async () => page.network.release.resolve());
+      await page.advance(850);
+      expect((await page.stored()).brief.productName).toBe(text);
+      await page.reopen();
+      expect(page.field().value).toBe(text);
+      expect(page.stepToast).not.toHaveBeenCalledWith('Brief restored', 'info', 'feedback');
+      expect(page.onToast).not.toHaveBeenCalled();
+    } finally { await page.unmount(); }
+  });
+}
+
+it('keeps a queued promo code while Restore waits for another field', async () => {
+  const page = await editor();
+  try {
+    await page.version();
+    await page.click('All fields');
+    page.network.delay = 'update_brief';
+    await page.type('Changed');
+    await page.blur();
+    await page.click('Restore');
+    const promo = page.container.querySelector<HTMLInputElement>('#brief-black-friday-promoCode')!;
+    await act(async () => setFieldValue(promo, 'NEW'));
+    await act(async () => page.network.release.resolve());
+    await page.advance(850);
+    await page.reopen();
+    expect((await page.stored()).brief.promoCode).toBe('NEW');
+    expect(page.stepToast).not.toHaveBeenCalledWith('Brief restored', 'info', 'feedback');
+  } finally { await page.unmount(); }
+});
+
+it.each([true, false])('reports a change during the blur save before restoring (refreshed %s)', async refresh => {
+  const page = await editor();
+  try {
+    await page.version();
+    page.network.delay = 'update_brief';
+    await page.type('Changed');
+    await page.blur();
+    await page.click('Restore');
+    await page.change({ promoCode: 'REMOTE' });
+    if (refresh) await page.refresh();
+    await act(async () => page.network.release.resolve());
+    await page.reopen();
+    expect((await page.stored()).brief.promoCode).toBe('REMOTE');
+    expect(page.onToast).toHaveBeenCalledExactlyOnceWith('This workflow changed elsewhere. Showing the latest version.', 'error', 'feedback');
+    expect(page.stepToast).not.toHaveBeenCalledWith('Brief restored', 'info', 'feedback');
+    await page.click('Restore');
+    expect((await page.stored()).brief.promoCode).toBe('');
+  } finally { await page.unmount(); }
+});
+
+it('does not copy a stale brief after switching to Agent while Restore is pending', async () => {
+  const page = await editor();
+  try {
+    await page.version();
+    await page.type('Changed');
+    await page.blur();
+    page.network.delay = 'update_brief';
+    await page.click('Restore');
+    await page.mode('agent');
+    const copy = () => act(async () => page.container.querySelector<HTMLButtonElement>('.om-agent-copy-primary')!.click());
+    await copy();
+    expect(page.copy).not.toHaveBeenCalled();
+    await act(async () => page.network.release.resolve());
+    await copy();
+    expect(page.copy).toHaveBeenCalledTimes(1);
+  } finally { await page.unmount(); }
+});
+
+it.each(['first', 'second'])('does not send a waiting Restore after switching workspace to user %s', async userId => {
+  setPrivateSwrIdentity({ userId: 'first', workspaceId: 'one' });
+  const page = await editor();
+  try {
+    await page.version();
+    page.network.holdResponse = true;
+    await page.type('Private');
+    await page.blur();
+    await page.click('Restore');
+    await act(async () => { setPrivateSwrIdentity({ userId, workspaceId: 'two' }); });
+    await act(async () => page.network.release.resolve());
+    expect(page.calls.filter(call => call === 'update_brief')).toHaveLength(1);
+    expect(page.stepToast).not.toHaveBeenCalledWith('Brief restored', 'info', 'feedback');
+  } finally {
+    await page.unmount();
+    setPrivateSwrIdentity(null);
+  }
+});
+
+it('keeps the refreshed brief when a Restore response arrives late', async () => {
+  const page = await editor();
+  try {
+    await page.version();
+    await page.type('Changed');
+    await page.blur();
+    page.network.holdResponse = true;
+    await page.click('Restore');
+    expect((await page.stored()).brief.productName).toBe('Original');
+    await page.change({ productName: 'Remote' });
+    await page.refresh();
+    await act(async () => page.network.release.resolve());
+    expect(page.field().value).toBe('Remote');
+    expect(page.stepToast).not.toHaveBeenCalledWith('Brief restored', 'info', 'feedback');
+    expect(page.onToast).toHaveBeenCalledTimes(1);
+  } finally { await page.unmount(); }
+});
+
+it('retries the snapshot when the pending blur save loses its response', async () => {
+  const page = await editor();
+  try {
+    await page.version();
+    page.network.delay = 'update_brief';
+    page.network.lose = true;
+    await page.type('Changed');
+    await page.blur();
+    await page.click('Restore');
+    await act(async () => page.network.release.resolve());
+    expect((await page.stored()).brief.productName).toBe('Changed');
+    expect(page.stepToast).not.toHaveBeenCalledWith('Brief restored', 'info', 'feedback');
+    await page.click('Restore');
+    expect(page.stepToast).toHaveBeenCalledWith('Brief restored', 'info', 'feedback');
+    await page.reopen();
+    expect((await page.stored()).brief.productName).toBe('Original');
+    expect(page.field().value).toBe('Original');
+  } finally { await page.unmount(); }
+});
+
+it.each(['uncommitted', 'reverted', 'two unrelated changes'])('reconciles a lost autosave after a revision advance (%s)', async outcome => {
+  const page = await editor();
+  try {
+    page.network.lose = outcome === 'reverted' ? true : 'before';
+    await page.type('First');
+    await page.advance(850);
+    if (outcome === 'two unrelated changes') await page.remoteScript();
+    await page.change({ promoCode: 'Other', ...(outcome === 'reverted' && { productName: 'Original' }) });
+    if (outcome !== 'uncommitted') {
+      await page.refresh();
+      await page.type('Second');
+    }
+    await page.blur();
+    const reverted = outcome === 'reverted';
+    const expected = outcome === 'uncommitted' ? 'First' : 'Second';
+    expect((await page.stored()).brief).toMatchObject({ productName: reverted ? 'Original' : expected, promoCode: 'Other' });
+    expect(page.onToast).toHaveBeenCalledTimes(reverted ? 1 : 0);
   } finally { await page.unmount(); }
 });
 
