@@ -43,6 +43,7 @@ async function resolveOwner(known: OwnerHint, fallback?: () => ChatOwner | undef
 }
 
 const accountBoundListeners = new Set<() => void>();
+let pendingUser: string | undefined;
 
 export function onceChatAccountBound(listener: () => void) {
   // A storage event can publish a new scope before the page has verified it.
@@ -53,14 +54,27 @@ export function onceChatAccountBound(listener: () => void) {
 
 export function bindChatAccount(account: CloudAccountSummary | null) {
   if (account?.state === 'signed-in') {
-    if (!account.userId || !account.activeWorkspace?.id) return;
+    if (!account.userId) return;
+    // A user alone can rule out an owner, but cannot authorize a send.
+    if (pendingUser && pendingUser !== account.userId) owners.update();
+    if (!account.activeWorkspace?.id) {
+      const owner = owners.capture(true).binding.owner;
+      if (owner?.user === account.userId) return;
+      if (owner) owners.update();
+      pendingUser = account.userId;
+      return;
+    }
+    pendingUser = undefined;
     owners.update(account.userId, account.activeWorkspace.id);
     // A cold reload can verify the persisted workspace without an account-change event.
     for (const listener of accountBoundListeners) {
       accountBoundListeners.delete(listener);
       listener();
     }
-  } else if (!account || account.state === 'signed-out') owners.update();
+  } else if (!account || account.state === 'signed-out') {
+    pendingUser = undefined;
+    owners.update();
+  }
 }
 
 export type StudioSubmission = ChatSubmission & {
@@ -70,7 +84,7 @@ export type StudioSubmission = ChatSubmission & {
 };
 
 function captureSubmission(observeOnly: boolean, handoff: boolean) {
-  const known: OwnerHint = {};
+  const known: OwnerHint = { user: pendingUser };
   const submission: StudioSubmission | undefined = capture(observeOnly, async () => {
     const owner = await resolveOwner(known, handoff ? undefined : fallback);
     // A returning tab already knows which account the click belonged to.
