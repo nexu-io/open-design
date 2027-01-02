@@ -28,7 +28,7 @@ const privateCacheListeners = new Set<() => void>();
 const privateStorageListeners = new Set<(leavingAccount: boolean) => void>();
 let privateStorageEpoch = 0;
 let verifyingOwner = false;
-let workspaceHydration: { epoch: number; logout: string | null } | undefined;
+let workspaceHydration: { epoch: number; logout: string | null; beforePlaceholder?: string | null } | undefined;
 let privateAccountLeaveEpoch = 0;
 let privateUserLeaveEpoch = 0;
 let observedLogout: string | null | undefined;
@@ -104,10 +104,12 @@ function sameUser(previous: string | null | undefined, next: string | null) {
   return !!user && user === extractPrivateScopeUserId(next);
 }
 
-/** `logout` is the revision at the click. Hydration rotates it once, and a sign-out on either side must not match. */
+// Both publishing a placeholder and completing it can rotate the logout revision.
+// Accept only the exact local publications since the click, never a sign-out or a return.
 export function isWorkspaceHydration(epoch: number, logout: string | null): boolean {
-  return epoch === privateStorageEpoch && epoch === workspaceHydration?.epoch
-    && workspaceHydration.logout === logout && observedLogout === logoutRevision();
+  if (workspaceHydration?.epoch !== privateStorageEpoch || observedLogout !== logoutRevision()) return false;
+  return (epoch + 1 === privateStorageEpoch && workspaceHydration.logout === logout)
+    || (epoch + 2 === privateStorageEpoch && workspaceHydration.beforePlaceholder === logout);
 }
 
 export function subscribePrivateStorageInvalidation(listener: (leavingAccount: boolean) => void): () => void {
@@ -342,9 +344,15 @@ export function setPrivateSwrIdentity(identity: PrivateIdentity, signedOut = fal
   // A scope that only disappears can be an expired session, so the caller has to confirm a sign-out.
   const leavingUser = signedOut
     || (currentScope !== null && nextScope !== null && !sameUser(currentScope, nextScope));
-  // Record the exact boundary for upload Retry without relaxing any cache or leave invalidation.
-  if (!signedOut && nextUser && currentScope === `${nextUser}:default` && observedLogout === logoutRevision()) {
-    workspaceHydration = { epoch: privateStorageEpoch + 1, logout: observedLogout };
+  const placeholder = `${nextUser}:default`;
+  const logout = logoutRevision();
+  if (!leavingUser && nextUser && (logout === null || observedLogout === logout)
+    && (!currentScope || currentScope === placeholder || nextScope === placeholder)) {
+    workspaceHydration = {
+      epoch: privateStorageEpoch + 1, logout,
+      beforePlaceholder: currentScope === placeholder && observedLogout === logout && workspaceHydration?.epoch === privateStorageEpoch
+        ? workspaceHydration.logout : undefined,
+    };
   }
   invalidatePrivateAccountCaches(false, true, currentScope !== null, (wasChecking || wasVerified) && currentScope !== null, nextUser, leavingUser);
   notifyPrivateIdentityChanged();

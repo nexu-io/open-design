@@ -167,7 +167,7 @@ it('keeps an unreadable submission pending without dispatching an untagged write
   expect(new Headers(read.mock.calls[2][1].headers).get('x-studio-draft-user-id')).toBe('first');
 });
 
-it.each(['two failed reads', 'an unreadable response'])('accepts one fresh turn after %s and retires the draft on sign-out', async failure => {
+it.each(['two failed reads', 'an unreadable response', 'an incomplete workspace'])('accepts one fresh turn after %s and retires the draft on sign-out', async failure => {
   const { resetAccountSummaryCacheForTest } = await import('../motion/AccountSettings');
   resetAccountSummaryCacheForTest();
   await fixture(async store => {
@@ -179,6 +179,9 @@ it.each(['two failed reads', 'an unreadable response'])('accepts one fresh turn 
       const chat = await service.create({ engine: 'claude' });
       const runtime = { origin: 'http://localhost', phase1: () => { throw new Error('Unexpected tool'); } };
       vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+        if (init.method !== 'POST' && failure === 'an incomplete workspace') {
+          return Response.json({ authenticated: true, user: { id: 'first' }, activeWorkspace: {} });
+        }
         if (init.method !== 'POST') return failure === 'two failed reads'
           ? new Response(null, { status: 503 }) : new Response('<html>Offline</html>');
         const conversation = await service.start(chat.id, JSON.parse(String(init.body)), runtime);
@@ -186,7 +189,8 @@ it.each(['two failed reads', 'an unreadable response'])('accepts one fresh turn 
       });
       const draft = captureChatSubmission();
       await expect(startSuperAgentTurn(chat.id, turn, draft)).rejects.toThrow('Could not update account');
-      if (failure === 'an unreadable response') expect(draft?.canRestoreDraft?.()).toBe('pending');
+      if (failure === 'an incomplete workspace') setPrivateSwrIdentity({ userId: 'first', workspaceId: 'default' });
+      expect(draft?.canRestoreDraft?.()).toBe('pending');
       bind('first', 'shared');
       setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
       expect(expiredHandoff(draft)).toBe(false);
@@ -213,7 +217,7 @@ it('rejects a cloud turn when a successful account response lacks an owner', asy
   expect(read).toHaveBeenCalledWith(expect.stringContaining('/account/summary'), expect.objectContaining({ method: 'GET' }));
 });
 
-it.each(['same', 'hydrated', 'already pending', 'account', 'workspace', 'sign-out', 'return', 'account return',
+it.each(['same', 'hydrated', 'already pending', 'saved then hydrated', 'account', 'workspace', 'sign-out', 'return', 'account return',
   'different user', 'during lookup', 'storage', 'other workspace first', 'hydrated then switched',
   'signed out elsewhere, then hydrated', 'hydrated, then signed out elsewhere'] as const)(
   'retries a missing workspace only on an explicit click with no known owner change (%s)', async change => {
@@ -242,6 +246,7 @@ it.each(['same', 'hydrated', 'already pending', 'account', 'workspace', 'sign-ou
       return Response.json({ authenticated: true, user, activeWorkspace: { id: 'shared' } });
     }).mockResolvedValueOnce(Response.json({ authenticated: true, user: { id: 'first' } }));
     vi.stubGlobal('fetch', fetch);
+    if (change === 'saved then hydrated') setPrivateSwrIdentity({ userId: 'first', workspaceId: 'shared' });
     if (change === 'already pending') setPrivateSwrIdentity({ userId: 'first', workspaceId: 'default' });
     const entries = selectUploads({ files });
     const { failed } = await uploadBatch(entries, options);
@@ -280,7 +285,7 @@ it.each(['same', 'hydrated', 'already pending', 'account', 'workspace', 'sign-ou
       bind('first', 'shared');
       await uploadBatch(selectUploads({ retry: failed }), options);
     }
-    const allowed = ['same', 'hydrated', 'already pending'].includes(change);
+    const allowed = ['same', 'hydrated', 'already pending', 'saved then hydrated'].includes(change);
     expect(writes).toHaveLength(allowed ? 1 : 0);
     if (allowed) {
       expect(writes[0].body).toBe(files[1]);

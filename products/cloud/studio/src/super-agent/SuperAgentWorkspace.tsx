@@ -802,6 +802,8 @@ export function SuperAgentWorkspace({
   const cloudAccountEpoch = useCloudAccountEpoch();
   const chatOwner = useSyncExternalStore(subscribeSuperAgentCacheOwner, superAgentCacheOwner, () => 'local');
   const previousChatOwner = useRef(chatOwner);
+  const workspaceIdentity = chatOwner === 'local' ? null : getPrivateSwrIdentity();
+  const previousWorkspace = useRef(workspaceIdentity);
   const recovery = useDesignDraftRecovery(chatOwner);
   const closeDraft = () => {
     if (window.confirm(t('Discard changes'))) recovery.dismiss();
@@ -1813,17 +1815,14 @@ export function SuperAgentWorkspace({
       && !cloudGuest && active && chatId
       && (latestSnapshot.current?.id === chatId || pendingDesignOpenRef.current?.chatId === chatId || pendingTvOpenRef.current?.chatId === chatId)
       && viewerOpen;
-    const cloudOwnerIdentity = (owner: string): string | null => {
-      if (!owner.startsWith('cloud:')) return null;
-      const sep = owner.lastIndexOf('|');
-      const identity = (sep >= 0 ? owner.slice('cloud:'.length, sep) : owner.slice('cloud:'.length)).trim();
-      return identity || null;
-    };
-    const prevCloudIdentity = cloudOwnerIdentity(previousOwner);
-    const nextCloudIdentity = cloudOwnerIdentity(nextOwner);
-    const isConcreteCloudSwitch = Boolean(
-      prevCloudIdentity && nextCloudIdentity && prevCloudIdentity !== nextCloudIdentity,
-    );
+    // A placeholder must neither close this chat nor forget which workspace it belonged to.
+    const previous = previousWorkspace.current;
+    const next = workspaceIdentity;
+    const sameUser = previous && next && previous.split(':')[0] === next.split(':')[0];
+    const pendingWorkspace = sameUser && next.endsWith(':default');
+    const isConcreteCloudSwitch = previous && next && previous !== next
+      && !pendingWorkspace && !(sameUser && previous.endsWith(':default'));
+    if (!pendingWorkspace) previousWorkspace.current = next;
     cancelPendingViewerRestore();
     pendingViewerRestore.current = canRestoreViewer
       ? { owner: nextOwner, chatId, tabId: currentTabId, expanded: viewerExpanded }
@@ -2559,6 +2558,7 @@ export function SuperAgentWorkspace({
         setDraftSeed({ ...draft, id: ++handoffSeqRef.current, restoreOnly: true });
         return true;
       }
+      if (submission?.unconfirmed && meta?.composerDraft) return composerScopeRef.current.route !== route;
       // `false` asks the composer to restore the draft, which must not land in another conversation's composer.
       return !scopeStillOwned();
     } finally {
@@ -5225,7 +5225,7 @@ export function SuperAgentWorkspace({
           <ConversationStream catalogComposerRef={catalogComposerRef} active={active} onHasDraftChange={setHasComposerDraft} chat={presentedChat}
             externalPendingSubmission={externalPendingSubmission}
             routedChatId={chatId}
-            composerScopeKey={composerScopeKey}
+            composerScopeKey={composerScopeKey} composerRoute={composerRoute}
             draftStudio={studio} draftOwner={draftOwner}
             draftAccountUserId={chatOwner === 'local' ? 'local' : (!cloudGuest && activeTvAccount?.state === 'signed-in' && activeTvAccount.userId?.trim()) || null}
             homeVisit={homeVisit}

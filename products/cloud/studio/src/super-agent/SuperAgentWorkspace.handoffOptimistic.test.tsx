@@ -947,7 +947,7 @@ for (const autoSend of [true, false]) {
   });
 }
 
-async function startHostedHandoff() {
+async function startHostedHandoff(workspaceId?: string) {
   await loadExecutionTimelineComponent();
   const harness = createHarness({ delayRuntimes: true, delayCreate: true });
   const meta = document.createElement('meta');
@@ -955,7 +955,7 @@ async function startHostedHandoff() {
   meta.content = 'session';
   document.head.append(meta);
   resetAccountSummaryCacheForTest();
-  setPrivateSwrIdentity(null);
+  setPrivateSwrIdentity(workspaceId ? { userId: 'first', workspaceId } : null);
   const account = createRoot(document.createElement('div'));
   const summaries: Deferred<Response>[] = [];
   const posts: Headers[] = [];
@@ -1011,6 +1011,7 @@ async function startHostedHandoff() {
         simulateBrowserEvent(window, new StorageEvent('storage', { key, storageArea }));
       }
     }),
+    incomplete: () => act(async () => summaries[0]!.resolve(Response.json({ authenticated: true, user: { id: 'first' } }))),
     failClickRead: () => act(async () => summaries[0]!.resolve(new Response(null, { status: 503 }))),
     publish: (index: number, user?: string, workspace = 'shared') => act(async () => {
       summaries[index]!.resolve(Response.json(user
@@ -1056,6 +1057,31 @@ it.each(['guest', 'guest while sending', 'account refresh', 'other tab', 'other 
     expect(h.posts).toHaveLength(0);
   },
 );
+
+it.each([
+  { user: 'first' }, { user: 'second' }, { user: 'first', saved: 'shared' }, { user: 'first', saved: 'other' },
+])('keeps an incomplete Home handoff private until verification of $user (saved $saved)', async ({ user, saved }) => {
+  const h = await startHostedHandoff(saved);
+  await h.ready();
+  await h.incomplete();
+  h.privateContentHidden();
+  await h.refresh();
+  await h.publish(1, user);
+  expect(h.posts).toHaveLength(0);
+  if (user === 'second' || saved === 'other') {
+    h.privateContentHidden();
+    return;
+  }
+  expect(h.editor()).toBe(h.prompt);
+  await h.send();
+  expect(h.posts).toHaveLength(1);
+  expect(h.createBodies[0]).toMatchObject({ turn: {
+    text: h.prompt, hiddenInstructions: 'Original instructions', attachments: [{ id: 'source' }],
+  } });
+  await act(async () => h.createDeferred!.resolve(Response.json({
+    conversation: h.createdChat(h.createBodies[0] as Record<string, unknown>), turnStarted: true,
+  })));
+});
 
 it('never borrows a new account when the hosted Home click read fails', async () => {
   const h = await startHostedHandoff();

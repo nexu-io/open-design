@@ -3,12 +3,12 @@ import { resolveStudioEntryMode, useStudioEntryTracking } from './studioEntryTra
 export type { AgentSelection, ComposerDraft, DraftStudio } from './composerDraftTypes';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
-import { expiredHandoff, useComposerDraftRestore } from './composerDraft';
+import { draftStatus, expiredHandoff, useComposerDraftRestore } from './composerDraft';
 import { useGuestChatOwner } from './useGuestChatOwner';
 import { isExactTurnRetry, type ChatSend, type ChatQueueEdit } from './chatSend';
 import { draftRoute, holdRejectedDraft, restoreRejectedChatDraft } from './rejectedChatDraft';
 import type { ChatSubmission } from '../../../shared/chat-submission';
-import { captureChatSubmission, onceChatAccountBound, type StudioSubmission } from '../motion/chatOwner';
+import { captureChatSubmission, onceChatAccountBound } from '../motion/chatOwner';
 import { CreationTypeMenu, type CreationType } from './CreationTypeMenu';
 import { SuspenseMountSignal } from './SuspenseMountSignal';
 import { applyFullDraftSeed, applyPreservedDraftSeed, buildSocialTemplateHiddenDirective, findSocialTemplateAttachment, getSocialUploadChipLabel, pickerAuthSuccessHandler, removeSocialTemplatesFromRef, SocialTemplateUploadChip, stageGuestFilesForSignIn, usePendingGuestUploads } from './socialTemplateComposer';
@@ -33,7 +33,7 @@ import { captureStorageScope } from '../gameHostBoundary/storage';
 import { Button } from 'open-design-ui/button';
 import { IconButton } from 'open-design-ui/icon-button';
 import { RiAddLine, RiArrowDownSLine, RiArrowLeftLine, RiArrowRightLine, RiArrowRightUpLine, RiArrowUpLine, RiCheckboxBlankFill, RiClapperboardLine, RiCloseLine, RiDeleteBinLine, RiEditLine, RiErrorWarningLine, RiEyeLine, RiFileCopyLine, RiFolderLine, RiGitForkLine, RiLayoutColumnLine, RiLayoutLine, RiLoader4Line, RiLockLine, RiMovieLine, RiPlugLine, RiRefreshLine, RiRobotLine, RiShieldCheckLine, RiSideBarLine, RiSparklingLine, RiUpload2Line } from 'open-design-ui/icons';
-import { startTransition, Suspense, useCallback, useContext, useEffect, useImperativeHandle, useInsertionEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
+import { startTransition, Suspense, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref } from 'react';
 import { PILOT_AGENT_ID, PILOT_RUNTIME_ID, type AgentRuntimeInfo } from '../../../shared/agent-runtimes';
 import { designRoutes, findDesignScenario } from '../../../shared/design-project';
 import { isTvStudioArtifact } from '../../../shared/tv-studio-host';
@@ -298,6 +298,7 @@ export function ConversationStream({
   externalPendingSubmission = null,
   routedChatId,
   composerScopeKey,
+  composerRoute,
   draftStudio = null,
   draftOwner,
   draftAccountUserId,
@@ -400,6 +401,7 @@ export function ConversationStream({
   routedChatId?: string | null;
   /** Monotonic task scope key from the workspace; stays unchanged when a blank draft materializes in-place. */
   composerScopeKey?: number;
+  composerRoute?: number;
   draftStudio?: DraftStudio | null;
   draftOwner?: string;
   draftAccountUserId?: string | null;
@@ -657,7 +659,9 @@ export function ConversationStream({
     activeUploadChatIdRef.current = activeUploadChatId;
     effectiveScopeKeyRef.current = effectiveScopeKey;
   }, [active, activeUploadChatId, effectiveScopeKey]);
-  const prevScopeKeyRef = useRef<string>(effectiveScopeKey);
+  // Workspace verification can reset the editor without changing the route.
+  const route = mediaThread ? effectiveScopeKey : composerRoute ?? effectiveScopeKey;
+  const previousScope = useRef({ key: effectiveScopeKey, route });
   const [previewingChipKey, setPreviewingChipKey] = useState<string | null>(null);
   const mediaModelsRef = useRef<Model[]>([]);
   const mediaRoutesRef = useRef<GatewayStatus['routes']>({});
@@ -820,12 +824,14 @@ export function ConversationStream({
     activeUploadIdRef.current = null;
     setUploading(false);
   }, []);
-  const invalidatePendingUploads = useCallback(() => {
+  const invalidatePendingUploads = useCallback((sameRoute = false) => {
     abortPendingUploads();
     sampleReferenceCacheRef.current.clear();
     setLocalMotionFiles([]);
     clearStagedGuestFilesRef.current();
-    setUploadBatchItems([]);
+    // Files rejected before upload still need a manual Retry from their verified owner.
+    setUploadBatchItems(sameRoute ? uploadBatchItemsRef.current.filter(({ upload }) =>
+      upload?.submission?.unconfirmed && upload.submission.canRestoreDraft?.() === true) : []);
   }, [abortPendingUploads]);
 
   useEffect(() => {
@@ -837,6 +843,9 @@ export function ConversationStream({
     };
   }, [abortPendingUploads]);
 
+  const [waitingDraft, setWaitingDraft] = useState<{
+    route: typeof route; seed: Omit<SuperAgentDraftSeed, 'id'>; editingQueuedId?: string | null;
+  }>();
   const applySeed = useCallback((draftSeed: Omit<SuperAgentDraftSeed, 'id'>) => {
     if (draftSeed.attachments && !draftSeed.composerDraft) onAttachmentsChange(draftSeed.attachments);
     draftSubmission.current = draftSeed.submission;
@@ -868,7 +877,10 @@ export function ConversationStream({
   useEffect(() => {
     if (!draftSeed || appliedDraftSeedRef.current === draftSeed.id) return;
     appliedDraftSeedRef.current = draftSeed.id;
-    if (expiredHandoff(draftSeed.submission)) return;
+    if (draftSeed.submission?.unconfirmed) {
+      setWaitingDraft({ route, seed: draftSeed });
+      return;
+    }
     if (draftSeed.restoreOnly) {
       // The trial copy is already attached when its drawing is sent.
       const current = attachmentsRef.current;
@@ -877,12 +889,13 @@ export function ConversationStream({
       if (composerRef.current?.getSnapshot().text || (current.length && !sameAttachments)) return;
     }
     applySeed(draftSeed);
-  }, [draftSeed, applySeed]);
+  }, [draftSeed, applySeed, route]);
 
   useEffect(() => {
-    if (prevScopeKeyRef.current === effectiveScopeKey) return;
-    prevScopeKeyRef.current = effectiveScopeKey;
-    invalidatePendingUploads();
+    const previous = previousScope.current;
+    previousScope.current = { key: effectiveScopeKey, route };
+    if (previous.key === effectiveScopeKey) return;
+    invalidatePendingUploads(previous.route === route);
     setPendingSubmission(null);
     setEditingQueuedId(null);
     // A game scaffold (`copy` / `create`) belongs to the composer scope that started it: reset its locked sending
@@ -906,7 +919,7 @@ export function ConversationStream({
       attachmentsRef.current = [];
       onAttachmentsChange([]);
     }
-  }, [effectiveScopeKey, invalidatePendingUploads, onAttachmentsChange]);
+  }, [effectiveScopeKey, route, invalidatePendingUploads, onAttachmentsChange]);
 
   useEffect(() => {
     if (!active) {
@@ -2304,26 +2317,28 @@ export function ConversationStream({
     }
   };
 
-  const cancelDraftRestore = useRef<(() => void) | undefined>(undefined);
-  // Activity hides this editor during verification. Keep waiting until the draft changes or unmounts.
-  useInsertionEffect(() => () => {
-    cancelDraftRestore.current?.();
-    cancelDraftRestore.current = undefined;
-  }, [effectiveScopeKey, cloudGuest]);
+  useEffect(() => {
+    if (!waitingDraft) return;
+    const { seed } = waitingDraft;
+    const status = waitingDraft.route === route && draftStatus(seed.submission);
+    if (status === 'pending') {
+      return onceChatAccountBound(() => setWaitingDraft({ ...waitingDraft }));
+    }
+    setWaitingDraft(undefined);
+    if (!status || composerRef.current?.getSnapshot().text || attachmentsRef.current.length) return;
+    if (waitingDraft.editingQueuedId !== undefined) setEditingQueuedId(waitingDraft.editingQueuedId);
+    applySeed(seed);
+  }, [waitingDraft, route, effectiveScopeKey, cloudGuest, applySeed]);
 
   const restoreComposerDraft = useComposerDraftRestore(mountedRef, effectiveScopeKeyRef, snapshot => {
-    if (previousDraft.current.draftOwner !== draftOwner) return;
-    const submission: StudioSubmission | undefined = snapshot.submission;
-    if (submission?.unconfirmed && submission.canRestoreDraft?.() === 'pending') {
-      // Keep the snapshot out of the editor and guest storage until the page verifies its owner.
-      draftSubmission.current = submission;
-      cancelDraftRestore.current?.();
-      cancelDraftRestore.current = onceChatAccountBound(() => {
-        cancelDraftRestore.current = undefined;
-        restoreComposerDraft(snapshot);
-      });
+    if (snapshot.submission?.unconfirmed) {
+      draftSubmission.current = snapshot.submission;
+      setWaitingDraft({ route, editingQueuedId: snapshot.editingQueuedId, seed: {
+        text: snapshot.text, submission: snapshot.submission, composerDraft: snapshot,
+      } });
       return;
     }
+    if (previousDraft.current.draftOwner !== draftOwner) return;
     const currentSnap = composerRef.current?.getSnapshot();
     if (
       (currentSnap && (currentSnap.text.trim() || currentSnap.mentions.length > 0))
