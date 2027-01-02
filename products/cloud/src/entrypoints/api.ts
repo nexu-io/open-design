@@ -68,6 +68,7 @@ import {
 } from '../studio/agent-turn-lock.ts';
 import { isPhase1MotionWriteTool, phase1MotionWriteProjectId } from '../../shared/phase1-motion-write-tools.ts';
 import { createImageUpload, imageUploadPath } from '../mcp/image-upload.ts';
+import { resolveMcpToolWorkType } from '../mcp/tool-dispatcher.ts';
 import { readMcpProjectFile, type ProjectFileQuery } from '../mcp/project-file-read.ts';
 import {
   createCloudTracking,
@@ -5046,7 +5047,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
         email: auth?.email,
         deviceId: c.req.header(V2_HEADER_NAMES.deviceId) ?? cookies[V2_COOKIE_NAMES.deviceId],
         studio: report.studio,
-        workType: report.props.work_id && report.studio !== 'super_agent' ? report.studio : 'none',
+          workType: resolveMcpToolWorkType(report.studio, report.props.work_id),
         surface: 'cloud_web',
         traceId: c.req.header(V2_HEADER_NAMES.traceId) ?? report.props.tool_call_id,
       }, report.props);
@@ -5577,7 +5578,7 @@ export function createApiApp(deps: CreateApiAppDeps): {
   mountAssetRoutes(app, { auth: authWithWelcome, assetService: assets });
   mountMediaThreadRoutes(app, { auth: authWithWelcome, db });
   mountStudioProductRoutes(app, { config, authenticate: authWithWelcome, db });
-  const workflowAppsRuntime = mountWorkflowAppsApi(app, { config, authenticate: authWithWelcome, db, assets, mediaJobs, listModels: (auth) => gateway.listMediaModels(gatewayCallContextFromAuth(auth)), storage, logger, startBackgroundLoop: Boolean(deps.startWorkflowAppRunner) });
+  const workflowAppsRuntime = mountWorkflowAppsApi(app, { config, authenticate: authWithWelcome, db, assets, mediaJobs, listModels: (auth) => gateway.listMediaModels(gatewayCallContextFromAuth(auth)), storage, logger, cloudTracking, workUsableMilestones, startBackgroundLoop: Boolean(deps.startWorkflowAppRunner) });
   app.route('/', createLibraryUsageRoutes({ db, guard: assets.libraryQuota, auth: authWithWelcome }));
   app.route('/motion-api', createExportRoutes({ exportService: exportsService, isSynthetic: isTrustedSynthetic }));
   app.route(

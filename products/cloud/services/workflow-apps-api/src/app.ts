@@ -5,6 +5,7 @@ import type { ReadinessProbes } from './health.ts';
 import type { WorkflowAppsMetrics } from './metrics.ts';
 import { mountWorkflowAppsRoutes, type AppsEnv } from './routes/apps.ts';
 import type { WorkflowObjectStorage } from './storage/s3.ts';
+import type { WorkflowAppsTrackingSink } from './tracking.ts';
 import { mountSelfHostedUi } from './ui-host.ts';
 
 export interface WorkflowAppsAppDeps {
@@ -16,6 +17,7 @@ export interface WorkflowAppsAppDeps {
   readonly concurrencyLimit: number;
   readonly readiness: ReadinessProbes;
   readonly metrics?: WorkflowAppsMetrics;
+  readonly trackingSink?: WorkflowAppsTrackingSink;
   readonly webDistDir?: string;
   readonly onRunCancelled?: (workspaceId: string, runId: string) => void;
 }
@@ -60,6 +62,7 @@ export function createWorkflowAppsHttpApp(deps: WorkflowAppsAppDeps): {
     allowedOrigins: deps.allowedOrigins,
     concurrencyLimit: deps.concurrencyLimit,
     metrics: deps.metrics,
+    trackingSink: deps.trackingSink,
     onRunCancelled: deps.onRunCancelled,
   });
 

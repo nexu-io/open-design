@@ -21,6 +21,7 @@ import { useOptionalWorkspaceChrome } from '../motion/WorkspaceFrame';
 import { startAccountLogin } from '../motion/accountLogin';
 import { useCloudWebMode } from '../motion/entitlementModalBus';
 import { newTrackingId } from '../motion/reporting';
+import { trackV2ElementClicked } from '../motion/trackingV2';
 import { getPrivateAccountLeaveEpoch, isPrivateAccountSignOutDispatch, subscribePrivateAccountChanged, subscribePrivateStorageInvalidation } from '../motion/swrCache';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { isCloudSignOutDispatch, isKnownCloudGuest } from '../utils/cloudRuntime';
@@ -511,6 +512,15 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
       return;
     }
     setSubmitting(true);
+    trackV2ElementClicked(
+      {
+        page: 'studio',
+        scene: 'workflows',
+        area: 'studio_toolbar',
+        element: 'create',
+      },
+      { studio: activeSlug === 'drama-ad' ? 'tv' : 'marketing', workType: 'motion' },
+    );
     try {
       const generation = {
         modelPresetId: selectedPreset?.id,
@@ -556,6 +566,15 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
 
   const handleSubmitSchemaForm = async () => {
     setSubmitting(true);
+    trackV2ElementClicked(
+      {
+        page: 'studio',
+        scene: 'workflows',
+        area: 'studio_toolbar',
+        element: 'create',
+      },
+      { studio: activeSlug === 'drama-ad' ? 'tv' : 'marketing', workType: 'motion' },
+    );
     try {
       const res = await submitWorkflowAppBatch(
         activeSlug,
@@ -638,6 +657,15 @@ export function useWorkflowAppWorkbench(slug?: string | null) {
   };
 
   const handleCopyShareLink = async () => {
+    trackV2ElementClicked(
+      {
+        page: 'studio',
+        scene: 'workflows',
+        area: 'header',
+        element: 'copy_link',
+      },
+      { studio: activeSlug === 'drama-ad' ? 'tv' : 'marketing', workType: 'motion' },
+    );
     const url = `${window.location.origin}/apps/${encodeURIComponent(activeApp.slug)}`;
     try {
       await navigator.clipboard.writeText(url);

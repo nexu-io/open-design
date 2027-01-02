@@ -1744,6 +1744,7 @@ async function dispatchEditorStitch(
   services: Services,
   order: Order,
   step: Step,
+  actor?: { appUserId?: string; workspaceType?: 'personal' | 'team' },
 ): Promise<void> {
   const { workspaceId: ws, job_id: jobId } = order;
   const canvas = await loadCanvasGraph(db, ws, order);
@@ -1842,6 +1843,8 @@ async function dispatchEditorStitch(
       projectId: canvas.projectId,
       jobId,
       canvasId: canvas.canvasId,
+      ...(actor?.appUserId ? { actorAppUserId: actor.appUserId } : {}),
+      ...(actor?.workspaceType ? { actorWorkspaceType: actor.workspaceType } : {}),
       nodeId: order.node_id,
       runId: order.run_id,
       orderSeq: order.order_seq,
@@ -1978,7 +1981,7 @@ async function dispatchReserved(
   order.status = 'submitting';
 
   if (step.modality === 'editor') {
-    await dispatchEditorStitch(db, services, order, step);
+    await dispatchEditorStitch(db, services, order, step, actor);
     return;
   }
 

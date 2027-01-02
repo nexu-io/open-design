@@ -25,6 +25,11 @@ import type { StoredActorSnapshot, WorkflowAppsStore } from '../db/store.ts';
 import type { VideoStitchPort } from '../media/stitcher.ts';
 import type { WorkflowAppsMetrics } from '../metrics.ts';
 import type { WorkflowObjectStorage } from '../storage/s3.ts';
+import {
+  prepareStandaloneWorkflowUsableMilestone,
+  trackStandaloneWorkflowRunUsableReached,
+  type WorkflowAppsTrackingSink,
+} from '../tracking.ts';
 import { loadStandaloneDirectorSkill, planDramaScriptViaAmr } from './planner.ts';
 
 class RunCancelledError extends Error {
@@ -173,6 +178,7 @@ export interface StandaloneRunnerDeps {
   readonly defaultLlmModel?: string;
   readonly concurrencyLimit?: number;
   readonly metrics?: WorkflowAppsMetrics;
+  readonly trackingSink?: WorkflowAppsTrackingSink;
   readonly workerId?: string;
   readonly leaseMs?: number;
   readonly pollIntervalMs?: number;
@@ -254,9 +260,9 @@ export class StandaloneWorkflowRunner {
       }
       const actor = this.toAttribution(run, actorSnapshot);
       if (app.orchestratorKind === 'drama_ad') {
-        await this.executeDramaAdRun(app, run, actor, controller.signal);
+        await this.executeDramaAdRun(app, run, actor, actorSnapshot, controller.signal);
       } else {
-        await this.executeAtomicChainRun(app, run, actor, controller.signal);
+        await this.executeAtomicChainRun(app, run, actor, actorSnapshot, controller.signal);
       }
     } catch (err) {
       if (err instanceof RunCancelledError || controller.signal.aborted) {
@@ -380,6 +386,7 @@ export class StandaloneWorkflowRunner {
     app: WorkflowAppDefinition,
     run: WorkflowAppRunRecord,
     actor: AmrAttribution,
+    actorSnapshot: StoredActorSnapshot | null,
     signal: AbortSignal,
   ): Promise<void> {
     const cfg = app.config.dramaAd ?? DEFAULT_DRAMA_AD_CONFIG;
@@ -392,6 +399,7 @@ export class StandaloneWorkflowRunner {
       outputs: { ...run.state.outputs },
       traces: [...run.state.traces],
       spentUsd: run.state.spentUsd ?? 0,
+      ...(run.state.trackingUsable ? { trackingUsable: run.state.trackingUsable } : {}),
     };
 
     const setStep = (id: string, status: WorkflowAppRunStepRecord['status'], extra?: Partial<WorkflowAppRunStepRecord>) => {
@@ -848,6 +856,16 @@ export class StandaloneWorkflowRunner {
       summary: stitched.burnedSubtitles ? 'Stitched with burned subtitles' : 'Stitched clean cut',
     });
 
+    const milestone = prepareStandaloneWorkflowUsableMilestone({
+      ...run,
+      status: 'succeeded',
+      currentStep: 'completed',
+      state,
+    });
+    if (milestone) {
+      state = { ...state, trackingUsable: milestone.nextTrackingUsable };
+    }
+
     await this.saveProgress(run, {
       status: 'succeeded',
       currentStep: 'completed',
@@ -856,12 +874,21 @@ export class StandaloneWorkflowRunner {
       releaseLease: true,
     });
     this.#deps.metrics?.runsCompletedTotal.inc({ slug: run.appSlug, status: 'succeeded' });
+    if (milestone) {
+      trackStandaloneWorkflowRunUsableReached(
+        this.#deps.trackingSink,
+        { ...run, status: 'succeeded', currentStep: 'completed', state },
+        milestone.emitSeq,
+        actorSnapshot,
+      );
+    }
   }
 
   private async executeAtomicChainRun(
     app: WorkflowAppDefinition,
     run: WorkflowAppRunRecord,
     actor: AmrAttribution,
+    actorSnapshot: StoredActorSnapshot | null,
     signal: AbortSignal,
   ): Promise<void> {
     const specs = app.config.steps ?? [];
@@ -871,6 +898,7 @@ export class StandaloneWorkflowRunner {
       steps: [...run.state.steps],
       outputs: { ...run.state.outputs },
       traces: [...run.state.traces],
+      ...(run.state.trackingUsable ? { trackingUsable: run.state.trackingUsable } : {}),
     };
     let prevStorageKey: string | undefined;
     let prevMime: string | undefined;
@@ -975,6 +1003,16 @@ export class StandaloneWorkflowRunner {
       await this.saveProgress(run, { currentStep: spec.id, state });
     }
 
+    const milestone = prepareStandaloneWorkflowUsableMilestone({
+      ...run,
+      status: 'succeeded',
+      currentStep: 'completed',
+      state,
+    });
+    if (milestone) {
+      state = { ...state, trackingUsable: milestone.nextTrackingUsable };
+    }
+
     await this.saveProgress(run, {
       status: 'succeeded',
       currentStep: 'completed',
@@ -983,5 +1021,13 @@ export class StandaloneWorkflowRunner {
       releaseLease: true,
     });
     this.#deps.metrics?.runsCompletedTotal.inc({ slug: run.appSlug, status: 'succeeded' });
+    if (milestone) {
+      trackStandaloneWorkflowRunUsableReached(
+        this.#deps.trackingSink,
+        { ...run, status: 'succeeded', currentStep: 'completed', state },
+        milestone.emitSeq,
+        actorSnapshot,
+      );
+    }
   }
 }

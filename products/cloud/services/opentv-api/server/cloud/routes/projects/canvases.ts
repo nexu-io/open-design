@@ -544,6 +544,8 @@ export function canvases(db: Pool, opts: CanvasRouteOptions = {}) {
       projectId,
       jobId,
       canvasId,
+      ...(actor.appUserId || actor.memberId ? { actorAppUserId: actor.appUserId || actor.memberId } : {}),
+      ...(actor.workspaceType ? { actorWorkspaceType: actor.workspaceType } : {}),
       ...(hasEditorTarget ? { nodeId: input.nodeId, runId, orderSeq: '1', writeToCanvas: true } : { standaloneExport: true }),
       clips: resolvedClips,
       clipConfigs: resolvedClipConfigs,

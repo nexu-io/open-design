@@ -23,6 +23,7 @@ import type { AssetRef, CanvasDocument, CanvasNode, WorkflowTemplate } from '../
 import { archiveEntries, isSafeArchiveRelativePath, readDocument, withArchive } from '../../../projects/archive-reader.ts';
 import { ArchiveTooLarge, receiveArchive } from '../../../projects/archive-upload.ts';
 import { blobKey, type Storage } from '../../storage/index.ts';
+import { trackOpenTvWorkCreated } from '../../tracking-v2.ts';
 import { stores } from '../assets/media.ts';
 import {
   cloneCustomTemplateGraph,
@@ -830,14 +831,27 @@ export function templates(db: Pool, request = fetch, cloudMedia?: Pick<Media, 'c
         await uploadBundleBlobs(store, workspaceId, extracted.assets);
       }
       const title = parsedName ?? extracted.projectName ?? 'Imported TV Project';
-      return await transaction(db, async client => {
+      const imported = await transaction(db, async client => {
         const project = await createProject(client, workspaceId, memberId, title, {
           workspaceType,
           ownerDisplayName: actor.displayName ?? null,
           ownerAvatarUrl: actor.avatarUrl ?? null,
         });
-        return c.json({ project, ...await createCanvas(client, workspaceId, project.id, undefined, extracted) }, 201);
+        return { project, ...await createCanvas(client, workspaceId, project.id, undefined, extracted) };
       });
+      trackOpenTvWorkCreated(
+        {
+          accountId: actor.appUserId || actor.memberId,
+          workspaceId: actor.workspaceId,
+          workspaceType: actor.workspaceType,
+        },
+        {
+          workId: imported.project.id,
+          createMode: 'import',
+          caller: 'user',
+        },
+      );
+      return c.json(imported, 201);
     } finally {
       await received.dispose();
     }
@@ -943,7 +957,7 @@ export function templates(db: Pool, request = fetch, cloudMedia?: Pick<Media, 'c
       }
     }
 
-    return transaction(db, async client => {
+    const outcome = await transaction(db, async client => {
       const templateRatio =
         template.aspectRatio && ['9:16', '16:9', '1:1', '4:3', '3:4', '21:9'].includes(template.aspectRatio)
           ? (template.aspectRatio as TvProjectAspectRatio)
@@ -959,19 +973,40 @@ export function templates(db: Pool, request = fetch, cloudMedia?: Pick<Media, 'c
             ownerDisplayName: actor.displayName ?? null,
             ownerAvatarUrl: actor.avatarUrl ?? null,
           });
-      if (!project) return c.notFound();
+      if (!project) return { status: 404 as const };
       if (id && wsType === 'team' && project.ownerMemberId !== memberId) {
-        return c.json({ error: 'forbidden' }, 403);
+        return { status: 403 as const };
       }
       const created = await createCanvas(client, workspaceId, project.id, template, extracted);
-      return c.json({
-        project: {
-          ...project,
-          ...(created.canvas?.id ? { activeCanvasId: created.canvas.id } : {}),
+      return {
+        status: 201 as const,
+        body: {
+          project: {
+            ...project,
+            ...(created.canvas?.id ? { activeCanvasId: created.canvas.id } : {}),
+          },
+          ...created,
         },
-        ...created,
-      }, 201);
+      };
     });
+    if (outcome.status === 404) return c.notFound();
+    if (outcome.status === 403) return c.json({ error: 'forbidden' }, 403);
+    if (!id) {
+      trackOpenTvWorkCreated(
+        {
+          accountId: actor.appUserId || actor.memberId,
+          workspaceId: actor.workspaceId,
+          workspaceType: actor.workspaceType,
+        },
+        {
+          workId: outcome.body.project.id,
+          createMode: 'template',
+          templateId: template.id,
+          caller: 'user',
+        },
+      );
+    }
+    return c.json(outcome.body, 201);
   });
   return app;
 }

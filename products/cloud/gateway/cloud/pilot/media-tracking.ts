@@ -372,7 +372,7 @@ function projectToWorkContext(project: PilotMediaBoundProject): {
     return { workId: project.projectId, workType: 'motion', studio: 'motion' };
   }
   if (project.studio === 'tv') {
-    return { workId: project.projectId, workType: 'other', studio: 'super_agent' };
+    return { workId: project.projectId, workType: 'motion', studio: 'tv' };
   }
   return {
     workId: project.projectId,
@@ -392,6 +392,9 @@ function artifactToWorkContext(artifact: PilotMediaArtifactRef): {
   }
   if (artifact.kind === 'motion-project') {
     return { workId: artifact.projectId, workType: 'motion', studio: 'motion' };
+  }
+  if (artifact.kind === 'tv-project') {
+    return { workId: artifact.projectId, workType: 'motion', studio: 'tv' };
   }
   if (artifact.kind === 'design-project') {
     return {

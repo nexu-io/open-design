@@ -26,6 +26,11 @@ import { buildSafeMediaEnv, buildSubtitleBurnCommand, createStandaloneStitcher, 
 import { StandaloneWorkflowRunner } from '../src/orchestrator/runner.ts';
 import { buildAttachmentDisposition, sanitizeArchiveSegment } from '../src/routes/apps.ts';
 import { createMemoryObjectStorage } from '../src/storage/s3.ts';
+import {
+  buildStandaloneV2EventRecord,
+  type StandaloneV2Actor,
+  type StandaloneV2ServerEvent,
+} from '../../../tracking/standalone-v2-node.ts';
 
 describe('cloud-amr-kit: session resolver & direct AMR client', () => {
   it('coalesces concurrent Contract 1 session resolves and distinguishes 401 vs 503', async () => {
@@ -1320,5 +1325,173 @@ describe('workflow-apps-api standalone end-to-end lifecycle & UI hosting', () =>
     assert.equal(capturedVideoPayloads[0].duration, 8, 'Worker must snap 7s beat to advertised [5, 8] -> 8s');
     assert.equal(capturedVideoPayloads[0].generate_audio, true);
     assert.equal((capturedVideoPayloads[0].images as Array<{ role: string }>)[0].role, 'reference');
+  });
+
+  it('emits contract-valid Tracking v2 work_created, work_usable_reached, and export_finished with stream guards and fail-open isolation', async () => {
+    const events: Array<{ actor: StandaloneV2Actor; event: StandaloneV2ServerEvent }> = [];
+    const trackingSink = (actor: StandaloneV2Actor, event: StandaloneV2ServerEvent) => {
+      events.push({ actor, event });
+    };
+
+    const store = createMemoryWorkflowAppsStore();
+    const storage = createMemoryObjectStorage();
+    const amr = createMockAmrClient();
+    const runner = new StandaloneWorkflowRunner({
+      store,
+      storage,
+      amr,
+      stitcher: createStandaloneStitcher(storage, { allowMockFallback: true }),
+      trackingSink,
+      mediaPollDelayMs: 5,
+    });
+    const { app } = createWorkflowAppsHttpApp({
+      store,
+      storage,
+      amr,
+      sessionResolver: createDevSessionResolver(),
+      allowedOrigins: ['https://apps.open-design.test'],
+      concurrencyLimit: 3,
+      readiness: { async checkReady() { return { ok: true, checks: { postgres: true } }; }, async close() {} },
+      trackingSink,
+    });
+
+    // 1. Create drama-ad run -> studio=tv work_created(brief)
+    const createRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        mode: 'auto',
+        items: [{ title: 'Tracking Drama', script: 'Host: Hello!' }],
+      }),
+    });
+    assert.equal(createRes.status, 201);
+    const { runs: createdRuns } = (await createRes.json()) as { runs: Array<{ runId: string }> };
+    const runId = createdRuns[0].runId;
+    assert.equal(events.filter((e) => e.event.eventName === 'work_created').length, 1);
+    assert.equal(events[0].actor.studio, 'tv');
+    assert.equal(events[0].actor.workType, 'motion');
+
+    // 2. Worker completion -> studio=tv work_usable_reached(usable_seq=1) persisted in run.state
+    assert.equal(await runner.tickOnce(), true);
+    const usableEvents = events.filter((e) => e.event.eventName === 'work_usable_reached');
+    assert.equal(usableEvents.length, 1);
+    assert.equal(usableEvents[0].actor.studio, 'tv');
+    assert.equal(usableEvents[0].event.props.work_id, runId);
+    assert.equal(usableEvents[0].event.props.usable_seq, 1);
+
+    // 2b. Restart / second worker instance advances usable_seq to 2 after shot reroll + restitch
+    const rerollRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/shots/1/reroll`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    });
+    assert.equal(rerollRes.status, 200);
+    const freshWorkerAfterRestart = new StandaloneWorkflowRunner({
+      store,
+      storage,
+      amr,
+      stitcher: createStandaloneStitcher(storage, { allowMockFallback: true }),
+      trackingSink,
+      mediaPollDelayMs: 5,
+    });
+    assert.equal(await freshWorkerAfterRestart.tickOnce(), true);
+    const usableAfterRestart = events.filter((e) => e.event.eventName === 'work_usable_reached');
+    assert.equal(usableAfterRestart.length, 2);
+    assert.equal(usableAfterRestart[1].event.props.usable_seq, 2);
+
+    // 3. Inline preview & Range 206 do NOT emit export_finished; full ?download=1 on final & export.zip DO
+    const inlinePreview = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/artifacts/final`);
+    assert.equal(inlinePreview.status, 200);
+    await inlinePreview.arrayBuffer();
+
+    const rangeDownload = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/artifacts/final?download=1`, {
+      headers: { range: 'bytes=0-3' },
+    });
+    assert.equal(rangeDownload.status, 206);
+    await rangeDownload.arrayBuffer();
+    assert.equal(events.filter((e) => e.event.eventName === 'export_finished').length, 0);
+
+    const cancelledDownload = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/artifacts/final?download=1`);
+    assert.equal(cancelledDownload.status, 200);
+    await cancelledDownload.body?.cancel();
+    assert.equal(events.filter((e) => e.event.eventName === 'export_finished').length, 0);
+
+    const fullMp4 = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/artifacts/final?download=1`);
+    assert.equal(fullMp4.status, 200);
+    await fullMp4.arrayBuffer();
+
+    const fullZip = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/export.zip`);
+    assert.equal(fullZip.status, 200);
+    await fullZip.arrayBuffer();
+
+    const exportEvents = events.filter((e) => e.event.eventName === 'export_finished');
+    assert.equal(exportEvents.length, 2);
+    assert.equal(exportEvents[0].event.props.format, 'mp4');
+    assert.equal(exportEvents[1].event.props.format, 'source_zip');
+
+    // 4. Clone emits work_created(remix, source_work_id)
+    const cloneRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs/${runId}/clone`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({ count: 1, mode: 'auto' }),
+    });
+    assert.equal(cloneRes.status, 201);
+    const cloneCreated = events.filter((e) => e.event.eventName === 'work_created').at(-1);
+    assert.ok(cloneCreated && cloneCreated.event.eventName === 'work_created');
+    assert.equal(cloneCreated.event.props.create_mode, 'remix');
+    assert.equal(cloneCreated.event.props.source_work_id, runId);
+
+    // 5. Custom marketing app emits studio=marketing
+    const customAppRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'promo-banner-kit',
+        name: 'Promo Banner Kit',
+        orchestratorKind: 'atomic_chain',
+        config: { steps: [{ id: 'hero', label: 'Hero Poster', kind: 'image', promptTemplate: 'Poster for {{brand}}' }] },
+      }),
+    });
+    assert.equal(customAppRes.status, 201);
+    const mktRunRes = await app.request(`${WORKFLOW_APPS_API_PREFIX}/promo-banner-kit/runs`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({ mode: 'auto', items: [{ title: 'Summer Poster', values: { brand: 'OpenDesign' } }] }),
+    });
+    assert.equal(mktRunRes.status, 201);
+    const mktCreated = events.at(-1);
+    assert.ok(mktCreated && mktCreated.event.eventName === 'work_created');
+    assert.equal(mktCreated.actor.studio, 'marketing');
+    assert.equal(mktCreated.actor.workType, 'other');
+
+    // Every captured event passes strict Tracking v2 contract validation
+    for (const captured of events) {
+      const built = buildStandaloneV2EventRecord(captured.actor, captured.event, {
+        envName: 'test',
+        testRunId: '33333333-3333-4333-8333-333333333333',
+        appVersion: '2.0.0',
+      });
+      assert.equal(built.ok, true, `Invalid v2 event: ${captured.event.eventName}`);
+    }
+
+    // 6. Throwing sink never breaks persisted 201 run creation
+    const { app: failingSinkApp } = createWorkflowAppsHttpApp({
+      store,
+      storage,
+      amr,
+      sessionResolver: createDevSessionResolver(),
+      allowedOrigins: ['https://apps.open-design.test'],
+      concurrencyLimit: 3,
+      readiness: { async checkReady() { return { ok: true, checks: { postgres: true } }; }, async close() {} },
+      trackingSink: () => {
+        throw new Error('analytics outage');
+      },
+    });
+    const resilientRes = await failingSinkApp.request(`${WORKFLOW_APPS_API_PREFIX}/drama-ad/runs`, {
+      method: 'POST',
+      headers: { origin: 'https://apps.open-design.test', 'content-type': 'application/json' },
+      body: JSON.stringify({ mode: 'auto', items: [{ title: 'Fail Open', script: 'Host: Resilient' }] }),
+    });
+    assert.equal(resilientRes.status, 201);
   });
 });

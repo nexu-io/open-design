@@ -42,6 +42,10 @@ RUN --mount=type=cache,target=/root/.npm \
     npm ci --omit-lockfile-registry-resolved --no-audit --no-fund --ignore-scripts
 
 WORKDIR /workspace
+COPY package.json ./package.json
+COPY tracking/package.json tracking/standalone-v2-node.ts ./tracking/
+COPY tracking/v2/ ./tracking/v2/
+COPY shared/runtime-env.ts shared/tracking-runtime-config.ts ./shared/
 COPY services/workflow-apps-api/tsconfig.json ./services/workflow-apps-api/
 COPY services/workflow-apps-api/migrations/ ./services/workflow-apps-api/migrations/
 COPY services/workflow-apps-api/src/ ./services/workflow-apps-api/src/

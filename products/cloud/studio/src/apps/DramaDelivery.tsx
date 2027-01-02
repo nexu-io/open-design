@@ -4,6 +4,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { assetMediaUrl } from '../../../shared/asset-library';
 import type { WorkflowAppRunRecord as Run, WorkflowAppShotState as Shot } from '../../../shared/workflow-apps';
 import { useI18n } from '../i18n/I18n';
+import { trackV2ElementClicked } from '../motion/trackingV2';
 import { RemixIcon } from '../icons/RemixIcons';
 import { clipSummary, distinctRoughCut, dramaMediaLabel, type DramaAdDeliverMode } from './dramaAdHelpers';
 import { DramaImageReview } from './DramaImageReview';
@@ -38,8 +39,23 @@ export function DramaSection({ title, children }: { title: string; children: Rea
 
 function Download({ run, slot, children }: { run: Run; slot: string; children: string }) {
   return (
-    <a download href={workflowArtifactDownloadUrl(run.appSlug, run.runId, slot, true)}
-      className={buttonClasses('secondary', buttonSizes.sm)}>
+    <a
+      download
+      href={workflowArtifactDownloadUrl(run.appSlug, run.runId, slot, true)}
+      className={buttonClasses('secondary', buttonSizes.sm)}
+      onClick={() => {
+        trackV2ElementClicked(
+          {
+            page: 'studio',
+            scene: 'workflows',
+            area: 'studio_toolbar',
+            element: 'download_export',
+            work_id: run.runId,
+          },
+          { studio: run.appSlug === 'drama-ad' ? 'tv' : 'marketing', workType: 'motion' },
+        );
+      }}
+    >
       <RemixIcon name="download-2-line" size={14} />{children}
     </a>
   );
@@ -169,7 +185,27 @@ export function DramaDelivery({ run, mode, selectMode, videoModel, onCopy, onExp
             </Button>
           </>}
         </div>
-        <Button type="button" variant="ghost" size="sm" onClick={onExport}>{t('Choose files for ZIP')}</Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            trackV2ElementClicked(
+              {
+                page: 'studio',
+                scene: 'workflows',
+                area: 'studio_toolbar',
+                element: 'export_start',
+                work_id: run.runId,
+                option_value: 'zip',
+              },
+              { studio: run.appSlug === 'drama-ad' ? 'tv' : 'marketing', workType: 'motion' },
+            );
+            onExport();
+          }}
+        >
+          {t('Choose files for ZIP')}
+        </Button>
       </DramaSection>
       {(turnaround || hasScene) && <DramaSection title={hasScene ? t('Approved turnaround and scene') : t('Character turnaround')}>
         {turnaround && <DramaImageReview run={run} preview={onZoom} />}
@@ -183,8 +219,24 @@ export function DramaDelivery({ run, mode, selectMode, videoModel, onCopy, onExp
       </DramaSection>
     </div>
     <div className="od-wa-pane-foot">
-      <a download href={workflowExportZipUrl(run.appSlug, run.runId, [])}
-        className={buttonClasses('primary', buttonSizes.md) + ' od-wa-cta-full'}>
+      <a
+        download
+        href={workflowExportZipUrl(run.appSlug, run.runId, [])}
+        className={buttonClasses('primary', buttonSizes.md) + ' od-wa-cta-full'}
+        onClick={() => {
+          trackV2ElementClicked(
+            {
+              page: 'studio',
+              scene: 'workflows',
+              area: 'studio_toolbar',
+              element: 'download_export',
+              work_id: run.runId,
+              option_value: 'zip',
+            },
+            { studio: run.appSlug === 'drama-ad' ? 'tv' : 'marketing', workType: 'motion' },
+          );
+        }}
+      >
         <RemixIcon name="download-2-line" size={16} />{t('Download all assets (ZIP)')}
       </a>
     </div>

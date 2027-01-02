@@ -84,10 +84,13 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
     vi.restoreAllMocks();
   });
 
-  it('normalizes ads/openads/marketing studio slugs to motion in tracking v2 contract', () => {
-    expect(normalizeStudio('ads')).toBe('motion');
-    expect(normalizeStudio('openads')).toBe('motion');
-    expect(normalizeStudio('marketing')).toBe('motion');
+  it('normalizes ads/openads/marketing studio slugs to marketing and tv/short-drama/drama-ad to tv in tracking v2 contract', () => {
+    expect(normalizeStudio('ads')).toBe('marketing');
+    expect(normalizeStudio('openads')).toBe('marketing');
+    expect(normalizeStudio('marketing')).toBe('marketing');
+    expect(normalizeStudio('tv')).toBe('tv');
+    expect(normalizeStudio('short-drama')).toBe('tv');
+    expect(normalizeStudio('drama-ad')).toBe('tv');
   });
 
   it('opens MonetizationGateModal with studioId ads on 402/403 refusal, aborts launch, and does not double-count click on auto-retry', async () => {
@@ -140,7 +143,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
     });
     const tryPromptClicksBefore = v2ClickSpy.mock.calls.filter(([p]) => p.element === 'try_prompt');
     expect(tryPromptClicksBefore).toHaveLength(1);
-    expect(tryPromptClicksBefore[0]?.[1]).toEqual(expect.objectContaining({ studio: 'motion', workType: 'none' }));
+    expect(tryPromptClicksBefore[0]?.[1]).toEqual(expect.objectContaining({ studio: 'marketing', workType: 'none' }));
 
     // Automatic monetization recovery retry must not emit a duplicate synthetic user click.
     await act(async () => {
@@ -199,7 +202,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
         element: 'detail',
         template_id: 'curated-ambre-perfume',
       }),
-      expect.objectContaining({ studio: 'motion', workType: 'design' }),
+      expect.objectContaining({ studio: 'marketing', workType: 'design' }),
     );
     const v2ClickPayloads = v2ClickSpy.mock.calls.map(([payload]) => payload);
     expect(v2ClickPayloads).toEqual(
@@ -214,7 +217,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
       expect(V2_AREAS).toContain(payload.area);
       expect(V2_ELEMENTS).toContain(payload.element);
       expect(payload).not.toHaveProperty('work_id');
-      expect(ctx).toEqual(expect.objectContaining({ studio: 'motion', workType: 'design' }));
+      expect(ctx).toEqual(expect.objectContaining({ studio: 'marketing', workType: 'design' }));
     }
     const clickCalls = spy.mock.calls.filter(([event]) => event === 'ui_click').map(([, payload]) => payload);
     expect(clickCalls).toEqual(
@@ -295,7 +298,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
           result_count: 0,
           filter_category: 'marketing',
         }),
-        expect.objectContaining({ studio: 'motion', workType: 'none' }),
+        expect.objectContaining({ studio: 'marketing', workType: 'none' }),
       );
 
       // Switching tabs after the query settled must not emit a duplicate search_finished.
@@ -320,7 +323,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
           area: 'template_library',
           element: 'filter_clear',
         }),
-        expect.objectContaining({ studio: 'motion', workType: 'none' }),
+        expect.objectContaining({ studio: 'marketing', workType: 'none' }),
       );
     } finally {
       vi.useRealTimers();
@@ -359,7 +362,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
         element: 'open_detail',
         option_value: 'cover_hero',
       }),
-      expect.objectContaining({ studio: 'motion', workType: 'design' }),
+      expect.objectContaining({ studio: 'marketing', workType: 'design' }),
     );
     expect(clickSpy).toHaveBeenNthCalledWith(
       2,
@@ -368,7 +371,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
         element: 'fullscreen_toggle',
         option_value: 'on',
       }),
-      expect.objectContaining({ studio: 'motion', workType: 'none' }),
+      expect.objectContaining({ studio: 'marketing', workType: 'none' }),
     );
     expect(clickSpy).toHaveBeenNthCalledWith(
       3,
@@ -377,7 +380,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
         element: 'fullscreen_toggle',
         option_value: 'off',
       }),
-      expect.objectContaining({ studio: 'motion', workType: 'none' }),
+      expect.objectContaining({ studio: 'marketing', workType: 'none' }),
     );
   });
 
@@ -437,15 +440,15 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
 
     expect(v2ViewSpy).toHaveBeenCalledWith(
       expect.objectContaining({ area: 'template_detail', element: 'detail', template_id: landingTemplate.id }),
-      expect.objectContaining({ studio: 'motion', workType: 'website' }),
+      expect.objectContaining({ studio: 'marketing', workType: 'website' }),
     );
     expect(v2ClickSpy).toHaveBeenCalledWith(
       expect.objectContaining({ area: 'template_detail', element: 'copy_brief', template_id: landingTemplate.id }),
-      expect.objectContaining({ studio: 'motion', workType: 'website' }),
+      expect.objectContaining({ studio: 'marketing', workType: 'website' }),
     );
     expect(v2ClickSpy).toHaveBeenCalledWith(
       expect.objectContaining({ area: 'template_detail', element: 'dismiss', template_id: landingTemplate.id }),
-      expect.objectContaining({ studio: 'motion', workType: 'website' }),
+      expect.objectContaining({ studio: 'marketing', workType: 'website' }),
     );
   });
 
@@ -482,7 +485,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
       expect.objectContaining({ page: 'studio', area: 'modal', element: 'detail' }),
       expect.objectContaining({
         viewKey: 'ads_workbench:detail:black_friday:tiktok_reel_1',
-        studio: 'motion',
+        studio: 'marketing',
         workType: 'motion',
       }),
     );
@@ -499,7 +502,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
       expect.objectContaining({ page: 'studio', area: 'modal', element: 'detail' }),
       expect.objectContaining({
         viewKey: 'ads_workbench:detail:design_full_chain:default',
-        studio: 'motion',
+        studio: 'marketing',
         workType: 'design',
       }),
     );
@@ -708,7 +711,7 @@ describe('Marketing Studio monetization touchpoints and tracking', () => {
 
       const downloadClicks = v2ClickSpy.mock.calls.filter(([p]) => p.element === 'download_package');
       expect(downloadClicks).toHaveLength(1);
-      expect(downloadClicks[0]?.[1]).toEqual(expect.objectContaining({ studio: 'motion', workType: expectedWorkType }));
+      expect(downloadClicks[0]?.[1]).toEqual(expect.objectContaining({ studio: 'marketing', workType: expectedWorkType }));
 
       await act(async () => {
         await snapshot?.onRecovered?.();

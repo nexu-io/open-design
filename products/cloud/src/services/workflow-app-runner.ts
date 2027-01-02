@@ -2,7 +2,7 @@ import { templateTimeline } from '../../shared/drama-ad-template.ts';
 import { checkUnquotedFeed } from './workflow-app-drama-template.ts';
 import { dramaScene } from './workflow-app-drama-scene.ts';
 import { checkedTargetDurations, preflightVideoTiming, type DramaVideoRetry } from './workflow-app-drama-target.ts';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   workflowAssetContentPath,
   type DramaReviewImageEdit,
@@ -66,6 +66,127 @@ export {
   type WorkflowAppStitchResult,
 };
 
+import type { CloudTrackingHandle } from '../cloud-tracking.ts';
+import type { WorkUsableMilestoneService } from './work-usable-milestones.ts';
+import type { V2Studio } from '../../tracking/v2/enums.ts';
+
+export function resolveWorkflowAppV2Studio(appSlug: string): V2Studio {
+  return appSlug === 'drama-ad' ? 'tv' : 'marketing';
+}
+
+function hasUsableArtifactBacking(artifact: WorkflowAppArtifactRecord | undefined): boolean {
+  if (!artifact) return false;
+  return Boolean(
+    (typeof artifact.storageKey === 'string' && artifact.storageKey.trim()) ||
+    (typeof artifact.assetId === 'string' && artifact.assetId.trim()) ||
+    (typeof artifact.url === 'string' && artifact.url.trim()),
+  );
+}
+
+function stripCacheBustQuery(rawUrl: string | undefined): string {
+  if (!rawUrl) return '';
+  const idx = rawUrl.indexOf('?');
+  return idx >= 0 ? rawUrl.slice(0, idx) : rawUrl;
+}
+
+/**
+ * Computes a deterministic revision key for a completed workflow run's usable deliverables.
+ * Returns `null` when the run has no concrete usable deliverable (e.g. an empty custom workflow),
+ * changes when a revised deliverable or rerolled shot produces a new cut, and stays identical
+ * when the exact same completion result is replayed.
+ */
+export function resolveWorkflowRunUsableOutputRevision(run: WorkflowAppRunRecord): string | null {
+  const outputs = run.state?.outputs ?? {};
+  const isDramaAd = run.appSlug === 'drama-ad';
+  const deliverableSlots = isDramaAd
+    ? (['final', 'clean', 'rough_cut'] as const).filter((slot) => hasUsableArtifactBacking(outputs[slot]))
+    : Object.keys(outputs)
+        .filter((slot) => hasUsableArtifactBacking(outputs[slot]))
+        .sort();
+  if (deliverableSlots.length === 0) return null;
+
+  const deliverableFingerprint = deliverableSlots.map((slot) => {
+    const item = outputs[slot]!;
+    return {
+      slot,
+      storageKey: item.storageKey ?? '',
+      assetId: item.assetId ?? '',
+      versionId: item.versionId ?? '',
+      bytes: item.bytes ?? null,
+      // Exclude volatile `?v=<timestamp>` cache-busters so replaying the same stitch deduplicates cleanly.
+      url: item.storageKey || item.assetId ? '' : stripCacheBustQuery(item.url),
+    };
+  });
+
+  const shotFingerprint = isDramaAd
+    ? (run.state?.shots ?? []).map((shot) => {
+        const shotOutput = outputs[shot.slot];
+        return {
+          slot: shot.slot,
+          version: shot.version ?? 1,
+          mediaJobId: shot.mediaJobId ?? '',
+          assetId: shotOutput?.assetId ?? '',
+          versionId: shotOutput?.versionId ?? '',
+          storageKey: shotOutput?.storageKey ?? '',
+        };
+      })
+    : [];
+
+  return createHash('sha256')
+    .update(JSON.stringify({ outputs: deliverableFingerprint, shots: shotFingerprint }))
+    .digest('hex')
+    .slice(0, 24);
+}
+
+export async function emitWorkflowRunUsableReached(
+  deps: {
+    readonly cloudTracking?: CloudTrackingHandle;
+    readonly workUsableMilestones?: WorkUsableMilestoneService;
+  },
+  run: WorkflowAppRunRecord,
+  actor: AuthContext,
+): Promise<void> {
+  try {
+    const outputRevision = resolveWorkflowRunUsableOutputRevision(run);
+    if (!outputRevision) return;
+    const studio = resolveWorkflowAppV2Studio(run.appSlug);
+    const milestone = await deps.workUsableMilestones
+      ?.recordUsableReached({
+        workId: run.runId,
+        workType: 'motion',
+        dedupKey: `${run.appSlug}:${run.runId}:${outputRevision}`.slice(0, 200),
+        verification: 'preview_verified',
+        hasManualEdit: false,
+        workCreatedAt: run.createdAt ? new Date(run.createdAt) : null,
+      })
+      .catch(() => null);
+    if (deps.workUsableMilestones && !milestone?.inserted) return;
+    const createdMs = Date.parse(run.createdAt || '');
+    const fallbackSinceCreatedMs = Number.isFinite(createdMs) ? Math.max(0, Date.now() - createdMs) : 0;
+    deps.cloudTracking?.trackWorkUsableReached(
+      {
+        accountId: actor.appUserId ?? actor.userId,
+        workspaceId: actor.externalWorkspaceId ?? null,
+        workspaceType: actor.workspaceType ?? 'personal',
+        email: actor.email ?? null,
+        studio,
+        workType: 'motion',
+        surface: 'cloud_web',
+        traceId: run.runId,
+      },
+      {
+        work_id: run.runId,
+        usable_seq: milestone?.usableSeq ?? 1,
+        verification: 'preview_verified',
+        has_manual_edit: false,
+        since_created_ms: milestone?.sinceCreatedMs ?? fallbackSinceCreatedMs,
+      },
+    );
+  } catch {
+    // fail-open: tracking or milestone write failures must never disrupt workflow execution
+  }
+}
+
 export interface WorkflowAppRunnerDeps {
   readonly store: WorkflowAppsStore;
   readonly mediaJobs: Pick<MediaJobPort, 'submitGeneration' | 'getJob' | 'cancelJob'> & Partial<Pick<MediaJobPort, 'resumeJob'>>;
@@ -76,6 +197,8 @@ export interface WorkflowAppRunnerDeps {
   readonly llm?: WorkflowAppLlmPort;
   readonly stitcher?: WorkflowAppStitchPort;
   readonly logger?: Logger;
+  readonly cloudTracking?: CloudTrackingHandle;
+  readonly workUsableMilestones?: WorkUsableMilestoneService;
   readonly workerId?: string;
   readonly pollIntervalMs?: number;
   readonly idleIntervalMs?: number;
@@ -104,6 +227,8 @@ export class WorkflowAppRunner {
   private readonly llm: WorkflowAppLlmPort;
   private readonly stitcher: WorkflowAppStitchPort;
   private readonly logger?: Logger;
+  private readonly cloudTracking?: CloudTrackingHandle;
+  private readonly workUsableMilestones?: WorkUsableMilestoneService;
   private readonly workerId: string;
   private readonly pollIntervalMs: number;
   private readonly idleIntervalMs: number;
@@ -123,6 +248,8 @@ export class WorkflowAppRunner {
     this.llm = deps.llm ?? createDefaultWorkflowAppLlmPort({ logger: deps.logger });
     this.stitcher = deps.stitcher ?? createFfmpegWorkflowAppStitcher(deps.storage, deps.logger);
     this.logger = deps.logger;
+    this.cloudTracking = deps.cloudTracking;
+    this.workUsableMilestones = deps.workUsableMilestones;
     this.workerId = deps.workerId ?? `wf-runner-${randomUUID().slice(0, 8)}`;
     this.pollIntervalMs = deps.pollIntervalMs ?? 500;
     this.idleIntervalMs = deps.idleIntervalMs ?? 2_000;
@@ -364,6 +491,13 @@ export class WorkflowAppRunner {
           llm: this.llm,
           stitcher: this.stitcher,
           logger: this.logger,
+          onRunSucceeded: (completedRun, completedActor) => {
+            void emitWorkflowRunUsableReached(
+              { cloudTracking: this.cloudTracking, workUsableMilestones: this.workUsableMilestones },
+              completedRun,
+              completedActor,
+            );
+          },
           workerId: this.workerId,
           leaseMs: this.leaseMs,
         },
@@ -569,6 +703,12 @@ export class WorkflowAppRunner {
               error: error instanceof Error ? error.message : String(error),
             });
           });
+        } else if (updated && !hasMore) {
+          void emitWorkflowRunUsableReached(
+            { cloudTracking: this.cloudTracking, workUsableMilestones: this.workUsableMilestones },
+            { ...run, state },
+            actor,
+          );
         }
         return;
       }
@@ -606,12 +746,19 @@ export class WorkflowAppRunner {
       return;
     }
 
-    await this.store.updateRunProgress(run.workspaceId, run.runId, {
+    const updated = await this.store.updateRunProgress(run.workspaceId, run.runId, {
       status: 'succeeded',
       currentStep: 'completed',
       state,
       expectedLeaseOwner: this.workerId,
       releaseLease: true,
     });
+    if (updated) {
+      void emitWorkflowRunUsableReached(
+        { cloudTracking: this.cloudTracking, workUsableMilestones: this.workUsableMilestones },
+        { ...run, state },
+        actor,
+      );
+    }
   }
 }

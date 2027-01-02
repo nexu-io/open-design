@@ -351,6 +351,15 @@ const DEFERRED_P2_DESIGN_TOOLS = new Set([
 
 export { formatErrorResult };
 
+export function resolveMcpToolWorkType(studio: V2Studio, workId: string | undefined): V2WorkType {
+  if (!workId) return 'none';
+  if (studio === 'game') return 'game';
+  if (studio === 'design') return 'design';
+  if (studio === 'motion' || studio === 'tv') return 'motion';
+  if (studio === 'marketing') return 'other';
+  return 'none';
+}
+
 export class McpToolDispatcher {
   private readonly config: AppConfig;
   private readonly ports: McpDomainPorts;
@@ -496,24 +505,30 @@ export class McpToolDispatcher {
             argsObj.action === 'import_game_prop' ||
             webPublishInput?.targetKind === 'game'));
       const studio: V2Studio =
-        studioArg === 'game' || studioArg === 'motion' || studioArg === 'design' || studioArg === 'super_agent'
+        studioArg === 'game' ||
+        studioArg === 'motion' ||
+        studioArg === 'design' ||
+        studioArg === 'super_agent' ||
+        studioArg === 'odi' ||
+        studioArg === 'tv' ||
+        studioArg === 'marketing'
           ? studioArg
-          : studioArg === 'tv'
-            ? 'super_agent'
-            : isGameTool
-              ? 'game'
-              : name === 'openmotion_design_catalog' || webPublishInput?.targetKind === 'design'
-                ? 'design'
-                : 'motion';
-      const workType: V2WorkType = workId
-        ? studio === 'game'
-          ? 'game'
-          : studio === 'design'
-            ? 'design'
-            : studioArg === 'tv'
-              ? 'other'
-              : 'motion'
-        : 'none';
+          : studioArg === 'ads' || studioArg === 'openads' || studioArg === 'open_ads' || studioArg === 'ad_studio'
+            ? 'marketing'
+            : studioArg === 'short-drama' ||
+                studioArg === 'shortdrama' ||
+                studioArg === 'short_drama' ||
+                studioArg === 'drama' ||
+                studioArg === 'drama-ad' ||
+                studioArg === 'drama_ad' ||
+                studioArg === 'opentv'
+              ? 'tv'
+              : isGameTool
+                ? 'game'
+                : name === 'openmotion_design_catalog' || webPublishInput?.targetKind === 'design'
+                  ? 'design'
+                  : 'motion';
+      const workType = resolveMcpToolWorkType(studio, workId);
       const isProbe =
         Boolean(ctx.isInternalProbe) ||
         name === 'openmotion_health' ||

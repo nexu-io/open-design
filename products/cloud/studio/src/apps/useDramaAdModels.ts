@@ -140,7 +140,7 @@ export function useDramaAdModels(
         requiredPlan: recommendedPlan,
         recommendedPlan,
         pageName: 'creative_studio',
-        studioId: 'motion',
+        studioId: 'tv',
         modality,
         hookId: 'model_picker_upgrade',
         entryId,
@@ -150,7 +150,7 @@ export function useDramaAdModels(
     const attribution = {
       hookId: 'model_picker_upgrade' as const,
       entryId,
-      studioId: 'motion',
+      studioId: 'tv',
       modality,
       billing: 'plan' as const,
       recommendedPlan,
@@ -166,15 +166,15 @@ export function useDramaAdModels(
         hook_id: 'model_switcher_gate',
         entry_id: entryId,
       },
-      { studio: 'motion' },
+      { studio: 'tv' },
     );
     reportEntitlementGateClick('creative_studio', 'open_pricing', 'model_picker_upgrade', {
-      studio_id: 'motion',
+      studio_id: 'tv',
       modality,
       entry_id: entryId,
     });
     if (getCachedCloudDisklessMode()) {
-      markExternalCheckoutPending('model_picker_upgrade', entryId, { studioId: 'motion', modality });
+      markExternalCheckoutPending('model_picker_upgrade', entryId, { studioId: 'tv', modality });
     }
     const cloudAccount = (account ?? getHostedSubscriptionAccount() ?? null) as HostedSubscriptionAccount | null;
     const fallbackHref = buildCloudSubscriptionUrl(attribution, cloudAccount, {

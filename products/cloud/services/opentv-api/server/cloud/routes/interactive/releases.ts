@@ -9,6 +9,7 @@ import { exportSchema } from './schema.ts';
 import type { CloudEnv } from '../../auth/session.ts';
 import { blobKey } from '../../storage/index.ts';
 import { transaction } from '../projects/common.ts';
+import { trackOpenTvExportFinished, trackOpenTvShareCreated } from '../../tracking-v2.ts';
 import { manifest, offline, resolveMedia, storeFor } from './media.ts';
 import { input, item, read, workspace, type Request } from './stories.ts';
 
@@ -39,12 +40,13 @@ export function releases(app: Hono<CloudEnv>, db: Pool, origin: string) {
   const share = item + '/share';
   app.on('POST', [base, share, item + '/publish'], async c => {
     const options = await input(c, publishSchema);
+    const actor = c.get('actor');
     const ws = workspace(c);
-    return transaction(db, async tx => {
+    const result = await transaction(db, async tx => {
       const story = await read(tx, c, true);
       if (options.title) story.title = options.title;
       const validation = validateInteractiveStory(story, { strictMedia: !options.allowPlaceholders });
-      if (!validation.publishable) return c.json({ code: 'EXPORT_BLOCKED', validation }, 422);
+      if (!validation.publishable) return { blocked: true as const, validation };
       const id = randomUUID();
       const media = await resolveMedia(tx, ws, story, true);
       const hashes = media.blobs.map(b => b.sha);
@@ -57,8 +59,23 @@ export function releases(app: Hono<CloudEnv>, db: Pool, origin: string) {
         VALUES ($1,$2,$3,$4) RETURNING published_at`, [ws, story.id, id, snapshot]);
       const publication = { storyId: story.id, projectId: story.projectId, releaseId: id, slug: id, url: url(id),
         version: story.storyVersion, status: 'published', publishedAt: row.published_at.getTime() };
-      return c.json({ ...publication, isolatedPreviewUrl: url(id), publication, validation }, 201);
+      return { blocked: false as const, id, storyId: story.id, publication, validation };
     });
+    if (result.blocked) return c.json({ code: 'EXPORT_BLOCKED', validation: result.validation }, 422);
+    trackOpenTvShareCreated(
+      {
+        accountId: actor.appUserId || actor.memberId,
+        workspaceId: actor.workspaceId,
+        workspaceType: actor.workspaceType,
+      },
+      {
+        shareId: result.id,
+        workId: result.storyId,
+        isRegenerated: options.mode === 'new_link',
+        caller: 'user',
+      },
+    );
+    return c.json({ ...result.publication, isolatedPreviewUrl: url(result.id), publication: result.publication, validation: result.validation }, 201);
   });
 
   app.on('GET', [base, share, item + '/versions'], async c => {
@@ -89,21 +106,78 @@ export function releases(app: Hono<CloudEnv>, db: Pool, origin: string) {
   app.on('POST', [item + '/pause', item + '/revoke', base + '/:release/pause', base + '/:release/revoke'], stop);
 
   app.post(item + '/export', async c => {
+    const startedAt = Date.now();
+    const actor = c.get('actor');
     const { format, allowPlaceholders } = await input(c, exportSchema.strict());
     const story = await read(db, c);
     const validation = validateInteractiveStory(story, { strictMedia: !allowPlaceholders });
-    if (!validation.publishable) return c.json({ code: 'EXPORT_BLOCKED', validation }, 422);
-    const { buffer, assets, references } = await offline(db, workspace(c), story, format);
-    const filename = story.id + '.' + format;
-    const summary = { format, filename, nodeCount: story.nodes.length, sizeBytes: buffer.length,
-      endingCount: story.nodes.filter(n => n.role === 'ending').length, dedupedAssetCount: assets, referencedAssetCount: references };
-    const full = Buffer.from(JSON.stringify({ ...summary, validation })).toString('base64');
-    return c.body(new Uint8Array(buffer), 200, {
-      'Content-Type': format === 'html' ? 'text/html; charset=utf-8' : 'application/zip',
-      'Content-Disposition': 'attachment; filename="' + filename + '"',
-      'X-Content-Type-Options': 'nosniff',
-      'X-Interactive-Export-Summary': full.length <= 8192 ? full : JSON.stringify(summary),
-    });
+    const v2Format = format === 'html' ? 'html_bundle' : 'source_zip';
+    if (!validation.publishable) {
+      trackOpenTvExportFinished(
+        {
+          accountId: actor.appUserId || actor.memberId,
+          workspaceId: actor.workspaceId,
+          workspaceType: actor.workspaceType,
+        },
+        {
+          workId: story.id,
+          format: v2Format,
+          caller: 'user',
+          outcome: 'failure',
+          failureStage: 'validation',
+          failureCode: 'invalid_project',
+          failureCategory: 'user',
+          durationMs: Date.now() - startedAt,
+        },
+      );
+      return c.json({ code: 'EXPORT_BLOCKED', validation }, 422);
+    }
+    try {
+      const { buffer, assets, references } = await offline(db, workspace(c), story, format);
+      const filename = story.id + '.' + format;
+      const summary = { format, filename, nodeCount: story.nodes.length, sizeBytes: buffer.length,
+        endingCount: story.nodes.filter(n => n.role === 'ending').length, dedupedAssetCount: assets, referencedAssetCount: references };
+      const full = Buffer.from(JSON.stringify({ ...summary, validation })).toString('base64');
+      trackOpenTvExportFinished(
+        {
+          accountId: actor.appUserId || actor.memberId,
+          workspaceId: actor.workspaceId,
+          workspaceType: actor.workspaceType,
+        },
+        {
+          workId: story.id,
+          format: v2Format,
+          caller: 'user',
+          outcome: 'success',
+          durationMs: Date.now() - startedAt,
+        },
+      );
+      return c.body(new Uint8Array(buffer), 200, {
+        'Content-Type': format === 'html' ? 'text/html; charset=utf-8' : 'application/zip',
+        'Content-Disposition': 'attachment; filename="' + filename + '"',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Interactive-Export-Summary': full.length <= 8192 ? full : JSON.stringify(summary),
+      });
+    } catch (error) {
+      trackOpenTvExportFinished(
+        {
+          accountId: actor.appUserId || actor.memberId,
+          workspaceId: actor.workspaceId,
+          workspaceType: actor.workspaceType,
+        },
+        {
+          workId: story.id,
+          format: v2Format,
+          caller: 'user',
+          outcome: 'failure',
+          failureStage: 'package',
+          failureCode: 'package_failed',
+          failureCategory: 'infra',
+          durationMs: Date.now() - startedAt,
+        },
+      );
+      throw error;
+    }
   });
 }
 

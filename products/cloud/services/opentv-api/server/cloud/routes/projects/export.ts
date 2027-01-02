@@ -6,6 +6,7 @@ import type { CloudEnv } from '../../auth/session.ts';
 import { browserCanvas } from '../../failure-response.ts';
 import { blobKey, type Storage } from '../../storage/index.ts';
 import { normalizeGeneratedAssetId, stores } from '../assets/media.ts';
+import { trackOpenTvExportFinished } from '../../tracking-v2.ts';
 import { tvProjectReadableSql } from './common.ts';
 
 const MAX_EXPORT_BYTES = 128 * 1024 * 1024;
@@ -182,6 +183,7 @@ export async function exportCloudProjectBundle(
 ): Promise<Response> {
   const actor = c.get('actor');
   const workspaceId = actor.workspaceId;
+  const startedAt = Date.now();
   const projectRes = await db.query<{ id: string; title: string; createdAt: string }>(
     `SELECT project_id AS id, title, created_at AS "createdAt"
      FROM tv_projects
@@ -286,19 +288,56 @@ export async function exportCloudProjectBundle(
     }
   }
 
-  const archiveBuffer = await zip.generateAsync({
-    type: 'uint8array',
-    compression: 'DEFLATE',
-    compressionOptions: { level: 3 },
-  });
-  const filename = sanitizeArchiveFilename(project.title, project.id);
-  return new Response(new Uint8Array(archiveBuffer), {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/zip',
-      'Content-Disposition': buildContentDisposition(filename, project.id),
-      'Content-Length': String(archiveBuffer.byteLength),
-      'X-Export-Filename': encodeURIComponent(filename),
-    },
-  });
+  try {
+    const archiveBuffer = await zip.generateAsync({
+      type: 'uint8array',
+      compression: 'DEFLATE',
+      compressionOptions: { level: 3 },
+    });
+    const filename = sanitizeArchiveFilename(project.title, project.id);
+    trackOpenTvExportFinished(
+      {
+        accountId: actor.appUserId || actor.memberId,
+        workspaceId: actor.workspaceId,
+        workspaceType: actor.workspaceType,
+      },
+      {
+        workId: project.id,
+        format: 'source_zip',
+        caller: 'user',
+        outcome: 'success',
+        durationMs: Date.now() - startedAt,
+      },
+      env,
+    );
+    return new Response(new Uint8Array(archiveBuffer), {
+      status: 200,
+      headers: {
+        'Content-Type': 'application/zip',
+        'Content-Disposition': buildContentDisposition(filename, project.id),
+        'Content-Length': String(archiveBuffer.byteLength),
+        'X-Export-Filename': encodeURIComponent(filename),
+      },
+    });
+  } catch (error) {
+    trackOpenTvExportFinished(
+      {
+        accountId: actor.appUserId || actor.memberId,
+        workspaceId: actor.workspaceId,
+        workspaceType: actor.workspaceType,
+      },
+      {
+        workId: project.id,
+        format: 'source_zip',
+        caller: 'user',
+        outcome: 'failure',
+        failureStage: 'package',
+        failureCode: 'package_failed',
+        failureCategory: 'infra',
+        durationMs: Date.now() - startedAt,
+      },
+      env,
+    );
+    throw error;
+  }
 }

@@ -258,7 +258,16 @@ export function production(db: Pool, amr: Amr, env: NodeJS.ProcessEnv, bus?: Tra
         [...s.key, runId, s.revision]);
       await tx.query(`INSERT INTO tv_jobs(workspace_id,job_id,run_id,node_id,amr_workspace_member_id,amr_workspace_role)
         VALUES ($1,$2,$3,$4,$5,$6)`, [s.ws,jobId,runId,s.filmId,actor.memberId,actor.role]);
-      return { kind: 'stitch' as const, workspaceId: s.ws, projectId: s.projectId, jobId, clips: s.clips, adaptFilm: true };
+      return {
+        kind: 'stitch' as const,
+        workspaceId: s.ws,
+        projectId: s.projectId,
+        jobId,
+        clips: s.clips,
+        adaptFilm: true,
+        ...(actor.appUserId || actor.memberId ? { actorAppUserId: actor.appUserId || actor.memberId } : {}),
+        ...(actor.workspaceType ? { actorWorkspaceType: actor.workspaceType } : {}),
+      };
     });
     if (job) {
       if (!queue) {

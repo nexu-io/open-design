@@ -6,6 +6,7 @@ import { Modal } from 'open-design-ui/modal';
 import type { WorkflowAppRunRecord } from '../../../shared/workflow-apps';
 import { Checkbox } from '../components/ui/Checkbox';
 import { useI18n } from '../i18n/I18n';
+import { trackV2ElementClicked } from '../motion/trackingV2';
 import { RemixIcon } from '../icons/RemixIcons';
 import { DramaResilientImage } from './DramaResilientImage';
 import {
@@ -101,7 +102,20 @@ export function DramaAdModals({
                   href={workflowExportZipUrl(activeSlug, selectedRun.runId, selection)}
                   className={buttonClasses('primary', buttonSizes.sm)}
                   download
-                  onClick={() => onExportModalOpenChange(false)}
+                  onClick={() => {
+                    trackV2ElementClicked(
+                      {
+                        page: 'studio',
+                        scene: 'workflows',
+                        area: 'modal',
+                        element: 'download_export',
+                        work_id: selectedRun.runId,
+                        option_value: 'zip',
+                      },
+                      { studio: activeSlug === 'drama-ad' ? 'tv' : 'marketing', workType: 'motion' },
+                    );
+                    onExportModalOpenChange(false);
+                  }}
                 >
                   <RemixIcon name="download-2-line" size={13} />
                   <span>{t('Download .zip')}</span>

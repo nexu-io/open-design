@@ -501,9 +501,12 @@ describe('Super Agent P0 monetization gates', () => {
     closeMonetizationGate();
   });
 
-  it('normalizes ads/marketing/sound/audio to motion and image to design in shared normalizeStudio', () => {
-    expect(normalizeStudio('ads')).toBe('motion');
-    expect(normalizeStudio('marketing')).toBe('motion');
+  it('normalizes ads/marketing to marketing, tv/short-drama to tv, sound/audio to motion, and image to design in shared normalizeStudio', () => {
+    expect(normalizeStudio('ads')).toBe('marketing');
+    expect(normalizeStudio('marketing')).toBe('marketing');
+    expect(normalizeStudio('tv')).toBe('tv');
+    expect(normalizeStudio('short-drama')).toBe('tv');
+    expect(normalizeStudio('drama-ad')).toBe('tv');
     expect(normalizeStudio('sound')).toBe('motion');
     expect(normalizeStudio('audio')).toBe('motion');
     expect(normalizeStudio('image')).toBe('design');

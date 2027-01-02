@@ -88,7 +88,7 @@ export type V2Env = (typeof V2_ENVS)[number];
 export const V2_WORKSPACE_TYPES = ['personal', 'team', 'none'] as const;
 export type V2WorkspaceType = (typeof V2_WORKSPACE_TYPES)[number];
 
-export const V2_STUDIOS = ['game', 'motion', 'design', 'super_agent', 'odi', 'none'] as const;
+export const V2_STUDIOS = ['game', 'motion', 'design', 'super_agent', 'odi', 'tv', 'marketing', 'none'] as const;
 export type V2Studio = (typeof V2_STUDIOS)[number];
 
 /** Platform marker for events outside any work or studio; a missing value is an attribution gap. */
@@ -915,7 +915,7 @@ const ENUM_GROUP_SPECS: readonly EnumGroupSpec[] = [
   { group: 'surface', scope: 'global', owner: 'shared', values: V2_SURFACES, labels: { cloud_web: '云端网页', desktop: '桌面端', external_mcp: '外部 MCP', cli: '命令行', other: '其他' } },
   { group: 'env', scope: 'global', owner: 'shared', values: V2_ENVS, labels: { production: '生产环境', test: '测试环境', development: '开发环境' } },
   { group: 'workspace_type', scope: 'global', owner: 'shared', values: V2_WORKSPACE_TYPES, labels: { personal: '个人空间', team: '团队空间', none: '无空间/访客' } },
-  { group: 'studio', scope: 'global', owner: 'opendesign', values: V2_STUDIOS, labels: { game: '游戏工作台', motion: '视频工作台', design: '设计工作台', super_agent: '综合助手', odi: 'Odi', none: '非工作台' } },
+  { group: 'studio', scope: 'global', owner: 'opendesign', values: V2_STUDIOS, labels: { game: '游戏工作台', motion: '视频工作台', design: '设计工作台', super_agent: '综合助手', odi: 'Odi', tv: 'TV/短剧工作台', marketing: '营销工作台', none: '非工作台' } },
   { group: 'attribution_scope', scope: 'global', owner: 'opendesign', values: V2_ATTRIBUTION_SCOPES },
   { group: 'work_type', scope: 'global', owner: 'opendesign', values: V2_WORK_TYPES, labels: { game: '游戏', motion: '视频/动效', prototype: '原型', ppt: '演示文稿', website: '网页', design: '平面设计', other: '其他', none: '无作品' } },
   { group: 'device_type', scope: 'global', owner: 'shared', values: V2_DEVICE_TYPES, labels: { desktop: '桌面端', mobile: '手机', tablet: '平板', unknown: '未知' } },

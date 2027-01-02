@@ -421,6 +421,10 @@ export interface WorkflowAppRunState {
   readonly outputs: Readonly<Record<string, WorkflowAppArtifactRecord>>;
   readonly traces: readonly WorkflowAppAtomicTrace[];
   readonly spentUsd?: number;
+  readonly trackingUsable?: {
+    readonly seq: number;
+    readonly lastRevision: string;
+  };
 }
 
 export interface WorkflowAppRunRecord {

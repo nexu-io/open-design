@@ -19,6 +19,12 @@ import { generation } from './generation/index.ts';
 import { jobs as interactiveJobs } from './interactive/jobs.ts';
 import { interactive, projectInteractive } from './interactive/index.ts';
 import { projects } from './projects/index.ts';
+import { setOpenTvTrackingV2TestSink } from '../tracking-v2.ts';
+import {
+  buildStandaloneV2EventRecord,
+  type StandaloneV2Actor,
+  type StandaloneV2ServerEvent,
+} from '../../../../../tracking/standalone-v2-node.ts';
 
 const TEST_ACTOR: WorkspaceActor = {
   appUserId: 'u-1',
@@ -1501,4 +1507,93 @@ describe('Generation catalog rejections', () => {
       });
     }
   }
+});
+
+describe('Cloud OpenTV Tracking v2 server emissions', () => {
+  it('emits contract-valid studio=tv work_created and export_finished for project create & bundle export', async () => {
+    const captured: Array<{ actor: StandaloneV2Actor; event: StandaloneV2ServerEvent }> = [];
+    setOpenTvTrackingV2TestSink((actor, event) => {
+      captured.push({ actor, event });
+    });
+
+    try {
+      const txClient = {
+        async query(sql: string, params: unknown[] = []) {
+          if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rows: [], rowCount: 0 };
+          if (sql.includes('INSERT INTO tv_projects')) {
+            return {
+              rows: [{ id: 'tv-proj-v2', title: params[3], name: params[3], createdAt: '2026-12-31T00:00:00Z' }],
+              rowCount: 1,
+            };
+          }
+          if (sql.includes('INSERT INTO tv_canvases')) {
+            return { rows: [{ id: 'tv-canvas-v2', revision: '1', graph: params[3], nodePositions: {} }], rowCount: 1 };
+          }
+          if (sql.includes('FROM tv_projects')) {
+            return {
+              rows: [{ id: 'tv-proj-v2', title: 'TV Tracking Drama', createdAt: '2026-12-31T00:00:00Z' }],
+              rowCount: 1,
+            };
+          }
+          if (sql.includes('FROM tv_canvases')) {
+            return {
+              rows: [{ id: 'tv-canvas-v2', graph: { nodes: [], edges: [] }, nodePositions: {}, revision: '1' }],
+              rowCount: 1,
+            };
+          }
+          if (sql.includes('FROM tv_project_assets')) {
+            return { rows: [], rowCount: 0 };
+          }
+          return { rows: [], rowCount: 0 };
+        },
+        release() {},
+      };
+      const db = {
+        connect: async () => txClient,
+        query: txClient.query.bind(txClient),
+      } as unknown as Pool;
+      const app = withActor(new Hono<CloudEnv>());
+      app.route('/projects', projects(db));
+
+      const createRes = await app.request('/projects', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'TV Tracking Drama', initialPrompt: 'Sci-fi pilot episode' }),
+      });
+      assert.equal(createRes.status, 201);
+
+      const exportRes = await app.request('/projects/tv-proj-v2/export', { method: 'POST' });
+      assert.equal(exportRes.status, 200);
+      await exportRes.arrayBuffer();
+
+      assert.equal(captured.length, 2);
+      assert.equal(captured[0].actor.studio, 'tv');
+      assert.equal(captured[0].actor.workType, 'motion');
+      assert.equal(captured[0].event.eventName, 'work_created');
+      if (captured[0].event.eventName === 'work_created') {
+        assert.equal(captured[0].event.props.work_id, 'tv-proj-v2');
+        assert.equal(captured[0].event.props.create_mode, 'brief');
+      }
+
+      assert.equal(captured[1].actor.studio, 'tv');
+      assert.equal(captured[1].actor.workType, 'motion');
+      assert.equal(captured[1].event.eventName, 'export_finished');
+      if (captured[1].event.eventName === 'export_finished') {
+        assert.equal(captured[1].event.props.work_id, 'tv-proj-v2');
+        assert.equal(captured[1].event.props.format, 'source_zip');
+        assert.equal(captured[1].event.props.outcome, 'success');
+      }
+
+      for (const item of captured) {
+        const built = buildStandaloneV2EventRecord(item.actor, item.event, {
+          envName: 'test',
+          testRunId: '44444444-4444-4444-8444-444444444444',
+          appVersion: '2.0.0',
+        });
+        assert.equal(built.ok, true, `Expected valid v2 event for ${item.event.eventName}`);
+      }
+    } finally {
+      setOpenTvTrackingV2TestSink(null);
+    }
+  });
 });

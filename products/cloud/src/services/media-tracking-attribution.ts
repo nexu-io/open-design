@@ -46,7 +46,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 function workTypeFromExplicitStudio(studio: V2Studio): V2WorkType | null {
   if (studio === 'game') return 'game';
-  if (studio === 'motion') return 'motion';
+  if (studio === 'motion' || studio === 'tv') return 'motion';
   if (studio === 'design') return 'design';
   return null;
 }
@@ -114,6 +114,9 @@ export async function resolveCloudProjectMediaAttribution(
       }
       if (bound?.studio === 'motion') {
         return { workType: 'motion', studio: 'motion' };
+      }
+      if (bound?.studio === 'tv') {
+        return { workType: 'motion', studio: 'tv' };
       }
       if (bound?.studio === 'design') {
         return (await lookupDesignProject()) ?? { workType: 'design', studio: 'design' };

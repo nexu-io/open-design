@@ -11,6 +11,7 @@ import { digest as hash } from '../../auth/amr.ts';
 import { resolveSessionSecret, type CloudEnv } from '../../auth/session.ts';
 import { file } from '../assets/media.ts';
 import { body, digest, name, router, transaction } from '../projects/common.ts';
+import { trackOpenTvWorkCreated } from '../../tracking-v2.ts';
 import { failed, reserve, type Enqueue, type Services, type Ticket } from './jobs.ts';
 import { type Draft, addRun, binding, draftSchema, initial, isUnfinishedImport, mediaUrl, reference, retrySource, samples, save, scriptOptions, session, sessions, source, validDraft } from './store.ts';
 import { startQueue } from './worker.ts';
@@ -380,38 +381,63 @@ export function adapt(db: Pool, enqueue?: Enqueue, filming?: ReturnType<typeof p
   }
   studio.post('/build-workflow', async c => {
     const input = await body(c, buildAction);
-    return transaction(db, async tx => {
-      const state = await session(tx, ws(c), input.analysisId, input.runId, true, c.get('actor'));
-      if (!state) return c.notFound();
-      if (state.access !== 'writable') return c.json({ error: 'forbidden' }, 403);
+    const actor = c.get('actor');
+    const isPilot = Boolean(c.get('adaptPilot'));
+    const outcome = await transaction(db, async tx => {
+      const state = await session(tx, ws(c), input.analysisId, input.runId, true, actor);
+      if (!state) return { kind: 'not_found' as const };
+      if (state.access !== 'writable') return { kind: 'json' as const, status: 403 as const, body: { error: 'forbidden' } };
       const { doc, detail } = state;
       // Check the reviewed version under the source/run lock, including
       // replays. Pilot must never replace the persisted script with tool input.
       if (input.expectedDraftRevision !== undefined && input.expectedDraftRevision !== detail.draft?.revision) {
-        return c.json({ error: 'stale_draft', code: 'stale_draft' }, 409);
+        return { kind: 'json' as const, status: 409 as const, body: { error: 'stale_draft', code: 'stale_draft' } };
       }
-      if (c.get('adaptPilot') && input.draft !== undefined) return c.json({ error: 'saved_draft_required' }, 400);
+      if (isPilot && input.draft !== undefined) {
+        return { kind: 'json' as const, status: 400 as const, body: { error: 'saved_draft_required' } };
+      }
       const saved = input.draft ? mapDraft(c, input.draft, true) : detail.draft;
-      if (!saved?.shots?.length) return c.json({ error: 'draft_required' }, 409);
+      if (!saved?.shots?.length) {
+        return { kind: 'json' as const, status: 409 as const, body: { error: 'draft_required' } };
+      }
       const target = detail.targetDurationSec ?? saved.targetDurationSec ?? input.targetDurationSec;
       const allowed = detail.draft?.allowedTakeSeconds;
       if ((input.targetDurationSec && input.targetDurationSec !== target) ||
         (saved.targetDurationSec && saved.targetDurationSec !== target) || !fitsDuration(saved.shots, target, allowed)) {
-        return c.json({ error: durationMismatch, code: durationMismatch, targetDurationSec: target }, 409);
+        return { kind: 'json' as const, status: 409 as const, body: { error: durationMismatch, code: durationMismatch, targetDurationSec: target } };
       }
       const approvedModel = target && allowed ? detail.draft?.recommendedVideoModel : undefined;
       if (approvedModel && ((saved.recommendedVideoModel && saved.recommendedVideoModel !== approvedModel) ||
         (input.videoModel && input.videoModel !== approvedModel))) {
-        return c.json({ error: durationUnsupported, code: durationUnsupported }, 409);
+        return { kind: 'json' as const, status: 409 as const, body: { error: durationUnsupported, code: durationUnsupported } };
       }
       const draft = { ...saved, targetDurationSec: target, allowedTakeSeconds: allowed,
         recommendedVideoModel: approvedModel ?? saved.recommendedVideoModel };
-      if (!await validDraft(tx, ws(c), doc, detail.activeRunId, draft)) return c.notFound();
-      if (draft.revision !== undefined && draft.revision !== detail.draft?.revision) return c.json({ error: 'stale_draft' }, 409);
-      if (detail.workflow) return c.json({ workflow: detail.workflow });
-      const workflow = await build(tx, c.get('actor'), doc, detail.activeRunId, draft, input.videoModel);
-      return c.json({ workflow }, 201);
+      if (!await validDraft(tx, ws(c), doc, detail.activeRunId, draft)) return { kind: 'not_found' as const };
+      if (draft.revision !== undefined && draft.revision !== detail.draft?.revision) {
+        return { kind: 'json' as const, status: 409 as const, body: { error: 'stale_draft' } };
+      }
+      if (detail.workflow) return { kind: 'existing' as const, workflow: detail.workflow };
+      const workflow = await build(tx, actor, doc, detail.activeRunId, draft, input.videoModel);
+      return { kind: 'created' as const, workflow };
     });
+    if (outcome.kind === 'not_found') return c.notFound();
+    if (outcome.kind === 'json') return c.json(outcome.body, outcome.status);
+    if (outcome.kind === 'existing') return c.json({ workflow: outcome.workflow });
+    trackOpenTvWorkCreated(
+      {
+        accountId: actor.appUserId || actor.memberId,
+        workspaceId: actor.workspaceId,
+        workspaceType: actor.workspaceType,
+      },
+      {
+        workId: outcome.workflow.projectId,
+        createMode: 'remix',
+        sourceWorkId: input.analysisId,
+        caller: isPilot ? 'own_agent' : 'user',
+      },
+    );
+    return c.json({ workflow: outcome.workflow }, 201);
   });
 
   if (filming) studio.route('/', filming);

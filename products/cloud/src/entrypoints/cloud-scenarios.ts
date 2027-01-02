@@ -7,6 +7,8 @@ import type { CloudDataOwner } from '../../shared/cloud-data-dir.ts';
 import { getAuthContext, type AuthEnv } from '../auth/index.ts';
 import { hasScope, type AuthContext } from '../contracts/auth.ts';
 import { CloudError } from '../contracts/errors.ts';
+import { getCloudTrackingBridge, runWithCloudTrackingActor } from '../../gateway/cloud-tracking-context.ts';
+import type { CloudTrackingBridgeActor } from '../../shared/cloud-tracking-bridge.ts';
 import { signScenarioBundleDownload, verifyScenarioBundleDownload } from '../../gateway/scenario-bundle-auth.ts';
 import type { ScenarioRecordStore, ScenarioStoresByOwner } from '../contracts/scenario-store.ts';
 import type { StoragePort } from '../contracts/storage.ts';
@@ -75,12 +77,34 @@ export async function runCloudScenario(
   const owner: CloudDataOwner = { workspaceId: auth.workspaceId, userId: auth.userId };
   const ownerStore = scenarioStores.forOwner(owner);
   const scenarioModule = await loadScenarioRunsModule();
-  const runs = new scenarioModule.ScenarioRuns(deps.config.APP_DATA_DIR ?? '.', undefined, undefined, ownerStore);
+  const dataDir = deps.config.APP_DATA_DIR ?? '.';
+  const runs = new scenarioModule.ScenarioRuns(dataDir, undefined, undefined, ownerStore);
   // fail-open: Optional Design storage can be offline for workflows using only Motion assets.
   const design = deps.designProjectsFor ? await deps.designProjectsFor(owner).catch(() => null) : null;
   const origin = deps.config.APP_PUBLIC_ORIGIN.replace(/\/+$/, '');
+  const accountId = auth.appUserId ?? auth.userId;
+  const externalWorkspaceId = auth.externalWorkspaceId ?? null;
+  const existingBridge = getCloudTrackingBridge(dataDir);
+  const trackingActor: CloudTrackingBridgeActor =
+    existingBridge &&
+    existingBridge.actor.accountId === accountId &&
+    existingBridge.actor.externalWorkspaceId === externalWorkspaceId
+      ? {
+          ...existingBridge.actor,
+          studio: existingBridge.actor.studio ?? 'marketing',
+        }
+      : {
+          accountId,
+          externalWorkspaceId,
+          workspaceType: auth.workspaceType ?? 'personal',
+          email: auth.email ?? null,
+          caller: auth.entry === 'mcp' ? 'external_client' : 'user',
+          ...(auth.entry === 'mcp' ? { clientApp: 'other' as const } : {}),
+          studio: 'marketing',
+        };
   try {
-    return await scenarioModule.scenarioOperation(runs, scenario, {
+    return await runWithCloudTrackingActor(trackingActor, dataDir, () =>
+      scenarioModule.scenarioOperation(runs, scenario, {
       origin: () => origin,
       assets: selfAssets,
       ...(design ? { design } : {}),
@@ -190,7 +214,8 @@ export async function runCloudScenario(
           ownerScope: `${auth.workspaceId}:${auth.userId}`,
           secret: deps.config.SESSION_SECRET,
         }),
-    });
+    }),
+    );
   } catch (error) {
     mapScenarioErrorToCloudError(error);
   }

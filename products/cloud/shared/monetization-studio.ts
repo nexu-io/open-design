@@ -1,8 +1,8 @@
 import { findScenario, scenarioCategories, type ScenarioCategory } from './scenarios.ts';
 import { modeToSuperAgentIntent, type SuperAgentChat, type SuperAgentModeId } from './super-agent.ts';
 
-export type V2SuperAgentStudioId = 'game' | 'motion' | 'design' | 'super_agent';
-type LiveMediaStudioId = V2SuperAgentStudioId | 'tv';
+export type V2SuperAgentStudioId = 'game' | 'motion' | 'design' | 'super_agent' | 'tv' | 'marketing';
+type LiveMediaStudioId = Exclude<V2SuperAgentStudioId, 'marketing'>;
 export type MonetizationStudioId = LiveMediaStudioId | 'ads';
 
 export function resolveLiveMediaStudioId(
@@ -67,5 +67,5 @@ export function resolveMonetizationStudioId(
 
 /** Maps a fine-grained monetization studio ID into the locked Tracking V2 `V2Studio` enum. */
 export function toV2MonetizationStudio(studioId: MonetizationStudioId): V2SuperAgentStudioId {
-  return studioId === 'ads' || studioId === 'tv' ? 'motion' : studioId;
+  return studioId === 'ads' ? 'marketing' : studioId;
 }

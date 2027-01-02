@@ -17,7 +17,7 @@ export type AdsArea = Extract<
 >;
 
 const ADS_PAGE = { page_name: 'creative_studio', studio_id: 'ads' } as const;
-const ADS_V2_STUDIO = 'motion' as const;
+const ADS_V2_STUDIO = 'marketing' as const;
 
 export type AdsWorkTypeHint = {
   workTypeHint?: 'image' | 'video' | 'landing';
@@ -295,7 +295,7 @@ export function reportAdsComposerV2Click(
       element,
       ...(option ? { option_value: option } : {}),
     },
-    { studio: 'motion' },
+    { studio: ADS_V2_STUDIO },
   );
 }
 
