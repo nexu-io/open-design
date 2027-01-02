@@ -5,7 +5,7 @@ import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
 import { useReportKeepAliveState } from '../hooks/useReportKeepAliveState';
 import { expiredHandoff, useComposerDraftRestore } from './composerDraft';
 import { useGuestChatOwner } from './useGuestChatOwner';
-import type { ChatSend, ChatQueueEdit } from './chatSend';
+import { isExactTurnRetry, type ChatSend, type ChatQueueEdit, type TurnRetry } from './chatSend';
 import { draftRoute, holdRejectedDraft, restoreRejectedChatDraft } from './rejectedChatDraft';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import { clearQueueRetry } from '../utils/chatConflict';
@@ -730,6 +730,11 @@ export function ConversationStream({
   const [autoSendPromptTick, setAutoSendPromptTick] = useState(0);
   // A saved/queued turn retains the options it originally carried until a control is edited.
   const editedOptionKeys = useRef(new Set<string>());
+  const pendingDraftRequestIdRef = useRef<(Omit<SuperAgentDraftSeed, 'id'> & { route: string }) | null>(null);
+  const markRetryEdited = useCallback(() => {
+    const pending = pendingDraftRequestIdRef.current;
+    if (pending?.retryTurn) pending.retryEdited = true;
+  }, []);
   const replaceModeOptions = useCallback((options: ModeComposerOptions) => {
     modeOptionsRef.current = options;
     setModeOptions(options);
@@ -758,10 +763,11 @@ export function ConversationStream({
       appliedMoneyDefaultPortraitRef.current = false;
     }
     if (editing) {
+      markRetryEdited();
       for (const key of explicitKeys) editedOptionKeys.current.add(key);
     }
     replaceModeOptions(applyModeOptionPatch(current, patch, explicitKeys));
-  }, [replaceModeOptions]);
+  }, [markRetryEdited, replaceModeOptions]);
   const enterMode = useCallback((
     mode: SuperAgentCreationModeId | null,
     designModule?: SuperAgentDesignModuleId | null,
@@ -801,7 +807,6 @@ export function ConversationStream({
 
   const appliedDraftSeedRef = useRef<number | null>(null); const clearStarterContextRef = useRef<() => void>(() => {}); const clearStagedGuestFilesRef = useRef<() => void>(() => {});
   const draftSubmission = useRef<ChatSubmission | undefined>(undefined);
-  const pendingDraftRequestIdRef = useRef<(Omit<SuperAgentDraftSeed, 'id'> & { route: string }) | null>(null);
   const pendingGameBrief = useRef<{ text: string; requestId: string } | null>(null);
   const pendingHiddenInstructionsRef = useRef<string | undefined>(undefined);
   const pendingHiddenDraftRef = useRef<{ text: string; supportsChoiceCard: boolean } | undefined>(undefined);
@@ -1386,11 +1391,10 @@ export function ConversationStream({
       const pending = pendingDraftRequestIdRef.current;
       if (pending?.retryTurn) {
         const content = readOutgoingDraftContent(previous.draftKey);
+        const snapshot = captureComposerDraft(content, previous.attachments);
         if (content.text || previous.attachments.length) holdRejectedDraft(pending.route, {
           ...pending, text: content.text, attachments: previous.attachments,
-          ...((pending.composerDraft || editedOptionKeys.current.size) && {
-            composerDraft: captureComposerDraft(content, previous.attachments),
-          }),
+          ...(!isExactTurnRetry(pending, snapshot) && { retryEdited: true, composerDraft: snapshot }),
         });
       }
       handleDraftOwnerTransition({
@@ -2101,6 +2105,7 @@ export function ConversationStream({
   }, []);
 
   const exitActiveMode = useCallback(() => {
+    markRetryEdited();
     sampleAttachSeqRef.current += 1;
     sampleUploadAbortRef.current?.abort();
     sampleUploadAbortRef.current = null;
@@ -2112,7 +2117,7 @@ export function ConversationStream({
     pendingContextTagsRef.current = undefined;
     if (requestedMode) onChangeRequestedMode?.(null);
     focusComposerAfterModeChange();
-  }, [requestedMode, onChangeRequestedMode, resetModeOptions, focusComposerAfterModeChange]);
+  }, [markRetryEdited, requestedMode, onChangeRequestedMode, resetModeOptions, focusComposerAfterModeChange]);
 
   const applyPickedPromptMeta = useCallback((meta?: PickPromptMeta) => {
     const seq = ++sampleAttachSeqRef.current;
@@ -2366,6 +2371,28 @@ export function ConversationStream({
       const snapText = snap.text || text;
       const snapHasMentions = snap.segments.some(seg => seg.type === 'mention');
 
+      const draftSnapshot = {
+        scopeKey: scopeAtStart,
+        ...captureComposerDraft({ ...snap, text: snapText }, attachmentsRef.current),
+        submission,
+      };
+
+      // Replay before any game setup or mode-specific prompt generation can change the request.
+      const retry = submittedDraftRequest?.retryTurn ? submittedDraftRequest : null;
+      if (retry && !editingQueuedId && !overrideBehavior && !activeChoiceCardDraftRef.current?.isDirty
+        && isExactTurnRetry(retry, draftSnapshot)) {
+        clearComposerAfterSubmit({ clearAttachments: true, resetMode: true });
+        const ok = await onSend(retry.text, {
+          submission, retryTurn: retry.retryTurn, retryCreate: retry.retryCreate, retryQueued: retry.retryQueued,
+          overrideAttachments: draftSnapshot.attachments, composerDraft: draftSnapshot, mode: retry.mode,
+        });
+        if (!ok && !submission?.ownerMismatch && effectiveScopeKeyRef.current === scopeAtStart) {
+          pendingDraftRequestIdRef.current = retry;
+          restoreComposerDraft(draftSnapshot);
+        }
+        return;
+      }
+
       if (await tryRunInstantStarterSubmit({
         submission,
         hasChat: Boolean(chat), editingQueuedId, attachments: attachmentsRef.current, localMotionFilesCount: localMotionFiles.length, hasBrowserAnnotation, hasGameTemplate: Boolean(modeOptionsRef.current.gameTemplate), selectedStarterId,
@@ -2383,11 +2410,15 @@ export function ConversationStream({
       const resources = (activeModeId === 'design' || isHomeComposer) ? keepLatestDesignTemplate(mergedAttachments) : mergedAttachments;
       let cappedAttachments = resources.slice(0, MAX_TURN_ATTACHMENTS);
       if (resumedId && cappedAttachments.length !== mergedAttachments.length) return reportIncomplete();
-      const draftSnapshot = {
-        scopeKey: scopeAtStart,
-        ...captureComposerDraft({ ...snap, text: snapText }, cappedAttachments),
-        submission,
-      };
+      draftSnapshot.attachments = cappedAttachments;
+
+      // An edited retry is a new turn. If its response is lost, keep that attempt for the next Send.
+      const onRetry = retry ? (next: TurnRetry) => {
+        pendingDraftRequestIdRef.current = {
+          ...next, requestId: next.retryTurn?.requestId, text: snapText, submission,
+          composerDraft: draftSnapshot, route: retry.route, mode: next.retryTurn?.mode,
+        };
+      } : undefined;
 
       // A one-click remix copy is attached to the composer: the next prompt edits that playable copy in place
       // instead of scaffolding a new game, and the copy stays open in the preview while the Agent works.
@@ -2484,7 +2515,7 @@ export function ConversationStream({
         clearComposerAfterSubmit({ clearAttachments: true, resetMode: true });
         followRef.current = true;
         const ok = await onSend(trimmedInput || buildGameUserPrompt(remixCopy, locale), {
-          submission,
+          submission, onRetry, composerDraft: draftSnapshot,
           ...(outgoingSegments ? { segments: outgoingSegments } : {}),
           ...(hiddenInstructions ? { hiddenInstructions } : {}),
           contextTags: buildGameContextTags(copyForInstructions, t, gameContextKeys, gameFormatLabel),
@@ -2706,7 +2737,7 @@ export function ConversationStream({
           followRef.current = true;
           gameScaffoldSent = true;
           const ok = await onSend(userVisiblePrompt, {
-            submission,
+            submission, onRetry, composerDraft: draftSnapshot,
             ...(outgoingSegments ? { segments: outgoingSegments } : {}),
             hiddenInstructions,
             contextTags,
@@ -2779,11 +2810,7 @@ export function ConversationStream({
       // The default-on playable ad only shapes a brand-new game; edits keep the attached game's format.
       const startsNewGame = submitMode?.id === 'game' && !chat?.messages.length && !cappedAttachments.some(att => att.kind === 'game-project');
       const promptModeOptions = startsNewGame ? activeModeOptions : withoutImplicitPlayableAd(activeModeOptions);
-      // An unopened settings panel must not add defaults to a template or an auto-sent handoff.
-      const retryTurn = submittedDraftRequest?.retryTurn;
-      const untouchedHandoff = retryTurn && !submittedDraftRequest.composerDraft
-        && retryTurn.mode === submitMode?.id && !editedOptionKeys.current.size;
-      const settingsMode = (isHomeComposer && starterTemplate) || untouchedHandoff ? null : submitMode;
+      const settingsMode = isHomeComposer && starterTemplate ? null : submitMode;
       const prefix = settingsMode
         ? formatModePromptPrefix(settingsMode, promptModeOptions, mediaModelsRef.current, mediaExtra)
         : '';
@@ -3072,10 +3099,9 @@ export function ConversationStream({
         });
         followRef.current = true;
       }
-      const pendingRequest = retryTurn || submittedDraftRequest?.text.trim() === snapText.trim()
+      const pendingRequest = !retry && submittedDraftRequest?.text.trim() === snapText.trim()
         ? submittedDraftRequest : null;
-      // Only the workspace can match a saved turn after adding the current agent and model.
-      const effectiveRequestId = retryTurn ? undefined : cloudGameFirstSendId ?? pendingRequest?.requestId ?? resumedId;
+      const effectiveRequestId = retry ? undefined : cloudGameFirstSendId ?? pendingRequest?.requestId ?? resumedId;
       clearComposerAfterSubmit({ clearAttachments: true, resetMode: true });
       try {
         const ok = await onSend(outgoingBody, {
@@ -3091,8 +3117,7 @@ export function ConversationStream({
           ...(initialArtifact ? { initialArtifact } : {}),
           ...(effectiveFollowUp ? { followUpBehavior: effectiveFollowUp } : {}),
           ...(effectiveRequestId ? { requestId: effectiveRequestId } : turnRequestId ? { turnRequestId } : {}),
-          ...(!untouchedHandoff && { composerDraft: draftSnapshot }),
-          ...(retryTurn ? { retryTurn } : {}),
+          composerDraft: draftSnapshot, onRetry,
           ...(mergedChoiceCardResponse ? { choiceCardResponse: mergedChoiceCardResponse } : {}),
           interactionTrack: enableCreativeAlign ? 'creative-align' : 'direct',
           supportsChoiceCard: enableCreativeAlign,
@@ -3494,7 +3519,12 @@ export function ConversationStream({
       browsingEngine={browsingEngine}
       inspectingEngine={inspectingEngine}
       onBrowseEngine={setBrowsingEngine}
-      onChangeSelection={next => { clearPendingAutoSend(); onChangeSelection(next); }}
+      onChangeSelection={next => {
+        if (next.engine !== selection.engine || next.model !== selection.model || next.reasoning !== selection.reasoning
+          || (next.runtimeId ?? selection.runtimeId) !== selection.runtimeId) markRetryEdited();
+        clearPendingAutoSend();
+        onChangeSelection(next);
+      }}
       onOpenRuntimeSettings={onOpenRuntimeSettings}
       onOpenAgentSettings={onOpenAgentSettings}
       mediaToolsExpected={!codingConversation}

@@ -495,6 +495,11 @@ export function clearSwrScope(scope: SwrCacheScope): void {
   }
 }
 
+// A labelled response can populate private editors before this tab has an account scope.
+export function retirePrivateResponseOwner(): void {
+  invalidatePrivateAccountCaches(false, true, true, true);
+}
+
 export function clearPrivateSwrCache(): void {
   const previousScope = getPrivateSwrIdentity();
   const wasVerified = scopeVerifiedInTab;

@@ -6273,7 +6273,7 @@ it.each(['game route', 'pinned bookmark', 'reskin tile'] as const)('copies the o
   expect(chat.artifacts[0].projectId).toBe('second-trial-copy');
 });
 
-it('copies a cloud trial and sends AI hero drawing as the copy conversation\'s first turn', async () => {
+it.each([false, true])('copies a cloud trial and sends AI hero drawing as the copy conversation\'s first turn (lost response: %s)', async lost => {
   setCachedCloudDisklessMode(true);
   setCloudAuthHint('authenticated');
   onTestFinished(() => { setCloudAuthHint(null); setCachedCloudDisklessMode(null); });
@@ -6288,7 +6288,16 @@ it('copies a cloud trial and sends AI hero drawing as the copy conversation\'s f
     playUrl: '/api/games/trial-hero/play/index.html' };
   const copy = { ...card, id: 'my-hero-copy', title: 'My Trial Hero', status: 'draft', source: 'mine', templatePublicationId: undefined,
     remixOf: card.id, remixOfPublicationId: card.templatePublicationId, shelfProjectId: 'prj_0123456789abcdef01234568', shelfRevision: '1' };
-  const turns: Array<{ prompt?: string; message?: string; attachments: { kind: string; id: string }[] }> = [];
+  const release = Promise.withResolvers<void>();
+  const bind = (id: string) => {
+    bindChatAccount({ state: 'signed-in', userId: 'first', activeWorkspace: { id } } as Parameters<typeof bindChatAccount>[0]);
+    setPrivateSwrIdentity({ userId: 'first', workspaceId: id });
+  };
+  if (lost) {
+    bind('shared');
+    onTestFinished(() => setPrivateSwrIdentity(null));
+  }
+  const turns: Array<{ text: string; prompt?: string; message?: string; attachments: { kind: string; id: string }[] }> = [];
   let chat: SuperAgentChat = { ...sampleChat, id: '5ae7bcbc-ae79-40bd-97d9-563f71df4795', state: 'idle', intent: 'game', messages: [], approvals: [], artifacts: [] };
   const fallback = globalThis.fetch;
   globalThis.fetch = vi.fn(async (input, init) => {
@@ -6307,14 +6316,18 @@ it('copies a cloud trial and sends AI hero drawing as the copy conversation\'s f
     if (url === `${SUPER_AGENT_API}/chats/${chat.id}`) return Response.json({ conversation: chat });
     if (url.endsWith('/turn') && init?.method === 'POST') {
       turns.push(JSON.parse(String(init.body)));
+      if (lost && turns.length === 1) {
+        await release.promise;
+        throw new TypeError('Response lost');
+      }
       return Response.json({ conversation: chat });
     }
     return fallback(input, init);
   });
   onTestFinished(() => { globalThis.fetch = fallback; });
   // The route follows the conversation the workspace opens, as the app shell does.
-  function Routed() {
-    const [chatId, setChatId] = useState<string | null>(null);
+  function Routed({ initial = null }: { initial?: string | null }) {
+    const [chatId, setChatId] = useState<string | null>(initial);
     return (
       <SuperAgentWorkspace active chatId={chatId} requestedMode="game" requestedGameId={chatId ? undefined : card.id}
         onChatIdChange={id => setChatId(id)} onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onOpenAsset={vi.fn()}
@@ -6339,6 +6352,17 @@ it('copies a cloud trial and sends AI hero drawing as the copy conversation\'s f
   expect(turns[0].attachments).toEqual([expect.objectContaining({ kind: 'game-project', id: copy.id })]);
   expectTrialSubmissionOwner(chat.id);
   expect(chat.artifacts[0].projectId).toBe(copy.id);
+  if (lost) {
+    await act(async () => bind('other'));
+    await act(async () => release.resolve());
+    await act(async () => root.render(null));
+    bind('shared');
+    await act(async () => root.render(<I18nProvider initialLocale="en"><Routed initial={chat.id} /></I18nProvider>));
+    await vi.waitFor(() => expect(getComposerEditor(container).textContent).toBe(turns[0].text));
+    await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click());
+    await vi.waitFor(() => expect(turns).toHaveLength(2));
+    expect(turns[1]).toEqual(turns[0]);
+  }
 });
 
 it('sends a blank-template brief to the cloud Agent without creating a game first (OPEND-6489)', async () => {

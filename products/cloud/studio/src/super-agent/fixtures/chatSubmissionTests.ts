@@ -1,3 +1,5 @@
+import { execFileSync } from 'node:child_process';
+import { resolve } from 'node:path';
 import * as entitlements from '../../motion/entitlementModalBus';
 import { getMonetizationGateSnapshot, closeMonetizationGate } from '../../motion/monetization/monetizationGateBus';
 import { resetAccountHandoffSessions } from '../useAccountHandoff';
@@ -12,7 +14,7 @@ import * as skins from '../../motion/game/gameSkins';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { SUPER_AGENT_API, type SuperAgentChat } from '../../../../shared/super-agent';
+import { SUPER_AGENT_API, type SuperAgentChat, type SuperAgentTurnInput } from '../../../../shared/super-agent';
 import { setCachedCloudDisklessMode } from '../../utils/cloudRuntime';
 import { PRIVATE_SCOPE_STORAGE_KEY } from '../../motion/privateAccountStorage';
 import { dispatchPrivateAccountChanged, setPrivateSwrIdentity, subscribePrivateAccountChanged } from '../../motion/swrCache';
@@ -447,12 +449,104 @@ export function registerChatSubmissionTests(
     if (change !== 'replacement account') expect(turn.mock.calls[0][2]?.binding).toBe(patch.mock.calls[0][2]?.binding);
   });
 
+  it.each<{ mode?: 'motion' | 'design'; running?: boolean; newChat?: boolean; lostBeforeSwitch?: boolean; edit?: 'text' | 'attachment' }>([
+    { mode: undefined },
+    { mode: 'motion', running: true },
+    { mode: 'design' },
+    { mode: 'design', newChat: true },
+    { mode: undefined, newChat: true },
+    { mode: 'motion', newChat: true, lostBeforeSwitch: true },
+    { mode: 'motion', edit: 'text' },
+    { mode: 'motion', edit: 'attachment' },
+    { mode: 'motion', running: true, edit: 'text' },
+  ])('replays a lost handoff across workspaces ($mode, case %#)', async ({ mode, running, newChat, lostBeforeSwitch, edit }) => {
+    const harness = setup();
+    const chat = harness.handoffChat;
+    const container = getContainer();
+    const prompt = 'Make an intro';
+    const path = SUPER_AGENT_API + '/chats';
+    const target = newChat ? path : path + '/' + chat.id + '/turn';
+    const editor = () => getComposerEditor(container);
+    const send = () => act(async () => {
+      if (running) editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+      else container.querySelector<HTMLButtonElement>('.om-sa-send-btn')!.click();
+    });
+    const release = Promise.withResolvers<void>();
+    const posts: { url: string; body: SuperAgentTurnInput | { turn: SuperAgentTurnInput; requestId: string }; workspace: string | null }[] = [];
+    const bind = (id: string) => {
+      bindChatAccount({ state: 'signed-in', userId: 'first', activeWorkspace: { id } } as Parameters<typeof bindChatAccount>[0]);
+      setPrivateSwrIdentity({ userId: 'first', workspaceId: id });
+    };
+    setCachedCloudDisklessMode(true);
+    bind('shared');
+    onTestFinished(() => { bindChatAccount(null); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); });
+    if (running) {
+      chat.state = 'running';
+      chat.messages = [{ id: 'previous', role: 'user', text: 'Earlier work', createdAt: 1 }];
+    }
+    const fallback = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/agent-runtimes')) return cloudRuntimes();
+      if (url === path + '/' + chat.id) return Response.json({ conversation: chat });
+      if (url.startsWith(path) && init?.method === 'POST') {
+        posts.push({ url, body: JSON.parse(String(init.body)), workspace: new Headers(init.headers).get('x-studio-draft-workspace-id') });
+        if (posts.length === 1) await release.promise;
+        if (posts.length <= 2) throw new TypeError('Response lost');
+        return Response.json({ conversation: chat, turnStarted: true });
+      }
+      return fallback(input, init);
+    };
+    queueSuperAgentHandoff({
+      prompt, mode, autoSend: true,
+      ...(newChat ? { newChat: true, title: 'New task', agentSelection: { engine: 'claude', runtimeId: 'local', model: 'default', reasoning: 'default' } }
+        : { existingChatId: chat.id, openExistingChat: true }),
+      ...(edit === 'attachment' && { attachments: [{ kind: 'asset', id: 'source', title: 'input.png', versionId: 'v1', modality: 'image' }] }),
+    });
+    await harness.render(newChat ? null : chat.id);
+    await vi.waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].url).toBe(target);
+    if (lostBeforeSwitch) {
+      await act(async () => release.resolve());
+      await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+    }
+    await act(async () => bind('other'));
+    if (!lostBeforeSwitch) await act(async () => release.resolve());
+    expect(editor().textContent).toBe('');
+    await harness.unmount();
+    bind('shared');
+    await harness.render(newChat ? null : chat.id);
+    await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+    if (edit === 'text') await typeInComposer(editor(), '!');
+    if (edit === 'attachment') await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Remove input.png"]')!.click());
+    await send();
+    await vi.waitFor(() => expect(editor().textContent).toBe(edit === 'text' ? prompt + '!' : prompt));
+    await send();
+    expect(posts.map(post => post.workspace)).toEqual(['shared', 'shared', 'shared']);
+    if (edit) {
+      expect(posts[1].url).toBe(running ? path + '/' + chat.id + '/queue' : target);
+      expect(posts[1].body.requestId).not.toBe(posts[0].body.requestId);
+      expect(posts[1].body).toMatchObject({ text: edit === 'text' ? prompt + '!' : prompt, attachments: [] });
+    } else {
+      expect(posts[1]).toEqual(posts[0]);
+    }
+    expect(posts[2]).toEqual(posts[1]);
+    if (!edit && (running || !mode)) {
+      execFileSync(process.execPath, ['--experimental-strip-types', resolve(__dirname, '../../../../tests/handoff-replay.ts')], {
+        input: JSON.stringify({ posts, running }), stdio: 'pipe',
+      });
+    }
+  });
+
   it.each([
     { outcome: 'accepted', prompt: 'Make a Motion intro' },
     { outcome: 'accepted', prompt: 'x' },
     { outcome: 'accepted', prompt: '海辺の夕日 🌅' },
     { outcome: 'accepted', prompt: 'a'.repeat(8192) },
     { outcome: 'lost', prompt: 'Retry the same intro' },
+    { outcome: 'lost', prompt: 'Change the handoff duration', edit: 'duration' },
+    { outcome: 'lost', prompt: 'Change the handoff mode', edit: 'mode' },
+    { outcome: 'lost', prompt: 'Change the handoff model', edit: 'model' },
     { outcome: 'edited', prompt: 'Change the intro' },
     { outcome: 'rejected', prompt: 'Private intro' },
     { outcome: 'workspace conflict', prompt: 'Original workspace only' },
@@ -520,7 +614,10 @@ export function registerChatSubmissionTests(
       await fetch(apiUrl('account/summary'));
     });
     await switchTo('first', 'shared');
-    queueSuperAgentHandoff({ prompt, mode: edit === 'mode' ? 'research' : 'motion', autoSend: !manual, newChat: true });
+    queueSuperAgentHandoff({
+      prompt, mode: edit === 'mode' ? 'research' : 'motion', autoSend: !manual, newChat: true,
+      ...(!manual && edit === 'model' && { modelId: 'provider/a' }),
+    });
     await harness.render(null);
     if (manual) {
       await vi.waitFor(() => expect(container.querySelector('.om-sa-model-trigger-name')?.textContent).toBe('Model A'));

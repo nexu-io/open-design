@@ -23,6 +23,7 @@ import {
   ownsHandoff,
   type PendingSuperAgentHandoffEntry,
 } from '../motion/superAgentHandoff';
+import type { TurnRetry } from './chatSend';
 import type { ComposerDraft } from './composerDraftTypes';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 
@@ -45,7 +46,7 @@ type QueuedAutoSendHandoff = Omit<PendingSuperAgentHandoffEntry, 'id'> & {
   inFlight: boolean;
 };
 
-export type SuperAgentDraftSeed = {
+export type SuperAgentDraftSeed = TurnRetry & {
   restoreOnly?: boolean;
   attachments?: SuperAgentResourceAttachment[];
   submission?: SuperAgentHandoffPayload['submission'];
@@ -53,7 +54,7 @@ export type SuperAgentDraftSeed = {
   text: string;
   preserveExistingText?: boolean;
   requestId?: string;
-  retryTurn?: SuperAgentTurnInput;
+  retryEdited?: boolean;
   composerDraft?: ComposerDraft;
   gameBriefRequestId?: string;
   remix?: boolean;
@@ -163,14 +164,21 @@ function handoffToPendingSubmission(entry: {
   };
 }
 
+export function failedHandoffDraft(id: number, payload: SuperAgentHandoffPayload, turn?: SuperAgentTurnInput): SuperAgentDraftSeed {
+  return {
+    ...buildHandoffDraftSeed(id, payload), attachments: payload.attachments,
+    ...(turn && {
+      requestId: turn.requestId, retryTurn: turn,
+      retryCreate: { title: payload.title, initialArtifact: payload.initialArtifact },
+    }),
+  };
+}
+
 export function recoverRejectedHandoff(route: string, entry: QueuedAutoSendHandoff, error: unknown, turn?: SuperAgentTurnInput) {
   const { payload, ownerEpoch } = entry;
   const target = workspaceHandoffTarget(error, payload.submission, ownerEpoch);
   if (!target && !accountMismatch(error) && ownsHandoff(entry)) return;
-  const draft = {
-    ...buildHandoffDraftSeed(0, payload), attachments: payload.attachments,
-    ...(!target && turn && { requestId: turn.requestId, retryTurn: turn }),
-  };
+  const draft = failedHandoffDraft(0, payload, target ? undefined : turn);
   const verified = holdRejectedDraft(route, draft, target);
   return verified ? { ...draft, submission: verified } : 'held';
 }

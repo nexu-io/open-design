@@ -4,7 +4,7 @@ import { readPublicBase } from '../../../shared/public-base';
 import { getCachedCloudDisklessMode, isKnownCloudGuest } from '../utils/cloudRuntime';
 import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
 import { IncrementalSha256 } from '../utils/streamingSha256';
-import { getPrivateAccountLeaveEpoch, getPrivateSwrIdentity } from './swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateSwrIdentity, retirePrivateResponseOwner } from './swrCache';
 import type { CloudSummaryApiResponse } from './cloudAccountTypes';
 
 export type Identity = CloudSummaryApiResponse & { activeWorkspaceId?: string };
@@ -106,6 +106,7 @@ export function installPrivateSession(onIdentity: (account: Identity | null, cha
     const changed = view.owner !== undefined && view.owner !== next;
     // A workspace switch still rebinds SWR, but must not reset the same user's open project.
     const leaving = changed && (!userId || guest || data.user?.id !== userId);
+    if (changed && view.owner && !userId) retirePrivateResponseOwner();
     userId = guest ? undefined : data.user?.id;
     confirmed = Math.max(order, confirmed);
     clearTimeout(retry);

@@ -10,7 +10,7 @@ import { studioApiFetch } from '../utils/studioApiFetch';
 import { RouteViewport } from '../router/RouteViewport';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
-import { uploadLibraryAsset } from './assetClient';
+import { assetRequest, uploadLibraryAsset } from './assetClient';
 import { safeLocalStorage } from '../utils/safeStorage';
 import { PRIVATE_SCOPE_STORAGE_KEY } from './privateAccountStorage';
 import { acceptVerifiedSession, resetAccountSummaryCacheForTest } from './AccountSettings';
@@ -30,7 +30,7 @@ vi.mock('./AccountSettings', async original => ({
   ...await original<typeof import('./AccountSettings')>(),
   useAccountSummary: () => ({ account: { state: 'signed-in', activeWorkspace }, refresh: vi.fn() }),
 }));
-vi.mock('./assetClient', () => ({ uploadLibraryAsset: vi.fn(), assetRequest: async () => ({ jobs: [], assets: [], total: 0, nextOffset: null }) }));
+vi.mock('./assetClient', () => ({ uploadLibraryAsset: vi.fn(), assetRequest: vi.fn(async () => ({ jobs: [], assets: [], total: 0, nextOffset: null })) }));
 vi.mock('./gatewayClient', () => ({ gatewayRequest: async () => ({}) }));
 vi.mock('../super-agent/GameBuildReadyNotice', () => ({ GameBuildReadyNotice: () => null }));
 
@@ -238,6 +238,81 @@ it('stops a mounted library batch when a labelled list precedes a different firs
   } finally {
     await act(async () => root.unmount());
     router.dispose();
+    dispose();
+    setPrivateSwrIdentity(null);
+    resetAccountSummaryCacheForTest();
+    setCachedCloudDisklessMode(null);
+    vi.unstubAllGlobals();
+    container.remove();
+  }
+});
+
+it.each(['same', 'different', 'guest'])('isolates the library creator on the first signed-in summary (%s)', async source => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  let boundary!: ReturnType<typeof useStudioDraftBoundary>;
+  function Workspace() {
+    boundary = useStudioDraftBoundary();
+    return <AssetsPage active />;
+  }
+  const user = source === 'same' ? 'a' : 'b';
+  const prompt = source === 'guest' ? 'Guest idea' : 'Private drawing';
+  const job = { id: 'old', state: 'completed', modality: 'image', model: { id: 'image', label: 'Image' },
+    saveToLibrary: true, prompt, createdAt: 1, updatedAt: 1 };
+  let verified = false;
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/account/summary')) {
+      if (!verified) return Response.json({ authenticated: false });
+      return Response.json({ authenticated: true, user: { id: user }, activeWorkspaceId: 'one' },
+        { headers: { 'X-Studio-Owner': user } });
+    }
+    if (path.endsWith('/phase1/call') && !verified && source !== 'guest') {
+      return Response.json({ jobs: [job] }, { headers: { 'X-Studio-Owner': 'a' } });
+    }
+    return Response.json({ jobs: [] });
+  });
+  const original = vi.mocked(assetRequest).getMockImplementation()!;
+  vi.mocked(assetRequest).mockImplementation(async args => args.action === 'jobs'
+    ? (await studioApiFetch(apiUrl('phase1/call'), {
+      method: 'POST', body: JSON.stringify({ name: 'openmotion_assets_use', arguments: args }),
+    })).json() : original(args));
+  setPrivateSwrIdentity(null);
+  setCachedCloudDisklessMode(true);
+  const dispose = installPrivateSession(acceptVerifiedSession);
+  const summary = () => studioApiFetch(apiUrl('account/summary'));
+  const creator = () => container.querySelector('textarea');
+  try {
+    if (source === 'guest') {
+      await summary();
+      savePersistedStudioDraft('assets/create', { modality: 'image', prompt, references: [] });
+    }
+    await act(async () => root.render(<Workspace />));
+    if (source !== 'guest') {
+      expect(readPrivateView().owner).toBe('a');
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-task-history-trigger')!.click());
+      await act(async () => document.querySelector<HTMLButtonElement>('.om-task-item')!.click());
+      savePersistedStudioDraft('assets/create', { modality: 'image', prompt, references: [] });
+    }
+    await act(async () => { await vi.dynamicImportSettled(); });
+    expect(creator()?.value).toBe(prompt);
+    const { studioDrafts, skillBriefs } = boundary;
+    studioDrafts.current.set('image', { modality: 'image', prompt, references: [] });
+    skillBriefs.current.set('skill', { subject: prompt, style: 'ink', aspect: '16:9', duration: 10 });
+    verified = true;
+    await act(async () => { await summary(); });
+    expect(boundary.studioDrafts.current.has('image')).toBe(source !== 'different');
+    expect(boundary.skillBriefs.current.has('skill')).toBe(source !== 'different');
+    if (source === 'different') {
+      expect(creator()).toBeNull();
+      expect(readPersistedStudioDrafts()['assets/create']).toBeUndefined();
+    } else {
+      expect(creator()?.value).toBe(prompt);
+      expect(readPersistedStudioDrafts()['assets/create']).toMatchObject({ prompt });
+    }
+  } finally {
+    await act(async () => root.unmount());
+    vi.mocked(assetRequest).mockImplementation(original);
     dispose();
     setPrivateSwrIdentity(null);
     resetAccountSummaryCacheForTest();

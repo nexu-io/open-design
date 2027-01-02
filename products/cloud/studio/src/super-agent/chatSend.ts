@@ -1,4 +1,3 @@
-import { PILOT_RUNTIME_ID } from '../../../shared/agent-runtimes';
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import type { ComposerDraft, ComposerSendMeta } from './composerDraftTypes';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
@@ -15,25 +14,35 @@ import type {
   SuperAgentTurnInput,
 } from '../../../shared/super-agent';
 
+export type TurnRetry = {
+  retryTurn?: SuperAgentTurnInput;
+  // Only /queue sets this. A handoff can queue through /turn.
+  retryQueued?: boolean;
+  retryCreate?: Pick<NewChat, 'title' | 'initialArtifact'>;
+};
+
 export type ChatSend = (
   text: string,
-  meta?: ComposerSendMeta & {
+  meta?: ComposerSendMeta & TurnRetry & {
     submission?: ChatSubmission;
     continuationKey?: string;
     gamePrompt?: boolean;
-    retryTurn?: SuperAgentTurnInput;
+    onRetry?: (retry: TurnRetry) => void;
     composerDraft?: ComposerDraft;
   },
 ) => Promise<boolean>;
 
-// The composer chooses the interaction track and card support automatically when a handoff is reopened.
-export function isExactTurnRetry(saved: SuperAgentTurnInput, current: SuperAgentTurnInput, pickedModel: boolean) {
-  const content = ({ requestId, interactionTrack, supportsChoiceCard, ...turn }: SuperAgentTurnInput) => {
-    // A handoff can start before the saved cloud preference loads.
-    if (!pickedModel && saved.runtimeId === PILOT_RUNTIME_ID && saved.model === 'default') turn.model = 'default';
-    return JSON.stringify(turn);
-  };
-  return content(saved) === content(current);
+// Compare the editable content before the composer adds instructions, defaults or generated attachments.
+export function isExactTurnRetry(
+  saved: { text: string; attachments?: SuperAgentResourceAttachment[]; composerDraft?: ComposerDraft; retryEdited?: boolean },
+  current: ComposerDraft,
+) {
+  const original = saved.composerDraft ?? saved;
+  const mentions = (segments?: SuperAgentPromptSegment[]) => segments?.some(segment => segment.type === 'mention') ? segments : [];
+  return !saved.retryEdited && original.text === current.text
+    && JSON.stringify(saved.composerDraft?.starter ?? null) === JSON.stringify(current.starter)
+    && JSON.stringify(original.attachments ?? []) === JSON.stringify(current.attachments)
+    && JSON.stringify(mentions(saved.composerDraft?.segments)) === JSON.stringify(mentions(current.segments));
 }
 
 export type ChatQueueEdit = (
