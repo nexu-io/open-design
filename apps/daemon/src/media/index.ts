@@ -1161,15 +1161,25 @@ async function renderCustomOpenAIImage(ctx: MediaContext, credentials: ProviderC
   };
   let url = buildOpenAIImageUrl(baseUrl, false);
   if (ctx.imageRef?.dataUrl) {
-    // gpt-image-* does NOT accept response_format on /v1/images/edits
-    // (HTTP 400 "Unknown parameter: 'response_format'"). dall-e-2
-    // accepts it; the base b64 path is what callers expect either way,
-    // so we only set response_format for non-gpt-image models.
-    if (!wireModel.startsWith('gpt-image-')) {
-      body.response_format = 'b64_json';
+    if (isModelStudioCompatibleBaseUrl(baseUrl)) {
+      // Alibaba Cloud Model Studio's compatible-mode API publishes no
+      // /images/edits route at all — a reference-image POST there fails
+      // with a body-less 404 (#8578). Its /images/generations endpoint
+      // accepts the reference as a top-level `image` field (URL or data
+      // URI), so keep the generations URL and send the field instead of
+      // switching to the edits shape.
+      body.image = ctx.imageRef.dataUrl;
+    } else {
+      // gpt-image-* does NOT accept response_format on /v1/images/edits
+      // (HTTP 400 "Unknown parameter: 'response_format'"). dall-e-2
+      // accepts it; the base b64 path is what callers expect either way,
+      // so we only set response_format for non-gpt-image models.
+      if (!wireModel.startsWith('gpt-image-')) {
+        body.response_format = 'b64_json';
+      }
+      body.images = [{ image_url: ctx.imageRef.dataUrl }];
+      url = buildOpenAIImageEditUrl(baseUrl);
     }
-    body.images = [{ image_url: ctx.imageRef.dataUrl }];
-    url = buildOpenAIImageEditUrl(baseUrl);
   }
 
   const resp = await fetchImageGenerationWithResponseRetry(
@@ -1266,6 +1276,45 @@ function detectAzureEndpoint(baseUrl: string): boolean {
   if (/\.azure\.com\b/i.test(baseUrl)) return true;
   if (/\/openai\/deployments\//i.test(baseUrl)) return true;
   return false;
+}
+
+/**
+ * Heuristic: does this base URL point at Alibaba Cloud Model Studio's
+ * OpenAI-compatible endpoint (Bailian / DashScope compatible-mode)?
+ *
+ *   true examples
+ *     https://ws-xxxx.cn-beijing.maas.aliyuncs.com/compatible-mode/v1
+ *     https://dashscope.aliyuncs.com/compatible-mode/v1
+ *     https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+ *     https://dashscope-us.aliyuncs.com/compatible-mode/v1
+ *     https://cn-hongkong.dashscope.aliyuncs.com/compatible-mode/v1
+ *   false examples
+ *     https://api.openai.com/v1
+ *     https://images.example.cn-beijing.aliyuncs.com/v1
+ *     http://localhost:8080/v1
+ *
+ * The match is on the parsed hostname only, so a lookalike string in a
+ * path or query cannot trigger it, and a non-Model-Studio Aliyun host
+ * (e.g. an OSS or generic *.aliyuncs.com endpoint) does not qualify.
+ * Model Studio publishes no /images/edits route on any of these hosts,
+ * so reference-image requests must stay on /images/generations with a
+ * top-level `image` field (#8578).
+ */
+function isModelStudioCompatibleBaseUrl(baseUrl: string): boolean {
+  if (typeof baseUrl !== 'string' || !baseUrl) return false;
+  let host: string;
+  try {
+    host = new URL(baseUrl).hostname.toLowerCase();
+  } catch {
+    return false;
+  }
+  return (
+    host === 'dashscope.aliyuncs.com'
+    || host.endsWith('.dashscope.aliyuncs.com')
+    || host === 'dashscope-intl.aliyuncs.com'
+    || host === 'dashscope-us.aliyuncs.com'
+    || host.endsWith('.maas.aliyuncs.com')
+  );
 }
 
 /**
