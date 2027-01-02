@@ -18,7 +18,7 @@ import { useMediaCatalog } from '../../motion/useMediaCatalog';
 import { briefSnapshot, formatBriefFieldValue } from '../briefVersion';
 import { downloadText } from '../scenarioClient';
 import type { StepProps } from '../stepContract';
-import { briefChanges, cleanBriefForSave, lostResponse, useBriefAutosave } from '../useBriefAutosave';
+import { cleanBriefForSave, lostResponse, useBriefAutosave } from '../useBriefAutosave';
 import type { BriefPreset } from './briefPresets';
 import { BriefPromptComposer } from './BriefPromptComposer';
 import { StepCapabilityBar, StepMediaOutputs } from './StepCapabilityBar';
@@ -200,23 +200,26 @@ export function BriefStep({
 
   const handleRestoreBrief = async (id: string, savedValues: Record<string, string | string[]>) => {
     const merged = initialBriefValues(scenario.briefFields, savedValues, locale);
+    const previous = edit.unanswered;
     const retry = edit.retry && 'restoreId' in edit.retry && edit.retry.restoreId === id ? edit.retry : undefined;
-    if (!retry) {
-      resetBrief();
-      setValues(merged);
-    }
-    const brief = cleanBriefForSave(scenario.briefFields, merged);
-    const base = run?.brief ?? {};
     try {
+      // Blur starts an autosave before the Restore click reaches us.
+      if (edit.pending) await edit.pending;
+      if (!retry) {
+        resetBrief(edit.conflict ? undefined : edit.unanswered);
+        setValues(merged);
+      }
+      const brief = retry?.values ?? cleanBriefForSave(scenario.briefFields, merged);
       const result = await api.mutate('brief-restore', 'update_brief', { brief });
-      if (retry && edit.retry === retry) {
+      if (!edit.versionBase && edit.retry === retry) {
         edit.retry = undefined;
+        edit.unanswered = undefined;
         setValues(initialBriefValues(scenario.briefFields, result?.run?.brief ?? merged, locale));
       }
       toast.showToast(t('Brief restored'), 'info', 'feedback');
     } catch (error) {
-      if (!retry && !edit.versionBase && lostResponse(error)) {
-        edit.retry = { restoreId: id, base, values: briefChanges(base, brief) };
+      if (!edit.versionBase && edit.unanswered && edit.unanswered !== previous && lostResponse(error)) {
+        edit.retry = { restoreId: id, values: edit.unanswered.values };
       }
       if (!isScenarioConflictError(error)) {
         toast.showToast(extractErrorMessage(error, t('Could not restore brief.')), 'error', 'feedback');
