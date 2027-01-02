@@ -1,5 +1,5 @@
 import type { ChatSubmission } from '../../../shared/chat-submission';
-import type { ComposerSendMeta } from './composerDraftTypes';
+import type { ComposerDraft, ComposerSendMeta } from './composerDraftTypes';
 import type { SuperAgentCreationModeId } from './ModeResourceShowcase';
 import type {
   SuperAgentArtifact,
@@ -14,9 +14,26 @@ import type {
   SuperAgentTurnInput,
 } from '../../../shared/super-agent';
 
+export type TurnRetry = {
+  retryTurn?: SuperAgentTurnInput;
+  composerDraft?: ComposerDraft;
+  retryCreate?: Pick<NewChat, 'title' | 'initialArtifact'>;
+  retryQueue?: boolean;
+};
+
+// Compare what the user could edit. Rebuilding the turn would add defaults to an auto-send.
+export function isExactTurnRetry(saved: ComposerDraft | undefined, current: ComposerDraft, pickedModel = false) {
+  if (!saved || pickedModel) return false;
+  const content = (draft: ComposerDraft) => JSON.stringify([
+    draft.text, draft.mentions.length ? draft.segments : [], draft.attachments,
+    draft.hiddenInstructions, draft.contextTags, draft.modeId, draft.modeOptions, draft.editedKeys, draft.starter,
+  ]);
+  return content(saved) === content(current);
+}
+
 export type ChatSend = (
   text: string,
-  meta?: ComposerSendMeta & {
+  meta?: ComposerSendMeta & TurnRetry & {
     submission?: ChatSubmission;
     continuationKey?: string;
     gamePrompt?: boolean;

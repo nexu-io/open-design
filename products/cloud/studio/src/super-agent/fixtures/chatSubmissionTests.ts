@@ -3,6 +3,7 @@ import { getMonetizationGateSnapshot, closeMonetizationGate } from '../../motion
 import { resetAccountHandoffSessions } from '../useAccountHandoff';
 import { readStorage, writeStorage } from '../../gameHostBoundary/storage';
 import * as conflicts from '../../utils/chatConflict';
+import { savedFollowUpBehavior, setFollowUpBehavior } from '../../utils/superAgentPreferences';
 import { workspaceRetryKey } from '../../../../shared/chat-submission';
 import * as agentClient from '../superAgentClient';
 import { communityGames } from '../../motion/game/gameCatalog';
@@ -11,7 +12,7 @@ import * as skins from '../../motion/game/gameSkins';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { SUPER_AGENT_API, type SuperAgentChat } from '../../../../shared/super-agent';
+import { SUPER_AGENT_API, type SuperAgentChat, type SuperAgentTurnInput } from '../../../../shared/super-agent';
 import { setCachedCloudDisklessMode } from '../../utils/cloudRuntime';
 import { PRIVATE_SCOPE_STORAGE_KEY } from '../../motion/privateAccountStorage';
 import { dispatchPrivateAccountChanged, setPrivateSwrIdentity, subscribePrivateAccountChanged } from '../../motion/swrCache';
@@ -339,10 +340,10 @@ export function registerChatSubmissionTests(
     await vi.waitFor(() => expect(writes).toEqual([['shared', prompt], ['next', prompt]]));
   });
 
-  const cloudRuntimes = () => Response.json({
+  const cloudRuntimes = (models = [{ id: 'gpt-5', label: 'GPT-5' }]) => Response.json({
     deploymentMode: 'cloud', localDirectAvailable: false, defaultRuntimeId: 'service:pilot',
     runtimes: [{ id: 'service:pilot', kind: 'remote-service', status: 'online', name: 'Cloud', runnableAgentIds: ['codex'],
-      agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models: [{ id: 'gpt-5', label: 'GPT-5' }] }] }],
+      agents: [{ id: 'codex', label: 'Codex', installed: true, auth: 'signed-in', models }] }],
   });
 
   it.each(['account', 'workspace', 'account and back', 'balance refresh', 'replacement account'])('keeps the Send owner across a pending attachment PATCH (%s)', async change => {
@@ -443,6 +444,144 @@ export function registerChatSubmissionTests(
     }
     // A fresh lookup after A → B → A would have the same header values but a different binding.
     if (change !== 'replacement account') expect(turn.mock.calls[0][2]?.binding).toBe(patch.mock.calls[0][2]?.binding);
+  });
+
+  it.each([
+    { existing: true, autoSend: true },
+    { existing: true, autoSend: false, loseFirst: true },
+    { existing: true, autoSend: false, running: 'queue' },
+    { existing: true, autoSend: false, running: 'steer' },
+    { existing: true, autoSend: true, edit: 'text' },
+    { existing: true, autoSend: true, edit: 'attachment' },
+    { existing: true, autoSend: false },
+    { existing: false, autoSend: true },
+    { existing: false, autoSend: false, customDuration: true },
+    { existing: false, autoSend: false, edit: 'duration' },
+    { existing: false, autoSend: false, edit: 'model' },
+    { existing: false, autoSend: false, edit: 'mode' },
+  ])('retries a lost response after a workspace switch (case %#)', async ({ existing, autoSend, edit, loseFirst, running, customDuration }) => {
+    const harness = setup();
+    const container = getContainer();
+    const chat = harness.handoffChat;
+    if (running) {
+      chat.state = 'running';
+      chat.messages = [{ id: 'first', role: 'user', text: 'Working', createdAt: 1 }];
+      const previous = savedFollowUpBehavior();
+      setFollowUpBehavior(running);
+      onTestFinished(() => setFollowUpBehavior(previous));
+    }
+    const prompt = existing ? 'Draw a new hero for this game with AI: a fox' : 'Make an intro';
+    const path = SUPER_AGENT_API + '/chats';
+    const chatPath = path + '/' + chat.id;
+    const posts: { path: string; body: string; user: string | null; workspace: string | null }[] = [];
+    const release = Promise.withResolvers<void>();
+    const fallback = globalThis.fetch;
+    globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/account/summary')) return Response.json({ authenticated: true, user: { id: 'first' }, activeWorkspace: { id: 'shared' } });
+      if (url.includes('/agent-runtimes')) return cloudRuntimes([{ id: 'provider/a', label: 'Model A' }, { id: 'provider/b', label: 'Model B' }]);
+      if (url === SUPER_AGENT_API + '/preferences') return Response.json({ preferences: { cloudModel: 'provider/a' } });
+      if (url === chatPath) return Response.json({ conversation: chat });
+      if (init?.method !== 'POST' || ![path, chatPath + '/turn', chatPath + '/queue'].includes(url)) return fallback(input, init);
+      const headers = new Headers(init.headers);
+      posts.push({ path: url, body: String(init.body),
+        user: headers.get('x-studio-draft-user-id'), workspace: headers.get('x-studio-draft-workspace-id') });
+      if (posts.length === 1) {
+        await release.promise;
+        throw new TypeError('Response lost');
+      }
+      return Response.json({ conversation: chat, turnStarted: true });
+    };
+    const publish = (userId: string, workspaceId: string) => act(async () => {
+      bindChatAccount({ state: 'signed-in', userId, activeWorkspace: { id: workspaceId } } as Parameters<typeof bindChatAccount>[0]);
+      setPrivateSwrIdentity({ userId, workspaceId });
+    });
+    setCachedCloudDisklessMode(true);
+    onTestFinished(() => { bindChatAccount(null); setPrivateSwrIdentity(null); setCachedCloudDisklessMode(null); });
+    await publish('first', 'shared');
+    const editor = () => getComposerEditor(container);
+    const send = () => act(async () => {
+      editor().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+    });
+    await harness.render(existing ? chat.id : null);
+    if (existing && !autoSend) {
+      await typeInComposer(editor(), prompt);
+    } else {
+      await act(async () => queueSuperAgentHandoff(existing
+        ? { prompt, mode: 'game', autoSend, existingChatId: chat.id, openExistingChat: true,
+            attachments: [{ kind: 'game-project', id: 'copy', title: 'My game' }] }
+        : { prompt, mode: edit === 'mode' ? 'audio' : 'motion', autoSend, newChat: true,
+            ...(autoSend && { title: 'Title', modelId: 'provider/b', permissionMode: 'on-request' as const }) }));
+    }
+    const chooseDuration = async () => {
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-mode-param-trigger')!.click());
+      const choices = [...document.querySelectorAll<HTMLButtonElement>('.om-sa-popover-pill')];
+      await act(async () => choices.find(button => button.textContent === '30s')!.click());
+    };
+    if (customDuration) await chooseDuration();
+    if (!autoSend) await send();
+    await vi.waitFor(() => expect(posts).toHaveLength(1));
+    if (loseFirst) await act(async () => release.resolve());
+    await publish('first', 'other');
+    if (!loseFirst) await act(async () => release.resolve());
+    expect(container.textContent).not.toContain(prompt);
+    await harness.unmount();
+    await publish('second', 'shared');
+    await harness.render(null);
+    expect(container.textContent).not.toContain(prompt);
+    await harness.unmount();
+    if (running) chat.state = 'idle';
+    else if (existing && !edit) {
+      chat.state = 'running';
+      chat.messages = [{ id: 'first', role: 'user', text: prompt, createdAt: 1 }];
+    }
+    await publish('first', 'shared');
+    await harness.render(existing ? chat.id : null);
+    await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+    if (!existing && !edit) {
+      await publish('first', 'other');
+      expect(container.textContent).not.toContain(prompt);
+      await publish('first', 'shared');
+      await vi.waitFor(() => expect(editor().textContent).toBe(prompt));
+    }
+    if (edit === 'text') await typeInComposer(editor(), '!');
+    if (edit === 'attachment') await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-chip-remove')!.click());
+    if (edit === 'duration') await chooseDuration();
+    if (edit === 'model') {
+      await act(async () => container.querySelector<HTMLButtonElement>('.om-sa-model-trigger')!.click());
+      const choices = [...document.querySelectorAll<HTMLButtonElement>('.om-sa-model-row [role="option"]')];
+      await act(async () => choices.find(row => row.textContent?.includes('Model B'))!.click());
+      expect(container.querySelector('.om-sa-model-trigger-name')?.textContent).toBe('Model B');
+    }
+    if (edit === 'mode') {
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Creation mode"]')!.click());
+      const modes = [...document.querySelectorAll<HTMLElement>('.om-sa-creation-mode-menu [role="option"]')];
+      await act(async () => modes.find(mode => mode.textContent?.includes('Motion'))!.click());
+    }
+    await send();
+    await vi.waitFor(() => expect(posts).toHaveLength(2));
+    for (const post of posts) expect(post).toMatchObject({ user: 'first', workspace: 'shared' });
+    const [first, second] = posts.map(({ body }): SuperAgentTurnInput => {
+      const request = JSON.parse(body);
+      if (!existing) expect(request.requestId).toBe(request.turn.requestId);
+      return request.turn ?? request;
+    });
+    expect(first.requestId).toBeTruthy();
+    expect(second.requestId).toBeTruthy();
+    if (customDuration) expect(first.hiddenInstructions).toContain('duration="30s"');
+    if (existing && autoSend) expect(first.followUpBehavior).toBe('queue');
+    if (running === 'queue') expect(posts[0].path).toBe(chatPath + '/queue');
+    if (running === 'steer') expect(first.followUpBehavior).toBe('steer');
+    if (edit) {
+      expect(second.requestId).not.toBe(first.requestId);
+      if (edit === 'text') expect(second.text).toBe(prompt + '!');
+      if (edit === 'attachment') expect(second.attachments).toEqual([]);
+      if (edit === 'model') expect(second.model).toBe('provider/b');
+      if (edit === 'mode') expect(second.mode).toBe('motion');
+      if (edit === 'duration') expect(second.hiddenInstructions).toContain('duration="30s"');
+    } else {
+      expect(posts[1]).toEqual(posts[0]);
+    }
   });
 
   it.each(['returned', 'still away', 'switch during read', 'occupied', 'server switched', 'other workspace', 'stale storage', 'failed read'])(
