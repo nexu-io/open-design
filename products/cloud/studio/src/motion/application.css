@@ -123,7 +123,7 @@
   background: light-dark(color-mix(in srgb, var(--motion-text) 14%, transparent), var(--motion-hover));
   color: var(--motion-strong);
 }
-[data-motion-studio] :is(.om-app-header, .om-home-topnav) .om-nav-item.om-account-trigger { min-height: 30px; border-radius: var(--motion-radius-step-9) !important; }
+[data-motion-studio] :is(.om-app-header, .om-home-topnav) .om-nav-item.om-account-trigger { min-height: 30px; border-radius: var(--motion-radius-step-9); }
 [data-motion-studio] :is(.om-app-header, .om-home-topnav) .om-account-trigger .om-avatar {
   position: relative;
   width: 30px;
@@ -210,13 +210,15 @@
   background: transparent;
 }
 [data-motion-studio] :is(.om-app-header, .om-home-topnav, .om-stage-top-right-bar, .om-app-collapsed-bar, .om-session-actions) .om-nav-item.om-account-trigger:has(.om-avatar[data-round]) {
-  width: 28px;
+  width: auto;
+  gap: var(--motion-space-8);
+  overflow: visible;
   height: 28px;
-  min-width: 28px;
+  min-width: var(--motion-space-28);
   min-height: 28px;
   padding: 0;
   border: 0;
-  border-radius: 50% !important;
+  border-radius: var(--motion-radius-full);
 }
 .om-application .motion-workspace { min-width: 0; }
 .om-project-navigation { flex: 0 0 var(--om-project-navigation-width); min-width: 0; overflow: hidden; }

@@ -71,6 +71,10 @@ it('draws the credits left as the avatar ring and flags low quota at or below 25
   expect(lowPaths[1].getAttribute('data-low')).toBe('true');
   act(() => root.render(<BalanceRing share={0} />));
   expect(container.querySelectorAll('path')).toHaveLength(1);
+  expect(container.querySelector('svg[data-depleted="true"] circle')?.getAttribute('r')).toBe('1');
+  act(() => root.render(<BalanceRing share={0.05} />));
+  expect(container.querySelector('circle')).toBeNull();
+  expect(container.querySelector('path[data-low="true"]')?.getAttribute('stroke-dasharray')).toBe('5 100');
 });
 
 const renderItem = (props: Parameters<typeof BalanceMenuItem>[0]) => act(() => root.render(<I18nProvider initialLocale="zh-CN"><Menu open trigger={<button type="button">menu</button>}>

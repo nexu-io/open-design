@@ -106,6 +106,36 @@ afterEach(() => {
 const settle = () => act(async () => { await new Promise(resolve => setTimeout(resolve, 0)); });
 const click = async (element: Element | null) => { expect(element).not.toBeNull(); act(() => (element as HTMLElement).click()); await settle(); };
 
+it.each([
+  ['pro', '12.00', null],
+  ['pro', '1', 'Balance $1.00'],
+  ['pro', '0.20', 'Balance $0.20'],
+  ['free', '0.04', null],
+  ['free', '0.03', 'Balance $0.03'],
+  ['free', '0', 'Balance depleted'],
+  ['pro', null, null],
+])('shows a wallet notice for %s at %s only when low or depleted', async (plan, balance, expected) => {
+  accountHook.account = { state: 'signed-in', plan, balance, user: { name: 'Finn' } };
+  mountHost(<I18nProvider initialLocale="en"><ApplicationAccountMenu settings={null} openSettings={vi.fn()} /></I18nProvider>);
+  await settle();
+  const trigger = document.querySelector('.om-account-trigger')!;
+  expect(trigger.getAttribute('aria-label')).toBe('Account menu');
+  expect(trigger.getAttribute('aria-description')).toBe(expected);
+  expect(trigger.textContent).toBe((expected ?? '') + 'F');
+  expect(Boolean(trigger.querySelector('svg[data-share]'))).toBe(balance !== null);
+  expect(Boolean(trigger.querySelector('circle'))).toBe(balance === '0');
+});
+
+it('keeps quota and wallet signals separate when the plan is exhausted but funds remain', async () => {
+  accountHook.account = { state: 'signed-in', plan: 'pro', balance: '2.50', quota: { remainingPercent: 0 }, user: { name: 'Finn' } };
+  mountHost(<I18nProvider initialLocale="en"><ApplicationAccountMenu settings={null} openSettings={vi.fn()} /></I18nProvider>);
+  await settle();
+  const trigger = document.querySelector('.om-account-trigger')!;
+  expect(trigger.textContent).toBe('F');
+  expect(trigger.querySelector('svg[data-share="0"]')).not.toBeNull();
+  expect(trigger.querySelector('circle')).toBeNull();
+});
+
 it('refreshes billing on sign-in and return, not on each SPA route change', async () => {
   accountHook.account = { state: 'signed-in' };
   const container = document.createElement('div');

@@ -212,6 +212,8 @@ export const CORE_SHELL_PROMOTED_KEYS: readonly string[] = [
   'Audio type',
   'Authorized. Syncing your account…',
   'Available balance',
+  'Balance depleted',
+  'Balance {amount}',
   'Back to home',
   'Back to my game',
   'Before',

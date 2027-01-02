@@ -772,12 +772,32 @@ export function ApplicationAccountMenu({
     </>);
   }
 
+  const walletText = share === null ? balanceStatus?.walletText : null;
+  const walletNotice = walletText && balanceStatus?.low
+    ? balanceStatus.depleted ? t('Balance depleted') : t('Balance {amount}', { amount: walletText })
+    : null;
   const headerTooltip = signedIn && share !== null
     ? `${t('Plan quota')} · ${t('Remaining')} ${Math.round(share * 100)}%`
-    : t('Account menu');
+    : walletText ? `${t('Available balance')} ${walletText}` : t('Account menu');
   return <>
     <StudioToastViewport {...toast} />
-    <Menu actionsRef={menu} tooltip={headerTooltip} modal={false} side="bottom" align="end" onOpenChange={onAccountMenuOpenChange} aria-label={t('Account menu')} className="om-account-menu om-selection-panel om-menu-panel" trigger={<Button ref={avatar} variant="plain" type="button" className="om-nav-item om-account-trigger" data-low={balanceStatus?.low ? 'true' : undefined} aria-current={settings === 'account' || settings === 'subscription' ? 'page' : undefined} aria-label={t('Account menu')} onPointerEnter={() => preloadWorkspacePage('settings')} onFocus={() => preloadWorkspacePage('settings')}><span className="om-avatar" aria-hidden="true" data-round={signedIn || silentSignInPending || undefined}>{avatarGlyph}</span></Button>}>
+    <Menu actionsRef={menu} tooltip={headerTooltip} modal={false} side="bottom" align="end" onOpenChange={onAccountMenuOpenChange} aria-label={t('Account menu')} className="om-account-menu om-selection-panel om-menu-panel" trigger={
+      <Button
+        ref={avatar}
+        variant="plain"
+        type="button"
+        className="om-nav-item om-account-trigger"
+        data-low={balanceStatus?.low ? 'true' : undefined}
+        aria-current={settings === 'account' || settings === 'subscription' ? 'page' : undefined}
+        aria-label={t('Account menu')}
+        aria-description={walletNotice ?? undefined}
+        onPointerEnter={() => preloadWorkspacePage('settings')}
+        onFocus={() => preloadWorkspacePage('settings')}
+      >
+        {walletNotice && <span className={balanceStyles.walletNotice} data-clarity-mask="true">{walletNotice}</span>}
+        <span className="om-avatar" aria-hidden="true" data-round={signedIn || silentSignInPending || undefined}>{avatarGlyph}</span>
+      </Button>
+    }>
       {menuBody}
     </Menu>
   </>;
