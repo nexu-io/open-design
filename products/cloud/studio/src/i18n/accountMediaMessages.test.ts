@@ -15,6 +15,11 @@ it('has a Chinese translation for every sign-in failure the account panel shows'
   expect(accountSignInMessages.filter(message => !isKnownMessage(message))).toEqual([]);
 });
 
+it.each(NON_ENGLISH_LOCALES)('localizes the low-balance failure card in %s', locale => {
+  const message = 'Your OpenDesign balance is too low for this request. Top up, then try again.';
+  expect(translate(locale, message)).not.toBe(message);
+});
+
 const preparationErrors: [ConnectorProblem, Error][] = [
   ['start_failed', Object.assign(new Error(), { code: 'EACCES' })],
   ['install_timeout', Object.assign(new Error(), { killed: true })],

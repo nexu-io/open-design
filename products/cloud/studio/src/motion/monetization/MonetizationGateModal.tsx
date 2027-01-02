@@ -32,6 +32,7 @@ import {
   defaultGateHookId,
   gateTemplateContextExtras,
   gateTemplateTrackingIds,
+  getMonetizationGateSnapshot,
   notifyEntitlementStateChanged,
   openMonetizationGate,
   readPreviewGateFromSearch,
@@ -285,6 +286,8 @@ export function MonetizationGateModal() {
     }
     if (initializedGateRef.current === gate) return;
     initializedGateRef.current = gate;
+    checkInFlightRef.current = false;
+    setChecking(false);
     nextGateOpeningSeq += 1;
     checkoutKeyRef.current = gate.entryId ? `entry:${gate.entryId}` : `opening:${nextGateOpeningSeq}`;
     checkoutOpenedRef.current = false;
@@ -421,6 +424,7 @@ export function MonetizationGateModal() {
       const updated = cloudWeb
         ? await refresh(true)
         : await gatewayRequest<AccountSummary>('settings/account?refresh=true');
+      if (getMonetizationGateSnapshot() !== current) return;
       const { billingOk, planChanged } = evaluateEntitlementRefresh(baselineRef.current.plan, updated);
       const improved = hasEntitlementImproved(
         current.kind,
@@ -463,15 +467,17 @@ export function MonetizationGateModal() {
         }
       }
     } catch {
-      if (!fromPoll) {
+      if (!fromPoll && getMonetizationGateSnapshot() === current) {
         reportEntitlementRefresh(pageName, hookId, resolvedEntryIdRef.current, 'failure', false, {
           ...(current.studioId ? { studio_id: current.studioId } : {}),
           ...(current.modality ? { modality: current.modality } : {}),
         });
       }
     } finally {
-      checkInFlightRef.current = false;
-      if (!fromPoll) setChecking(false);
+      if (getMonetizationGateSnapshot() === current) {
+        checkInFlightRef.current = false;
+        if (!fromPoll) setChecking(false);
+      }
     }
   }, [cloudWeb, refresh, runOnRecovered]);
 

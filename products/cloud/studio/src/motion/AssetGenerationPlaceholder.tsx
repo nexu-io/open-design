@@ -4,10 +4,13 @@ import { assetThumbnailUrl } from '../../../shared/asset-library';
 import { SETTLED_AUDIO_MESSAGE, resumableJob, settledCloudAudio, type GenerationJob, type Model } from '../../../shared/gateway';
 import { useI18n } from '../i18n/I18n';
 import { Tooltip } from '../components/ui/Tooltip';
+import { isExternalBalanceFailure } from './assetTasks';
 import { WorkingIndicator } from './AssetCreationVisuals';
 import type { Fields } from './reporting';
 import { formatElapsed, formatJobParameterSpecs, formatJobTime, modelDisplayLabel } from './generationLabels';
 import { formatGenerationJobError } from './jobErrors';
+import { openMonetizationGate, resolveFailureCardGate, resolveWorkspaceBillingNotice } from './monetization/monetizationGateBus';
+import { teamNonOwnerGateNoticeCopy } from './monetization/monetizationGateCopy';
 import { useOptionalWorkspaceChrome } from './WorkspaceChromeContext';
 import { RiArrowRightUpLine, RiCloseLine, RiErrorWarningLine, RiPauseLine, RiRefreshLine } from 'open-design-ui/icons';
 
@@ -110,7 +113,16 @@ export function AssetGenerationPlaceholder({
                   ? t('Generation failed')
                   : t('Generation stopped');
 
-  const errorText = formatGenerationJobError(settledCloudAudio(job) ? SETTLED_AUDIO_MESSAGE : job.error, t);
+  const failure = job.modality === 'video' && !isExternalBalanceFailure(job)
+    ? resolveFailureCardGate(job, { pageName, studioId })
+    : null;
+  const balanceFailure = failure?.gate.reason === 'insufficient_balance' ? failure : null;
+  const notice = balanceFailure && resolveWorkspaceBillingNotice();
+  const errorText = notice
+    ? notice.isTeamNonOwner
+      ? teamNonOwnerGateNoticeCopy(notice.workspaceName, false, t)
+      : t('Your OpenDesign balance is too low for this request. Top up, then try again.')
+    : formatGenerationJobError(settledCloudAudio(job) ? SETTLED_AUDIO_MESSAGE : job.error, t);
   const modelName = modelDisplayLabel(models, job.model.id, job.model.label);
   const taskTitle = job.prompt?.trim() || modelName || job.model.label;
   const taskMeta = [
@@ -148,6 +160,7 @@ export function AssetGenerationPlaceholder({
       data-state={job.state}
       data-phase={job.phase}
       data-variant={variant}
+      data-monetization-gate={balanceFailure?.gate.kind}
       aria-label={t('Generation activity')}
       aria-busy={working}
     >
@@ -198,19 +211,41 @@ export function AssetGenerationPlaceholder({
           ) : (
             (job.state === 'failed' ? <RiErrorWarningLine size={22} /> : <RiPauseLine size={22} />)
           )}
-          <span className="om-placeholder-status-line" role="status">{statusLine}</span>
+          {notice?.isTeamNonOwner ? (
+            <Tooltip label={errorText} wrap>
+              <span className="om-placeholder-status-line" role="status">
+                {t('Low balance · Contact workspace owner to top up')}
+              </span>
+            </Tooltip>
+          ) : (
+            <span className="om-placeholder-status-line" role="status">{statusLine}</span>
+          )}
           {accountImage && job.download && !done && (
             <span className="om-placeholder-download" role="status">
               {(job.download.receivedBytes / 1024 / 1024).toFixed(1)} / {(job.download.totalBytes / 1024 / 1024).toFixed(1)} MB
             </span>
           )}
-          {!working && !done && errorText && (
+          {!working && !done && !notice?.isTeamNonOwner && errorText && (
             <Tooltip label={errorText} wrap>
               <span className="om-placeholder-error">{errorText}</span>
             </Tooltip>
           )}
           {!working && !done && (
             <div className="om-placeholder-actions">
+              {balanceFailure && !notice?.isTeamNonOwner && (
+                <Button
+                  variant="plain"
+                  className="om-gen-action-pill"
+                  onClick={() => openMonetizationGate({
+                    ...balanceFailure.gate,
+                    hookId: balanceFailure.hookId,
+                    mediaFailure: true,
+                    onRecovered: onRetryJob ? () => onRetryJob(job) : undefined,
+                  })}
+                >
+                  {t('Top up credits')}
+                </Button>
+              )}
               {resumable && onResume && (
                 <Button variant="plain" className="om-gen-action-pill" disabled={retrying} onClick={() => void resume()}>
                   {t(accountImage ? (retrying ? 'Continuing download…' : 'Continue download') : (retrying ? 'Checking original task…' : 'Check original task'))}

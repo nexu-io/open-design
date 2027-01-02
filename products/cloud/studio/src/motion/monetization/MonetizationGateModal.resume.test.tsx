@@ -81,6 +81,70 @@ describe('OPEND-8240 MonetizationGateModal recharge recovery beyond 3 minutes', 
     });
   }
 
+  async function startVideoCheck(onRecovered: () => Promise<void>) {
+    await act(async () => {
+      openBalanceGate({ reason: 'insufficient_balance', modality: 'video', mediaFailure: true, onRecovered });
+    });
+    await clickCheckoutCta();
+    const refresh = Promise.withResolvers<AccountSummary>();
+    const callsBeforeFocus = vi.mocked(gatewayRequest).mock.calls.length;
+    vi.mocked(gatewayRequest).mockReturnValueOnce(refresh.promise);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(gatewayRequest).toHaveBeenCalledTimes(callsBeforeFocus + 1);
+    return refresh;
+  }
+
+  const toppedUp: AccountSummary = { state: 'signed-in', plan: 'plus', balance: '20.00' };
+
+  it('ignores a late balance increase after dismissing the failed video dialog', async () => {
+    const retry = vi.fn(async () => {});
+    await renderModal();
+    const refresh = await startVideoCheck(retry);
+    await act(async () => closeMonetizationGate());
+    await act(async () => refresh.resolve(toppedUp));
+    expect(retry).not.toHaveBeenCalled();
+  });
+
+  it('ignores a late balance increase after another failed video replaces the dialog', async () => {
+    const retryA = vi.fn(async () => {});
+    const retryB = vi.fn(async () => {});
+    await renderModal();
+    const refresh = await startVideoCheck(retryA);
+    await act(async () => {
+      openBalanceGate({ reason: 'insufficient_balance', modality: 'video', mediaFailure: true, onRecovered: retryB });
+    });
+    await act(async () => refresh.resolve(toppedUp));
+    expect(retryA).not.toHaveBeenCalled();
+    expect(retryB).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-testid="monetization-gate-recovered"]')).toBeNull();
+  });
+
+  it('lets a replacement video check its balance while the previous check is pending', async () => {
+    await renderModal();
+    const first = await startVideoCheck(vi.fn(async () => {}));
+    const retry = vi.fn(async () => {});
+    const second = await startVideoCheck(retry);
+    await act(async () => first.resolve(toppedUp));
+    expect(document.querySelector('[data-testid="monetization-gate-polling"] button')?.hasAttribute('disabled')).toBe(true);
+    await act(async () => second.resolve(toppedUp));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries the original failed video once when its dialog stays open', async () => {
+    const retry = vi.fn(async () => {});
+    await renderModal();
+    const refresh = await startVideoCheck(retry);
+    await act(async () => refresh.resolve(toppedUp));
+    expect(retry).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      window.dispatchEvent(new Event('focus'));
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   it('auto-resumes exactly once when returning from Stripe checkout after >3 minutes away in a hidden tab', async () => {
     const onRecovered = vi.fn(async () => {});
     await renderModal();
