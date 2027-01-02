@@ -447,6 +447,8 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: resolveStudioSourcemapOption(process.env),
     chunkSizeWarningLimit: 4500,
+    // Compressing every chunk only to print its size takes about six seconds.
+    reportCompressedSize: false,
     rollupOptions: {
       treeshake: {
         // HyperFrames 0.9.7 emits unused imports of these CJS parser entry points.

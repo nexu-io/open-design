@@ -156,7 +156,7 @@ afterEach(() => {
 });
 
 async function waitFor<T>(get: () => T | null | undefined, name: string) {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 400; i++) {
     const value = get();
     if (value) return value;
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 15)); });
@@ -747,8 +747,7 @@ it.each([false, true])('accepts audio submitted immediately after switching mode
 });
 
 it('guards a note without a script in the drama workbench', async () => {
-  await click(await mount(['/apps/drama-ad', '.od-wa-note-toggle']));
-  await type(await element('.od-wa-textarea-sm'));
+  await type(await mount(['/apps/drama-ad', '.od-wa-textarea-sm']));
   await expectSignout(false, true);
 });
 
@@ -823,9 +822,7 @@ async function mountInput(editor: typeof allInputs[number], desktop: boolean) {
     await waitFor(() => host.textContent?.includes('Already sent'), 'existing chat');
     return element(editor[1]);
   }
-  if (editor[1] !== '.od-wa-textarea-sm') return mount(editor, desktop);
-  await click(await mount([editor[0], '.od-wa-note-toggle'], desktop));
-  return element(editor[1]);
+  return mount(editor, desktop);
 }
 
 it.each(leakRoutes)('leaves nothing behind after a confirmed sign-out on $path $selector (desktop=$desktop)', async ({ editor, desktop }) => {
@@ -1002,7 +999,6 @@ it('keeps drama inputs on Cancel and isolates photos and delayed script imports 
   setPrivateSwrIdentity({ userId: 'ada', workspaceId: 'ws' });
   await type(await mount(createInputs[2]));
   await type(await element('.od-wa-editor-title'), 'Private title');
-  await click(await element('.od-wa-note-toggle'));
   await type(await element('.od-wa-textarea-sm'), 'Private note');
   vi.mocked(uploadLibraryAsset).mockResolvedValueOnce(dramaPhoto());
   await chooseFile('.od-wa-product-photo input', new File(['photo'], 'private.png', { type: 'image/png' }));

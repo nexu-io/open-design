@@ -1,0 +1,176 @@
+name: cloud-tests
+
+# The Studio and cloud tests that need no private package. Advisory: this is not a required check.
+# It turns red only for tests that fail here but not on next, or when a job leaves no results.
+# A pull request runs the tests its changes can reach (see cloud-test-plan.mjs). A push to next runs them all.
+on:
+  push:
+    branches: [next]
+    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml", ".github/scripts/cloud-test-*.mjs", ".github/scripts/exit-after-tests.mjs", ".github/scripts/split-node-tests.mjs"]
+  pull_request:
+    branches: [next]
+    paths: ["products/cloud/**", ".github/workflows/cloud-tests.yml", ".github/scripts/cloud-test-*.mjs", ".github/scripts/exit-after-tests.mjs", ".github/scripts/split-node-tests.mjs"]
+
+permissions: {}
+
+concurrency:
+  # Every push to next finishes, so pull requests can compare with it.
+  group: cloud-tests-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      jobs: ${{ steps.plan.outputs.jobs }}
+      tests: ${{ steps.plan.outputs.tests }}
+      count: ${{ steps.plan.outputs.count }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # A pull request is checked out merged. Its first parent is the base.
+      - id: plan
+        run: node .github/scripts/cloud-test-plan.mjs ${{ github.event_name == 'pull_request' && 'HEAD^1' || '' }} >> "$GITHUB_OUTPUT"
+
+  test:
+    needs: plan
+    if: ${{ needs.plan.outputs.jobs != '[]' }}
+    name: ${{ matrix.suite }} ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    env:
+      SUITE: ${{ matrix.suite }}
+      SHARD: ${{ matrix.shard }}
+      TESTS: ${{ fromJSON(needs.plan.outputs.tests)[matrix.suite] }}
+      APP_TELEMETRY: "0"
+      NODE_COMPILE_CACHE: /tmp/node-compile-cache
+      STUDIO_TEST: npx vitest run --config studio/vitest.ci.config.ts --testTimeout=15000 --hookTimeout=60000 --reporter=dot --reporter=junit --outputFile.junit=${{ github.workspace }}/results.xml
+      # Every runtime job runs its part of these (see split-node-tests.mjs).
+      SPLIT_TESTS: tests/game-projects.test.ts tests/super-agent.test.ts tests/lint.test.ts
+      HYPERFRAMES_BROWSER_PATH: /usr/bin/google-chrome
+      HYPERFRAMES_FFMPEG_PATH: /usr/bin/ffmpeg
+      HYPERFRAMES_FFPROBE_PATH: /usr/bin/ffprobe
+      NODE_TEST: node --experimental-strip-types --import ${{ github.workspace }}/.github/scripts/exit-after-tests.mjs --test --test-timeout=240000 --test-reporter=dot --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=${{ github.workspace }}/results.xml
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: products/cloud/.node-version
+          package-manager-cache: false
+      - name: Prepare
+        working-directory: products/cloud
+        run: |
+          # The two optional private packages are skipped without access to their registry.
+          install() { npm ci --prefix "$1" --no-audit --no-fund --loglevel error "${@:2}"; }
+          ffmpeg() {
+            for tool in ffmpeg:bfe8a8fc511530457b528c48d77b5737527b504a3797a9bc4866aeca69c2dffa ffprobe:25d9b6ccb05e3d9de9e04e31e2506d8dd7f9f0418981965ac6df12e8d3afd067; do
+              file=$RUNNER_TEMP/bin/${tool%:*}
+              curl -fsSL --retry 3 "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/${tool%:*}-linux-x64.gz" -o "$file.gz"
+              echo "${tool#*:}  $file.gz" | sha256sum -c -
+              gunzip "$file.gz" && sudo install "$file" /usr/bin/
+            done
+          }
+          database() {
+            sudo systemctl start postgresql
+            sudo -u postgres psql -qc "ALTER ROLE postgres PASSWORD 'postgres'" -c 'CREATE DATABASE opengame_test'
+            url=postgres://postgres:postgres@127.0.0.1:5432/opengame_test
+            printf '%s=%s\n' DATABASE_URL $url OPENMOTION_TEST_DATABASE_URL $url TEST_DATABASE_URL $url >> "$GITHUB_ENV"
+          }
+          atlas() {
+            curl -fsSL --retry 3 https://atlasbinaries.com/atlas/atlas-community-linux-amd64-v1.2.0 -o "$RUNNER_TEMP/bin/atlas"
+            echo "19a1f09eaa5469011d2cfb07cd8bdcaa5bb39fbf7c31bd63a60ba9d9aa7f562d  $RUNNER_TEMP/bin/atlas" | sha256sum -c -
+            chmod 0555 "$RUNNER_TEMP/bin/atlas"
+          }
+          mkdir -p "$RUNNER_TEMP/bin"; echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          case $SUITE in
+            studio*) install . --ignore-scripts ;;
+            runtime*)
+              ffmpeg & media=$!
+              install .
+              npx playwright install --only-shell chromium & browser=$!
+              if [ "$SUITE" = runtime-build ]; then
+                STUDIO_SOURCEMAP=false npm run build:studio
+              else
+                node packages/game/src/locales/plugin.ts
+                npm run build:inline
+                npm run build:template-cards
+                for script in build-browser-export.mjs build-template-guide.mjs build-local-edit.mjs build-flow-capabilities.ts; do node "scripts/$script"; done
+                # The server does not start without this page. Tests that read the real one run in runtime-build.
+                echo '<!doctype html><title>Studio</title>' > studio/build/index.html
+                # Resource search reads this file, which the bundle normally emits.
+                node --experimental-strip-types --input-type=module -e "import { writeFileSync } from 'node:fs'; import { openmotionI18nPlugin } from './studio/vite-i18n-plugin.ts'; await openmotionI18nPlugin().generateBundle.call({ emitFile: file => writeFileSync('studio/build/' + file.fileName, file.source) });"
+              fi
+              npm run build:tracking
+              wait "$browser"
+              wait "$media" ;;
+            cloud) ffmpeg & database && install . --ignore-scripts && DATABASE_URL=$url npm run db:migrate && node scripts/build-browser-export.mjs && npm run build:template-cards && wait $! ;;
+            design-api) atlas & database && install . --ignore-scripts && install services/opendesign-api --ignore-scripts && wait $! ;;
+          esac
+      - name: Test
+        # The report job decides what counts as a failure.
+        continue-on-error: true
+        working-directory: products/cloud
+        run: |
+          case $SUITE in
+            studio) $STUDIO_TEST --shard="$SHARD" $TESTS ;;
+            runtime)
+              split=$(tr ' ' '\n' <<< "$SPLIT_TESTS" | grep -xF -f <(tr ' ' '\n' <<< "$TESTS") || true)
+              files=$(tr ' ' '\n' <<< "$TESTS" | { grep -vxF -f <(tr ' ' '\n' <<< "$SPLIT_TESTS") || true; } | awk "NR % ${SHARD#*/} == ${SHARD%/*} - 1")
+              $NODE_TEST --import "$GITHUB_WORKSPACE/.github/scripts/split-node-tests.mjs" --test-concurrency=4 $split $files ;;
+            runtime-build) $NODE_TEST --test-concurrency=4 $TESTS ;;
+            cloud) $NODE_TEST --test-concurrency=4 --test-shard="$SHARD" $TESTS ;;
+            design-api) cd services/opendesign-api && $NODE_TEST --import tsx --test-concurrency=1 --test-shard="$SHARD" ${TESTS//services\/opendesign-api\//} ;;
+          esac
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results-${{ strategy.job-index }}
+          path: results.xml
+          retention-days: 3
+
+  report:
+    name: Cloud tests (advisory)
+    needs: [plan, test]
+    if: ${{ !cancelled() && needs.plan.outputs.jobs != '[]' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: results
+      - name: Get the failures already on next
+        if: github.event_name == 'pull_request'
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: failures.txt
+          key: cloud-test-failures-${{ github.event.pull_request.base.sha }}
+          restore-keys: cloud-test-failures-
+      - name: Compare
+        run: node .github/scripts/cloud-test-report.mjs results ${{ needs.plan.outputs.count }} failures.txt
+      - name: Keep the failures on next
+        if: github.event_name == 'push' # Skipped when results are missing, because Compare fails then.
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: failures.txt
+          key: cloud-test-failures-${{ github.sha }}
