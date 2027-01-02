@@ -5,6 +5,7 @@ import { gatewayRequest } from '../motion/gatewayClient';
 import { getPrivateAccountLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch } from '../motion/swrCache';
 import type { ChatOwner, ChatSubmission } from '../../../shared/chat-submission';
 import type { SuperAgentPromptSegment, SuperAgentQueuedMessage, SuperAgentTurnInput } from '../../../shared/super-agent';
+import { draftStatus, expiredHandoff } from './composerDraft';
 import type { SuperAgentDraftSeed } from './optimisticHandoff';
 
 type Draft = Omit<SuperAgentDraftSeed, 'id'> & {
@@ -17,6 +18,43 @@ type Held = { draft: Draft; revision: number; expires: number; verifiedEpoch?: n
 // Never serialize rejected text, instructions or attachment references into another account's storage.
 const held = new WeakMap<NonNullable<ChatSubmission['session']>, Map<string, Held>>();
 const listeners = new Set<() => void>();
+
+// Unconfirmed submissions have no verified workspace key yet. Keep them in memory across editor mounts.
+type WaitingDraft = { route: string; seed: Draft; editingQueuedId?: string | null };
+const waiting = new WeakMap<NonNullable<ChatSubmission['session']>, WaitingDraft[]>();
+
+export function waitForDraftOwner(route: string, seed: Draft, editingQueuedId?: string | null) {
+  const session = seed.submission?.session;
+  if (!session || expiredHandoff(seed.submission)) return;
+  const drafts = waiting.get(session) ?? [];
+  drafts.push({ route, seed, editingQueuedId });
+  waiting.set(session, drafts);
+  for (const listener of listeners) listener();
+}
+
+function waitingDrafts() {
+  const session = captureChatSubmission(true)?.session;
+  return session && waiting.get(session);
+}
+
+export function moveWaitingDrafts(from: string, to: string) {
+  for (const draft of waitingDrafts() ?? []) {
+    if (draft.route === from) draft.route = to;
+  }
+}
+
+export function takeWaitingDraft(route: string) {
+  const drafts = waitingDrafts();
+  if (!drafts) return;
+  for (let i = 0; i < drafts.length;) {
+    const draft = drafts[i];
+    const status = draftStatus(draft.seed.submission);
+    if (!status) drafts.splice(i, 1);
+    else if (draft.route !== route) i++;
+    else if (status === 'pending') return;
+    else return drafts.splice(i, 1)[0];
+  }
+}
 
 export function subscribeRejectedDraftReady(listener: () => void) {
   listeners.add(listener);

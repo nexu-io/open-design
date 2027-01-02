@@ -22,11 +22,9 @@ export type BriefEdit = {
   values: Record<string, string | string[]>;
   base: Partial<ScenarioRun['brief']>;
   versionBase?: Partial<ScenarioRun['brief']>;
-  retry?:
-    | { requestId: string; values: ScenarioRun['brief']; base: ScenarioRun['brief']; activeIterationId?: string | null }
-    | { restoreId: string; values: ScenarioRun['brief'] };
+  retry?: { requestId: string; values: ScenarioRun['brief']; base: ScenarioRun['brief']; activeIterationId?: string | null };
   restore?: { id: string; revision: number };
-  unanswered?: { requestId?: string; revision: number; base: ScenarioRun['brief']; values: ScenarioRun['brief'] };
+  unanswered?: { revision: number; values: ScenarioRun['brief'] };
   conflict?: Error;
   pending?: Promise<string | undefined>;
 };

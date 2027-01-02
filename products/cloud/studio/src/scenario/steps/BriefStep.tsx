@@ -18,7 +18,7 @@ import { useMediaCatalog } from '../../motion/useMediaCatalog';
 import { briefSnapshot, formatBriefFieldValue } from '../briefVersion';
 import { downloadText } from '../scenarioClient';
 import type { StepProps } from '../stepContract';
-import { cleanBriefForSave, useBriefAutosave } from '../useBriefAutosave';
+import { cleanBriefForSave, lostResponse, useBriefAutosave } from '../useBriefAutosave';
 import type { BriefPreset } from './briefPresets';
 import { BriefPromptComposer } from './BriefPromptComposer';
 import { StepCapabilityBar, StepMediaOutputs } from './StepCapabilityBar';
@@ -214,9 +214,8 @@ export function BriefStep({
     edit.restore = { id, revision: revision.current };
     if (document.activeElement === button) restoreFocus.current = button;
     const merged = initialBriefValues(scenario.briefFields, savedValues, locale);
-    const retry = edit.retry && 'restoreId' in edit.retry && edit.retry.restoreId === id ? edit.retry : undefined;
-    const brief = retry?.values ?? cleanBriefForSave(scenario.briefFields, merged);
-    if (!edit.pending && !retry) resetBrief(edit.conflict ? undefined : edit.unanswered);
+    const brief = cleanBriefForSave(scenario.briefFields, merged);
+    if (!edit.pending) resetBrief(edit.conflict ? undefined : edit.unanswered);
     const versionBase = edit.versionBase;
     try {
       const result = await api.mutate('brief-restore', 'update_brief', { brief });
@@ -226,7 +225,8 @@ export function BriefStep({
       toast.showToast(t('Brief restored'), 'info', 'feedback');
     } catch (error) {
       if (!isScenarioConflictError(error)) {
-        toast.showToast(extractErrorMessage(error, t('Could not restore brief.')), 'error', 'feedback');
+        const message = t('Could not restore brief.');
+        toast.showToast(lostResponse(error) ? message : extractErrorMessage(error, message), 'error', 'feedback');
       }
     } finally {
       edit.restore = undefined;

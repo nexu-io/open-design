@@ -124,7 +124,6 @@ export function useBriefAutosave(
     // Autosave advances the run before Save version captures the whole form.
     const base = { ...edit.versionBase };
     edit.versionBase = base;
-    if (edit.retry && 'restoreId' in edit.retry) edit.values = { ...edit.retry.values, ...edit.values };
     edit.retry = undefined;
     for (const id of Object.keys(patch)) {
       if (!(id in base)) base[id] = run?.brief[id];

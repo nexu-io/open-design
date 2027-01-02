@@ -381,4 +381,5 @@ export function useDraftRecovery(
     return () => { offBound(); offChanged(); offDraft(); };
   }, [active, scope, ownerEpoch]);
   useEffect(() => { restore(ownerEpoch); }, [active, seed, scope, ownerEpoch, publication]);
+  return publication;
 }
