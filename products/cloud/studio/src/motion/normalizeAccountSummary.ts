@@ -21,7 +21,10 @@ export function privateAccountIdentity(value: CloudAccountSummary, previousScope
   return { userId: id, workspaceId: workspaceId || 'default' };
 }
 
-export class InvalidAccountSummary extends Error {}
+export class InvalidAccountSummary extends Error {
+  // Set when only the workspace is unusable. The user still limits who may see a waiting draft.
+  constructor(message: string, readonly userId?: string) { super(message); }
+}
 
 export function normalizeAccountSummary(raw: CloudSummaryApiResponse): CloudAccountSummary {
   // The gateway returns an empty object when it cannot read the response body.

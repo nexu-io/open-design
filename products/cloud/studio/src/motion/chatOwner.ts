@@ -10,20 +10,23 @@ type OwnerHint = Partial<ChatOwner> & { changed?: boolean };
 
 async function resolveOwner(known: OwnerHint, fallback?: () => ChatOwner | undefined, refresh = false) {
   const { InvalidAccountSummary, readHostedAccountSummary } = await import('./AccountSettings');
+  const matchesUser = (user: string) => {
+    if (known.user && known.user !== user) known.changed = true;
+    known.user ??= user;
+    return !known.changed;
+  };
   const read = async () => {
     // An unreadable success cannot authorize a write, even with a saved workspace.
     const account = await readHostedAccountSummary(false, !refresh).catch(error => {
       if (!(error instanceof InvalidAccountSummary)) throw error;
+      if (error.userId) matchesUser(error.userId);
     });
     if (account?.state === 'signed-out') known.changed = true;
     if (account?.state !== 'signed-in' || !account.userId) return;
     // Even an incomplete or background read can rule out a later owner.
     const workspace = account.activeWorkspace?.id;
-    if ((known.user && known.user !== account.userId) || (known.workspace && workspace && known.workspace !== workspace)) {
-      known.changed = true;
-      return;
-    }
-    known.user = account.userId;
+    if (known.workspace && workspace && known.workspace !== workspace) known.changed = true;
+    if (!matchesUser(account.userId)) return;
     if (workspace) {
       known.workspace = workspace;
       return { user: account.userId, workspace };

@@ -5,7 +5,8 @@ import { getCachedCloudDisklessMode, isKnownCloudGuest } from '../utils/cloudRun
 import { AcceptedChatOutsideScope } from '../utils/chatResponseScope';
 import { IncrementalSha256 } from '../utils/streamingSha256';
 import { confirmPrivateResponseOwner, getPrivateAccountLeaveEpoch, getPrivateSwrIdentity, retirePrivateResponseOwner } from './swrCache';
-import { InvalidAccountSummary, isAuthenticatedSummary } from './normalizeAccountSummary';
+import { cleanId, isAuthenticatedSummary } from './authenticatedSummary';
+import { InvalidAccountSummary } from './normalizeAccountSummary';
 import type { CloudSummaryApiResponse } from './cloudAccountTypes';
 
 export type Identity = CloudSummaryApiResponse & { activeWorkspaceId?: string };
@@ -57,9 +58,8 @@ const cancelled = () => new DOMException('Stale account request', 'AbortError');
 async function identityOwner(response: Response, account: Identity) {
   const user = account?.user?.id;
   const workspace = account?.activeWorkspaceId ?? account?.activeWorkspace?.id;
-  if (!isAuthenticatedSummary(account) || typeof user !== 'string' || !user.trim() || typeof workspace !== 'string' || !workspace.trim()) {
-    throw new InvalidAccountSummary('Could not update account');
-  }
+  if (!isAuthenticatedSummary(account) || !user) throw new InvalidAccountSummary('Could not update account');
+  if (!workspace || !cleanId(workspace)) throw new InvalidAccountSummary('Could not update account', user);
   return response.headers.get('X-Studio-Owner') || ownerLabel(user, workspace);
 }
 

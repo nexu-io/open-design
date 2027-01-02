@@ -828,6 +828,8 @@ export function registerChatSubmissionTests(
       ...test, route, identity, scenario: `${identity ?? 'cold'} / ${test.scenario}`,
     }))),
     { route, scenario: 'unreadable in a guarded tab', body: '{', identity: 'shared', guarded: true },
+    { route, scenario: 'blank workspace in a guarded tab', sequence: [incomplete({ id: ' ' }), offline], guarded: true },
+    { route, scenario: 'blank workspace then another user in a guarded tab', sequence: [incomplete({ id: ' ' }), offline], user: 'second', guarded: true },
     { route, scenario: 'HTML', body: '<html>Offline</html>' },
     { route, scenario: 'truncated JSON', body: '{"authenticated":', long: true },
     { route, scenario: 'empty body with saved owner', body: '', identity: 'shared' },
