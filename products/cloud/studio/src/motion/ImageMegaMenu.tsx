@@ -1,3 +1,4 @@
+import { NavBadge } from '../components/ui/NavBadge';
 import { activeSignupGrant, defaultSignupGrantImageModel, signupGrantImageModel, type SignupGrantOffer } from '../../../shared/signup-grant';
 import { useAccountSummary } from './AccountSettings';
 import { useSignupGrantOffer } from './useSignupGrantOffer';
@@ -43,11 +44,6 @@ export function MegaMenuColumn({ title, items, footer, visible = 5 }: { title: s
   </section>;
 }
 
-function MenuBadge({ label }: { label: string }) {
-  const { t } = useI18n();
-  return <span className="om-image-menu-badge" data-tone={label === 'New' ? 'new' : label === 'Popular' ? 'top' : 'soon'}>{t(label)}</span>;
-}
-
 /** Model entries list every model once; ones without a configured provider still open and ask for setup on the page. */
 export function ModelMenuColumn({ families, onOpen, signupOffer, guest }: { guest?: boolean; families: ModelFamily[]; onOpen: (model: Model) => void; signupOffer?: SignupGrantOffer }) {
   const { t } = useI18n();
@@ -57,7 +53,7 @@ export function ModelMenuColumn({ families, onOpen, signupOffer, guest }: { gues
     return <Button key={family.key} variant="plain" className="om-nav-item om-media-mega-row" data-ready={family.ready || undefined} onClick={() => onOpen(grantVariant ?? family.representative)}>
       <ModelAvatar name={family.label} modelId={family.representative.modelId} provider={{ id: family.representative.provider, custom: family.representative.source === 'custom' }} />
       <span className="om-media-mega-label">{family.label}</span>
-      {grantVariant ? <span className="om-image-menu-badge" data-tone="free">{guest ? t('Free after sign-in') : t('Free', undefined, 'signup grant')}</span> : badge && !(signupOffer?.enabled && badge === 'New') && <MenuBadge label={badge} />}
+      {grantVariant ? <NavBadge label="Free" size="xs">{guest ? t('Free after sign-in') : t('Free', undefined, 'signup grant')}</NavBadge> : badge && !(signupOffer?.enabled && badge === 'New') && <NavBadge size="xs" label={badge} />}
     </Button>;
   }) : [<p key="empty" className="om-muted om-media-mega-empty">{t('No models yet. Add a provider to see its models.')}</p>];
   return <MegaMenuColumn title={t('Models')} items={items} />;
@@ -137,7 +133,7 @@ export function ImageMegaMenu({ catalog, destination, onNavigate }: {
         aria-current={upscaleLive && destination?.scene.id === upscaleCap!.id ? 'page' : undefined}
         onClick={upscaleLive ? () => openFeature(capabilityTargetScene(upscaleCap!)) : undefined}>
         <span className="om-scene-tile-art om-upscale-demo">
-          {!upscaleLive && <MenuBadge label="Soon" />}
+          {!upscaleLive && <NavBadge size="xs" label="Soon" />}
           <span className="om-upscale-split" aria-hidden="true">
             <img className="om-upscale-low" src={lunarStill} alt="" />
             <img className="om-upscale-high" src={lunarStill} alt="" />
@@ -162,7 +158,7 @@ export function ImageMegaMenu({ catalog, destination, onNavigate }: {
         ...upcomingFeatureCaps.map(cap => <Button key={cap.id} variant="plain" className="om-nav-item om-media-mega-row" disabled aria-disabled="true">
           <span className="om-image-menu-icon"><RemixIcon name={cap.icon} size={16} /></span>
           <span className="om-media-mega-label">{t(cap.title)}</span>
-          <MenuBadge label="Soon" />
+          <NavBadge size="xs" label="Soon" />
         </Button>),
       ]} />
       <ModelMenuColumn guest={guest} families={rows} signupOffer={offer} onOpen={model => {

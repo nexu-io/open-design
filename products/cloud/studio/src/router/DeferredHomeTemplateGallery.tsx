@@ -1,4 +1,4 @@
-import { Suspense, startTransition, useEffect, useState, type ComponentProps } from 'react';
+import { Suspense, useEffect, useRef, useState, type ComponentProps } from 'react';
 import { ensureActiveLocaleNamespaces } from '../i18n/I18n';
 import { lazyWithChunkReload } from '../utils/chunkReload';
 
@@ -12,51 +12,40 @@ const LazyHomeTemplateGallery = lazyWithChunkReload(async () => {
   return { default: gallery.HomeTemplateGallery };
 });
 
-const HOME_GALLERY_PLACEHOLDER = <section className="om-sa-home-templates" aria-hidden="true" />;
-
-/**
- * Defer importing the below-the-fold template gallery chunk and its 4 extra locale namespaces
- * until after the Create hero and composer have painted, while reserving the gallery slot so
- * `.om-sa-home:has(.om-sa-home-templates)` keeps the hero top-aligned with zero CLS.
- */
+// Keep the same full-height slot while waiting and loading so the hero stays top-aligned.
 export function DeferredHomeTemplateGallery(props: ComponentProps<typeof LazyHomeTemplateGallery>) {
   const [ready, setReady] = useState(false);
+  const slot = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (!props.active || ready) return;
-    let cancelled = false;
-    let idleId: number | null = null;
-    let timerId: ReturnType<typeof setTimeout> | null = null;
-    const activate = () => {
-      if (cancelled) return;
-      startTransition(() => setReady(true));
-    };
-    const rafId = typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function'
-      ? window.requestAnimationFrame(() => {
-          if (cancelled) return;
-          const ric = (window as Window & {
-            requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
-          }).requestIdleCallback;
-          if (typeof ric === 'function') {
-            idleId = ric(activate, { timeout: 250 });
-          } else {
-            timerId = setTimeout(activate, 0);
-          }
-        })
-      : null;
-    if (rafId === null) timerId = setTimeout(activate, 0);
-    return () => {
-      cancelled = true;
-      if (rafId !== null && typeof window !== 'undefined') window.cancelAnimationFrame?.(rafId);
-      if (idleId !== null && typeof window !== 'undefined') {
-        (window as Window & { cancelIdleCallback?: (id: number) => void }).cancelIdleCallback?.(idleId);
-      }
-      if (timerId !== null) clearTimeout(timerId);
-    };
+    const element = slot.current;
+    if (!props.active || ready || !element) return;
+    const root = element.closest('.om-sa-messages');
+    const bounds = element.getBoundingClientRect();
+    const viewport = root?.getBoundingClientRect();
+    if (typeof IntersectionObserver === 'undefined'
+      || new URLSearchParams(window.location.search).get('preview') === 'social'
+      || (bounds.top < (viewport?.bottom ?? window.innerHeight) && bounds.bottom > (viewport?.top ?? 0))) {
+      setReady(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) setReady(true);
+    }, { root, rootMargin: '400px 0px' });
+    observer.observe(element);
+    return () => observer.disconnect();
   }, [props.active, ready]);
 
-  if (!ready) return HOME_GALLERY_PLACEHOLDER;
+  const placeholder = (
+    <section
+      ref={slot}
+      className="om-sa-home-templates"
+      aria-hidden="true"
+      onPointerEnter={() => { if (props.active) setReady(true); }}
+    />
+  );
+  if (!ready) return placeholder;
   return (
-    <Suspense fallback={HOME_GALLERY_PLACEHOLDER}>
+    <Suspense fallback={placeholder}>
       <LazyHomeTemplateGallery {...props} />
     </Suspense>
   );

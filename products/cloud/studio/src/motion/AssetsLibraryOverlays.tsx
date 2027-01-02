@@ -1,3 +1,4 @@
+import { designTrashWarning } from './assetDesignTrash';
 import type { ReactNode } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
@@ -385,7 +386,7 @@ export function AssetsBulkActionBar({
               <Button size="sm"
                 variant="danger"
                 className="om-button h-auto"
-                disabled={bulkSelectedIds.length === 0}
+                disabled={bulkActionBusy || !bulkSelectedIds.length || bulkSelectedIds.some(id => id.startsWith('trash-design:'))}
                 onClick={() => actions.setBulkDeleteMode('selected')}
               >
                 <RiDeleteBinLine size={15} />
@@ -400,12 +401,17 @@ export function AssetsBulkActionBar({
                 variant="secondary"
                 className="om-button h-auto"
                 loading={bulkActionBusy}
+                disabled={!allSelectableIds.length}
                 onClick={() => void actions.runRestoreAllTrash()}
               >
                 <RiArrowGoBackLine size={15} />
                 {t('Restore all')}
               </Button>
-              <Button size="sm" variant="danger" className="om-button h-auto" onClick={() => actions.setBulkDeleteMode('all')}>
+              <Button
+                size="sm" variant="danger" className="om-button h-auto"
+                disabled={bulkActionBusy || actions.hasTrashedDesigns}
+                onClick={() => actions.setBulkDeleteMode('all')}
+              >
                 <RiDeleteBinLine size={15} />
                 {t('Empty trash')}
               </Button>
@@ -503,6 +509,7 @@ export function AssetsLibraryDialogs({
           <SettingsDialog onClose={() => { if (!bulkActionBusy) actions.setTrashingBulk(false); }} title={dialogTitle}>
             <div className="om-asset-action-dialog">
               <p className="om-muted">{dialogCopy}</p>
+              {actions.warnAboutDesignLinks && <p className="om-muted">{t(designTrashWarning)}</p>}
               <div className="om-asset-action-dialog-foot">
                 <Button size="sm" type="button" variant="ghost" disabled={bulkActionBusy} onClick={() => actions.setTrashingBulk(false)}>{t('Cancel')}</Button>
                 <Button size="sm"

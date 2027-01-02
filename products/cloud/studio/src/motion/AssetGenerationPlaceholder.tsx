@@ -66,7 +66,7 @@ export function AssetGenerationPlaceholder({
   onDismiss?: (jobId: string) => void;
   onOpenBilling?: () => void;
 }) {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const chrome = useOptionalWorkspaceChrome();
   const openBilling = onOpenBilling ?? chrome?.openSubscriptionSettings ?? chrome?.openAccountSettings;
   const working = job.state === 'queued' || job.state === 'running';
@@ -211,13 +211,21 @@ export function AssetGenerationPlaceholder({
           ) : (
             (job.state === 'failed' ? <RiErrorWarningLine size={22} /> : <RiPauseLine size={22} />)
           )}
-          <span className="om-placeholder-status-line" role="status">{statusLine}</span>
+          {notice?.isTeamNonOwner ? (
+            <Tooltip label={errorText} wrap>
+              <span className="om-placeholder-status-line" role="status">
+                {locale === 'zh-CN' ? '余额不足，请联系工作区所有者' : t('Low balance · Contact workspace owner to top up')}
+              </span>
+            </Tooltip>
+          ) : (
+            <span className="om-placeholder-status-line" role="status">{statusLine}</span>
+          )}
           {accountImage && job.download && !done && (
             <span className="om-placeholder-download" role="status">
               {(job.download.receivedBytes / 1024 / 1024).toFixed(1)} / {(job.download.totalBytes / 1024 / 1024).toFixed(1)} MB
             </span>
           )}
-          {!working && !done && errorText && (
+          {!working && !done && !notice?.isTeamNonOwner && errorText && (
             <Tooltip label={errorText} wrap>
               <span className="om-placeholder-error">{errorText}</span>
             </Tooltip>

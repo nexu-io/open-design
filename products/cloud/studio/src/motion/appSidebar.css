@@ -541,14 +541,6 @@ button.om-app-brand {
   font-size: var(--motion-text-sm);
 }
 
-.om-app-sidebar-badge {
-  flex-shrink: 0;
-  border: 0;
-  padding: 1px var(--motion-space-6);
-  font-size: var(--motion-text-step-10);
-  line-height: 1.4;
-}
-
 .om-app-sidebar-tasks {
   display: flex;
   flex-direction: column;

@@ -7,7 +7,7 @@
  * in Prometheus labels.
  */
 
-import { classifyChannelError } from '../../shared/channel-error-catalog/index.ts';
+import { classifyChannelError, type ChannelErrorCode } from '../../shared/channel-error-catalog/index.ts';
 import type {
   V2FailureCategory,
   V2TurnFailureCode,
@@ -366,4 +366,58 @@ export function classifyChannelBotTestErrorReason(
     if (/5\d\d|fetch|network|econn|upstream|unavailable/i.test(rawError)) return 'upstream_error';
   }
   return 'other';
+}
+
+const PERMANENT_GATEWAY_CREDENTIAL_ERROR_CODES: ReadonlySet<ChannelErrorCode> = new Set([
+  'FEISHU_INVALID_CREDENTIALS',
+  'FEISHU_BOT_NOT_ENABLED',
+  'DISCORD_INVALID_TOKEN',
+  'DISCORD_INTENTS_REQUIRED',
+  'SLACK_APP_TOKEN_INVALID',
+  'SLACK_BOT_TOKEN_INVALID',
+]);
+
+const TRANSIENT_GATEWAY_ERROR_PATTERN =
+  /\b(?:429|500|502|503|504)\b|rate\s*limit(?:ed)?|ratelimited|too\s+many\s+requests|time[d\s_-]*out|econnreset|econnrefused|etimedout|enotfound|fetch\s+failed|network\s+error|service[_\s]+unavailable|temporarily[_\s]+unavailable/i;
+
+export interface PermanentGatewayCredentialError {
+  readonly errorCode: ChannelErrorCode;
+  readonly reason: string;
+}
+
+/**
+ * Identifies permanent single-tenant gateway credential/config errors (invalid app_id/secret,
+ * bot disabled, revoked/invalid bot/app token, missing privileged intents) so persistent
+ * transports fail fast instead of looping forever and polluting platform-wide gateway alerts.
+ */
+export function classifyPermanentGatewayCredentialError(
+  error: unknown,
+  options?: { platform?: string; httpStatus?: number | null },
+): PermanentGatewayCredentialError | null {
+  const info = extractRawErrorInfo(error);
+  const httpStatus = options?.httpStatus ?? info.httpStatus;
+  if (httpStatus !== undefined && httpStatus !== null && (httpStatus === 408 || httpStatus === 429 || httpStatus >= 500)) {
+    return null;
+  }
+  const classified = classifyChannelError({
+    code: info.detailCode ?? info.billingCode ?? info.code,
+    httpStatus: httpStatus ?? undefined,
+    platform: options?.platform,
+    rawMessage: info.message,
+    error,
+  });
+  if (!PERMANENT_GATEWAY_CREDENTIAL_ERROR_CODES.has(classified.code)) {
+    return null;
+  }
+  if (
+    classified.confidence !== 'explicit'
+    && info.message
+    && TRANSIENT_GATEWAY_ERROR_PATTERN.test(info.message)
+  ) {
+    return null;
+  }
+  return {
+    errorCode: classified.code,
+    reason: (info.message ?? classified.code).slice(0, 160),
+  };
 }
