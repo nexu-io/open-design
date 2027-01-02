@@ -63,7 +63,10 @@ export function bindChatAccount(account: CloudAccountSummary | null) {
   } else if (!account || account.state === 'signed-out') owners.update();
 }
 
-export type StudioSubmission = ChatSubmission & { retryOwner?: () => Promise<ChatOwner | undefined> };
+export type StudioSubmission = ChatSubmission & {
+  retryOwner?: () => Promise<ChatOwner | undefined>;
+  canRestoreDraft?: () => boolean;
+};
 
 function captureSubmission(observeOnly: boolean, handoff: boolean) {
   const known: OwnerHint = {};
@@ -91,11 +94,21 @@ function captureSubmission(observeOnly: boolean, handoff: boolean) {
     return owner;
   }
 
-  // Only a manual upload retry may complete a cold lookup. Keep the selection's
-  // lifetime and any partial identity, even if the page has since hydrated.
+  // A background read can rule out restoring a draft even when it could not authorize the send.
+  submission.canRestoreDraft = () => {
+    if (known.changed) return false;
+    const owner = binding.owner;
+    if (!owner) return stillBound() && isCurrentPrivateStorageEpoch(storage) && logout === logoutRevision();
+    return getPrivateSwrIdentity() === `${owner.user}:${owner.workspace}` && !!confirmedOwner(owner);
+  };
+
+  // Only a manual upload retry may complete a cold lookup.
   submission.retryOwner = async () => {
     if (known.changed) return;
-    const owner = binding.owner ?? await resolveOwner(known, undefined, true);
+    return confirmedOwner(binding.owner ?? await resolveOwner(known, undefined, true));
+  };
+
+  function confirmedOwner(owner?: ChatOwner) {
     if (!owner || !stillBound() || !isCurrentPrivateStorageEpoch(getPrivateStorageEpoch())) return;
     const matches = (hint: Partial<ChatOwner>) =>
       (!hint.user || hint.user === owner.user) && (!hint.workspace || hint.workspace === owner.workspace);
@@ -111,7 +124,7 @@ function captureSubmission(observeOnly: boolean, handoff: boolean) {
     if (!hydrated && (departures || logout !== logoutRevision() || (identity && identity !== scope))) return;
     if (current && current !== scope && current !== known.incompleteScope) return;
     return owner;
-  };
+  }
   return submission;
 }
 

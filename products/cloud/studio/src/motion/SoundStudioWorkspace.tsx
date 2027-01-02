@@ -865,7 +865,7 @@ export function SoundStudioWorkspace({
     }
 
     const nextDraft = asPrefilled({
-      modality: 'audio', prompt, model: matchedModel?.id ?? modelId, parameters: sanitizedParams, references: [],
+      privateEpoch: draftEpoch, modality: 'audio', prompt, model: matchedModel?.id ?? modelId, parameters: sanitizedParams, references: [],
     });
 
     if (targetTab !== activeTab && studio.selectSoundTab) {
@@ -884,7 +884,7 @@ export function SoundStudioWorkspace({
 
     if (matchedModel) studio.chooseModel(matchedModel.id);
     setDraft(current => asPrefilled({
-      ...current, prompt, model: matchedModel?.id ?? current.model,
+      ...current, privateEpoch: draftEpoch, prompt, model: matchedModel?.id ?? current.model,
       parameters: sanitizedParams, chosenParameterKeys: undefined,
     }));
     setMobileView('create');

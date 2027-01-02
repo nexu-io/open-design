@@ -1,6 +1,6 @@
 import type { ChatSubmission } from '../../../shared/chat-submission';
 import { captureChatSubmission, generationSubmission } from './chatOwner';
-import { useGenerationSubmit } from './useStudioDraftBoundary';
+import { useGenerationSubmit, usePrivateDraftReady } from './useStudioDraftBoundary';
 import { videoReferenceLimits } from '../../../shared/video-reference';
 import { asFramePair } from './homeMediaDraft';
 import { DockableModeComposer } from '../composer/DockableModeComposer';
@@ -94,7 +94,7 @@ import { RiAddLine, RiArrowDownSLine, RiArrowRightLine, RiChat1Line, RiCheckLine
 
 export interface AssetGuideExample { title: string; prompt: string; poster: string; clip?: string; posterAspect?: number }
 export interface AssetDraftSource { remixSource?: RemixSource; hubId?: string; templateId?: string; promptEdited?: boolean; initialPrompt?: string }
-export interface AssetDraft { submittedContentKey?: number; chosenModel?: string; chosenParameterKeys?: string[]; source?: AssetDraftSource; modality: Modality; prompt: string; capabilityOptions?: Record<string, string>; relight?: RelightChoices; videoChoices?: Record<string, string>; shotPreferences?: { aspect?: string; duration?: number }; preferredModel?: string; model?: string; parameters?: Record<string, unknown>; batchCount?: number; target?: { asset: LibraryAsset; versionId: string }; guideExample?: AssetGuideExample; references: { reference: AssetReference; name: string; isVideo?: boolean }[] }
+export interface AssetDraft { privateEpoch?: number; submittedContentKey?: number; chosenModel?: string; chosenParameterKeys?: string[]; source?: AssetDraftSource; modality: Modality; prompt: string; capabilityOptions?: Record<string, string>; relight?: RelightChoices; videoChoices?: Record<string, string>; shotPreferences?: { aspect?: string; duration?: number }; preferredModel?: string; model?: string; parameters?: Record<string, unknown>; batchCount?: number; target?: { asset: LibraryAsset; versionId: string }; guideExample?: AssetGuideExample; references: { reference: AssetReference; name: string; isVideo?: boolean }[] }
 export function AssetComposer({ active, studio, generationStudio = studio, composerLayout, dockHeader, dockCardRef, dockCollapsed = false, canCollapseDock = false, onDockCollapsedChange, draft, setDraft, promptAppliedToken = 0, agentReferences, setAgentReferences, jobs, showCurrentJob = true, mode, onMode, taskIds, history, selectingTask, onNew, onChatChanged, onChatStarted, onCancel, onView, onRetrySave, onResume, onRetryJob, onReference, onUploadReference, onUploadFiles, uploadingReferences = false, onHomeRecovery, onCreated, onError, onInfo, onClose }: {
   // An asset edit keeps its workbench, but uses the library form and catalog.
   generationStudio?: Pick<StudioCreation, 'destination'>;
@@ -114,6 +114,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
   const studioId = studio?.destination.studio.id;
   const effectiveStudioId = studioId ?? 'assets';
   const cloudWeb = useCloudWebMode();
+  const draftReady = usePrivateDraftReady(cloudWeb, draft.privateEpoch);
   const knownCloudGuest = useIsKnownCloudGuest();
   const generation = useStudioGeneration(cloudWeb, draft.modality);
   const { account, refresh: refreshAccount } = generation;
@@ -566,7 +567,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
   }, [batch, recoveryJob, retryBatch, autoSubmitDraftKey, draft, setDraft, studio?.homeMediaControls, onHomeRecovery, onCreated]);
   const submitError = batch && !retryBatch?.canDispatch() ? undefined : failure?.message;
   const submit = async (autoRetry?: { submission?: ChatSubmission }, resumed = Boolean(retryBatch)) => {
-    if (generation.blocked || waitingForRecovery || (resumed && !generation.submission) || (retryBatch && !retryBatch.canDispatch())) return;
+    if (!draftReady || generation.blocked || waitingForRecovery || (resumed && !generation.submission) || (retryBatch && !retryBatch.canDispatch())) return;
     if (exhaustedGrant) { openGrantPricing('quota_exhausted'); return; }
     if (!selected || accountNotIncluded || !promptReady || busy || uploadingReferences || invalidReferences || capabilityBlocked) return;
     // Recheck the absolute expiry at click time even when an idle tab hasn't rerendered.
@@ -785,7 +786,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
     }
   }, [gateway, failed, modelId, active, hostedGuest, autoSubmitDraftKey, nb3Blocked, nb3FlagshipLocked, giftDoesNotCoverLite, grantState, uncertainFunding, account?.state]);
   const assetAutoSubmitReady = Boolean(
-    active && !hostedGuest && !busy && !uploadingReferences && selected && !accountNotIncluded
+    active && draftReady && !hostedGuest && !busy && !uploadingReferences && selected && !accountNotIncluded
     && promptReady && !invalidReferences && !capabilityBlocked && !uncertainFunding && !failed
     && !(modelId && gateway && !gateway.models.some(model => model.id === modelId)),
   );
@@ -1233,7 +1234,7 @@ export function AssetComposer({ active, studio, generationStudio = studio, compo
     : exhaustedGrant ? { disabled: busy, onClick: () => openGrantPricing('quota_exhausted') }
     : hostedGuest
     ? { disabled: busy || uploadingReferences, onClick: () => void signInToGenerate() }
-    : { disabled: generation.blocked || waitingForRecovery || busy || uploadingReferences || !selected || accountNotIncluded || !promptReady || invalidReferences || capabilityBlocked, onClick: () => void submit() };
+    : { disabled: !draftReady || generation.blocked || waitingForRecovery || busy || uploadingReferences || !selected || accountNotIncluded || !promptReady || invalidReferences || capabilityBlocked, onClick: () => void submit() };
   const generateLabel = t(guestGrantSignup && hostedGuest ? 'Sign in for free images'
     : hostedGuest ? 'Sign in to generate'
     : exhaustedGrant ? 'Upgrade to Plus'

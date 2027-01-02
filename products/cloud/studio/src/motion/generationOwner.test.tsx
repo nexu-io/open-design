@@ -37,6 +37,7 @@ let availableModels: (typeof models[number] & { maxInputImages?: number })[];
 let account: typeof summary | { authenticated: false };
 let lookup: PromiseWithResolvers<void>, accepted: PromiseWithResolvers<void>;
 let actions: string[], owners: string[];
+let historyJobs: GenerationJob[];
 let catalog: Promise<void>, status: Promise<void>;
 
 beforeEach(() => {
@@ -52,6 +53,7 @@ beforeEach(() => {
   lookup = Promise.withResolvers();
   accepted = Promise.withResolvers();
   catalog = status = Promise.resolve();
+  historyJobs = [];
   actions = [];
   owners = [];
   vi.stubGlobal('fetch', async (url: RequestInfo | URL, init?: RequestInit) => {
@@ -70,7 +72,7 @@ beforeEach(() => {
     if (path.includes('phase1/call')) {
       const { action } = JSON.parse(String(init?.body)).arguments;
       actions.push(action);
-      if (action === 'jobs') return Response.json({ jobs: [] });
+      if (action === 'jobs') return Response.json({ jobs: historyJobs });
       if (action === 'list') return Response.json({ assets: [], total: 0 });
       if (action === 'get') return Response.json({ asset: { id: 'clip', name: 'Clip', modality: 'video', currentVersionId: 'v1', versions: [{ id: 'v1' }] } });
       if (action === 'generate') {
@@ -576,6 +578,25 @@ it('keeps the uploaded video reference when the first summary confirms its owner
   expect(actions.filter(action => action === 'get')).toHaveLength(1);
   expect(readPersistedStudioDrafts<AssetDraft>()['home-video/__shared__']?.references)
     .toMatchObject([{ reference: { assetId: 'clip' } }]);
+});
+
+it('never submits private history under the first account to arrive', async () => {
+  historyJobs = [{ ...job, requestId: 'old', modality: 'image', model: models[0], state: 'completed',
+    saveToLibrary: true, createdAt: 1 } as GenerationJob];
+  await mountEditor(<AssetsPage active />);
+  await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="View tasks"]')!.click());
+  await act(async () => document.querySelector<HTMLButtonElement>('.om-task-item')!.click());
+  await act(async () => { await vi.dynamicImportSettled(); });
+  const send = document.querySelector<HTMLButtonElement>('.om-creation-submit-button')!;
+  expect(document.querySelector<HTMLTextAreaElement>('textarea')?.value).toBe(job.prompt);
+  expect(send.disabled).toBe(true);
+  await act(async () => send.click());
+  historyJobs = [];
+  account = { ...summary, user: { id: 'another' } };
+  await act(async () => lookup.resolve());
+  expect(send.isConnected).toBe(false);
+  expect(owners).toEqual([]);
+  expect(readPersistedStudioDrafts()['assets/create']).toBeUndefined();
 });
 
 it.each(['image', 'video'])('keeps the Assets creator open with one %s job after the first summary', async modality => {

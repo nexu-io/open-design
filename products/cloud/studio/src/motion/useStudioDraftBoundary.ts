@@ -4,7 +4,7 @@ import type { SkillParameters } from './skillCatalog';
 import { captureChatSubmission } from './chatOwner';
 import { captureGenerationScope } from './generationOwner';
 import type { AssetDraft } from './AssetComposer';
-import { getPrivateAccountLeaveEpoch, getPrivateUserLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, waitForPrivateOwnerVerification } from './swrCache';
+import { getPrivateAccountLeaveEpoch, getPrivateUserLeaveEpoch, getPrivateStorageEpoch, getPrivateSwrIdentity, isCurrentPrivateStorageEpoch, isVerifyingPrivateOwner, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity, verifiedPrivateScope, waitForPrivateOwnerVerification } from './swrCache';
 import { useVisibilityPolling } from '../hooks/useVisibilityPolling';
 import { clearGuestStudioAutoSubmit, matchesAuthReturnPath, retireUnclaimedStudioIntent, type AuthPendingDraft } from './authRecoveryStore';
 import { deferGuestLoginReturn, guestActionStore, verifyGuestLoginReturn } from './guestAction';
@@ -71,6 +71,13 @@ export function useAssetUploadSession(homeMedia: boolean) {
     if (!homeMedia || isVerifyingPrivateOwner()) interrupt();
   }, [homeMedia]);
   return { uploading, uploadingRef, uploadSession, pickerSession, beginUpload, endUpload, extendingVideoId, setExtendingVideoId };
+}
+
+// A click can wait for the first account lookup only for guest-authored input.
+export function usePrivateDraftReady(cloud: boolean, privateEpoch?: number) {
+  return useSyncExternalStore(subscribePrivateSwrIdentity,
+    () => !cloud || privateEpoch === undefined || (privateEpoch === getPrivateStorageEpoch() && !!verifiedPrivateScope()),
+    () => !cloud || privateEpoch === undefined);
 }
 
 export function useGenerationSubmit(homeMedia = false) {
@@ -197,6 +204,10 @@ export function useStudioDraftBoundary(pathname = window.location.pathname) {
   const [assetLibraryEpoch, setAssetLibraryEpoch] = useState(0);
   // The first lookup can retire a stored workspace before this tab has a verified owner epoch.
   const skillBriefs = useMemo(() => ({ current: new Map<string, SkillParameters>() }), [ownerEpoch, userEpoch, assetLibraryEpoch]);
+  useEffect(() => subscribePrivateStorageInvalidation(() => {
+    for (const [key, draft] of studioDrafts.current) if (draft.privateEpoch !== undefined) studioDrafts.current.delete(key);
+    for (const [key, brief] of skillBriefs.current) if (brief.privateEpoch !== undefined) skillBriefs.current.delete(key);
+  }), [studioDrafts, skillBriefs]);
   useEffect(() => subscribeStudioDraftReset(() => {
     studioDrafts.current.clear();
     setAssetLibraryEpoch(epoch => epoch + 1);

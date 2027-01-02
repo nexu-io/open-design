@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useRef, type RefObject } from 'react';
-import type { ChatSubmission } from '../../../shared/chat-submission';
+import type { StudioSubmission } from '../motion/chatOwner';
 
 // A failed Home read can precede the first verified account. Sign-out in that
 // window retires the session even when the studio's verified owner never changed.
-export function expiredHandoff(submission?: ChatSubmission) {
-  return submission?.unconfirmed && submission.canDispatch?.(submission) === false;
+export function expiredHandoff(submission?: StudioSubmission) {
+  return submission?.unconfirmed && (submission.canDispatch?.(submission) === false || submission.canRestoreDraft?.() === false);
 }
 
 import type { ComposerDraft } from './ConversationStream';
@@ -18,7 +18,7 @@ export function useComposerDraftRestore(
 ) {
   const pending = useRef<SubmittedDraft | null>(null);
   const restore = (draft: SubmittedDraft) => {
-    if (draft.submission?.ownerMismatch || scope.current !== draft.scopeKey) return;
+    if (draft.submission?.ownerMismatch || expiredHandoff(draft.submission) || scope.current !== draft.scopeKey) return;
     if (mounted.current) apply(draft);
     else pending.current = draft;
   };

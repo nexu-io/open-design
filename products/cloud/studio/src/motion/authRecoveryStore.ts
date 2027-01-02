@@ -158,7 +158,10 @@ export function savePersistedStudioDraft(key: string, draft: unknown): void {
   if (typeof window === 'undefined' || !key) return;
   try {
     const current = readPersistedStudioDrafts<Record<string, unknown>>();
-    if (!hasMeaningfulStudioDraft(draft)) {
+    // An unowned history prompt must never enter the guest sign-in handoff.
+    const epoch = (draft as { privateEpoch?: number } | null)?.privateEpoch;
+    if (epoch !== undefined && !isCurrentPrivateStorageEpoch(epoch)) return;
+    if (!hasMeaningfulStudioDraft(draft) || (epoch !== undefined && !verifiedPrivateScope())) {
       if (!(key in current)) return;
       delete current[key];
     } else {

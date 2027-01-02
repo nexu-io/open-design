@@ -25,6 +25,7 @@ import { isFeatureScene, mediaEditorDestination, mediaLabels, scenesForStudio, s
 import { DesignSceneTabs, type DesignTabId } from '../design/scenes/DesignSceneTabs';
 import { SoundSceneTabs } from './SoundSceneTabs';
 import { findSoundTab, isSfxModel, type SoundLiveTabId, type SoundTabId } from './soundTabs';
+import { getPrivateStorageEpoch } from './swrCache';
 import { clearGuestStudioAutoSubmit, readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
 import { applyStudioUrlPrefill, clearStudioUrlPrefillParams, readStudioUrlPrefill } from './studioUrlPrefill';
 import { useCloudFeatureEnabled } from '../utils/cloudFeatures';
@@ -160,7 +161,7 @@ export function CreativeWorkspace({ destination, soundTab, studioTab, communityH
       ...reference,
       reference: { ...reference.reference, role: 'first_frame' },
     };
-    drafts.current.set(key, { ...previous, modality: 'video', prompt: previous?.prompt ?? '', references: [firstFrameRef] });
+    drafts.current.set(key, { ...previous, privateEpoch: getPrivateStorageEpoch(), modality: 'video', prompt: previous?.prompt ?? '', references: [firstFrameRef] });
     onOpenStudio(next);
   } : undefined;
   const reuseInScene = (sceneId: StudioScene['id'], nextDraft: AssetDraft, model: string | null = null) => {
