@@ -8,6 +8,7 @@ import path from 'node:path';
 import { Readable } from 'node:stream';
 import { describe, it } from 'node:test';
 import { getRequestListener } from '@hono/node-server';
+import { request } from 'undici';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import {
   InMemoryAuthCache,
@@ -422,6 +423,29 @@ describe('Write authz negative matrix and /share/game header contract', () => {
       workspaceId: wsB,
       role: 'owner',
       email: 'owner-b@example.test',
+    });
+
+    await t.test('community cards match guest reads without granting project access', async () => {
+      const id = 'community-little-prince';
+      const get = async (path: string, headers?: Record<string, string>) => {
+        const response = await request(`${base}/cloud-api/games/${path}`, { headers });
+        return { status: response.statusCode, body: await response.body.json() };
+      };
+      const card = `${id}/card`;
+      const guest = await get(card);
+      assert.equal(guest.status, 200);
+      assert.deepEqual(await get(card, ownerA.cookieHeaders), guest);
+      assert.deepEqual(await get(card, ownerA.patHeaders!), guest);
+      assert.equal((await get('missing-game/card', ownerA.cookieHeaders)).status, 404);
+      assert.equal((await get('missing-game/card', ownerA.patHeaders!)).status, 403);
+      assert.equal((await get(`${card}?templatePublicationId=${randomUUID()}`, ownerA.cookieHeaders)).status, 404);
+      assert.equal((await get(id, ownerA.cookieHeaders)).status, 404);
+
+      const dir = path.join(cloudDataDir(dataDir, ownerA), 'games', id);
+      await mkdir(dir, { recursive: true });
+      await writeFile(path.join(dir, 'game.json'), JSON.stringify({ id, title: 'My game', source: 'mine' }));
+      const ownCard = await get(card, ownerA.cookieHeaders);
+      assert.equal((ownCard.body as { title: string }).title, 'My game');
     });
 
     // Seed Owner A's game, conversation, asset, and upload ticket.

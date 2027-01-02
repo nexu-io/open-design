@@ -21,7 +21,7 @@ import { shelfGameTuning } from './gateway/cloud/shelf/game-tuning.ts';
 /** Shared Game Studio service. HTTP and MCP operate on the same projects. */
 import { gzip, inflateSync } from 'node:zlib';
 import { promisify } from 'node:util';
-import { communityGames, lookupCommunityShowcaseDetail } from './shared/community-games.ts';
+import { communityGames, getGalleryCard, lookupCommunityShowcaseDetail } from './shared/community-games.ts';
 import { gameCardUrls, gameGalleryPage, slimGameCardsForLocale } from './shared/game-gallery.ts';
 import { activePrismGameIds, cloudPrismGameCacheDir, getPrismGameRelease, isGamePublicationId, unpreparedPrismCard, withPinnedPrismGame, type PrismGameRelease } from './shared/prism-game-templates.ts';
 import {
@@ -7892,7 +7892,7 @@ export async function gameHttp(req: IncomingMessage, res: ServerResponse, url: U
         return json(200, await service.updateRemixState(id, body?.customization, body?.expectedRevision));
       }
     }
-    if (action === 'card' && !rest.length && req.method === 'GET') return json(200, await service.get(id, selectedPin, url.searchParams.get('details') === 'play'));
+    if (action === 'card' && !rest.length && req.method === 'GET') return json(200, await getGalleryCard(service, id, selectedPin, url.searchParams.get('details') === 'play'));
     if (!rest.length && action === 'mechanic' && req.method === 'GET') {
       return json(200, await getGameMechanic(await service.mechanicTemplateId(id)));
     }
