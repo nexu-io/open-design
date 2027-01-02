@@ -24,7 +24,7 @@ import {
 import { readProjectZip } from '../../shared/project-zip.ts';
 import { buildContentDisposition, getMimeType, sha256Hex } from '../studio/etag.ts';
 import { observeArchiveImport } from '../infra/archive-import-telemetry.ts';
-import { lintProjectInMemory } from '../studio/engine/lint-project.ts';
+import { runProjectLint } from '../studio/engine/lint-runner.ts';
 import { InMemoryVirtualProject, type VirtualFileRecord } from '../studio/virtual-project-store.ts';
 import {
   assertAgentProjectAccess,
@@ -182,7 +182,7 @@ async function validateZipProjectInMemory(projectTitle: string, files: ReadonlyM
 
   // Verify HTML/composition parsing works cleanly without local disk.
   archiveSignal()?.throwIfAborted();
-  await lintProjectInMemory(virtual);
+  await runProjectLint.archive(virtual, archiveSignal());
   archiveSignal()?.throwIfAborted();
 }
 

@@ -5,6 +5,7 @@ import { inspectComposition } from '../../packages/edit-core/inspect.ts';
 import type { AuthContext } from '../../src/contracts/auth.ts';
 import { createMcpDomainPorts } from '../../src/entrypoints/api.ts';
 import { preparePilotMotionOperation } from '../../src/mcp/pilot-motion-kernel.ts';
+import { runProjectLint } from '../../src/studio/engine/lint-runner.ts';
 import { lintProjectInMemory } from '../../src/studio/engine/lint-project.ts';
 import { InMemoryVirtualProject } from '../../src/studio/virtual-project-store.ts';
 
@@ -49,6 +50,20 @@ function verification(textContents: Record<string, string>, current = head, revi
 }
 
 describe('Pilot Motion verification', () => {
+  it('rejects verification when lint has no capacity', async () => {
+    const gate = Promise.withResolvers<void>();
+    const work = Array.from({ length: 5 }, () => runProjectLint(async () => {
+      await gate.promise;
+      return snapshot({ 'index.html': still });
+    }));
+    try {
+      await assert.rejects(verification({ 'index.html': still })(), { code: 'SERVICE_UNAVAILABLE' });
+    } finally {
+      gate.resolve();
+      await Promise.all(work);
+    }
+  });
+
   it('reports an actionable render blocker for a timeline assigned to the wrong global', async () => {
     const result = await verification({ 'index.html': animated(`<script>${timeline}window.__hfTimeline = tl;</script>`) })();
     assert.equal(result.ok, false);
@@ -197,6 +212,21 @@ describe('Pilot Motion verification', () => {
       assert.deepEqual(scoped.diagnostics.filter(d => d.code === 'missing_or_empty_sub_composition'),
         errors.filter(d => d.file === compositionPath));
     }
+  });
+
+  it('detects a version saved while the worker is reading the snapshot', async t => {
+    const virtual = snapshot({ 'index.html': still });
+    let current = head;
+    t.mock.method(virtual, 'readText', () => {
+      current = { ...head, currentVersionId: 'edited' };
+      return still;
+    });
+    const ports = createMcpDomainPorts({
+      workspace: { getProject: async () => current },
+      files: { loadVirtualProject: async () => virtual },
+    } as unknown as Parameters<typeof createMcpDomainPorts>[0]);
+    assert.ok(ports.projects?.lintProject);
+    await assert.rejects(ports.projects.lintProject(auth, { projectId }), { code: 'VERSION_CONFLICT' });
   });
 
   it('rejects changed revisions, version-only changes and mismatched snapshot bytes', async () => {

@@ -378,7 +378,8 @@ import {
 } from '../../gateway/cloud/pilot/models.ts';
 import { ShelfLibraryFileStore, type LibraryFileStore } from '../services/shelf-asset-store.ts';
 import { resolveQueuedCapPerWorkspace } from '../workers/media-queue-policy.ts';
-import { lintProjectInMemory } from '../studio/engine/lint-project.ts';
+import { runProjectLint } from '../studio/engine/lint-runner.ts';
+import { getProjectLint } from '../studio/engine/project-lint-cache.ts';
 import { PREVIEW_BRIDGE_ASSET_RE, PREVIEW_BRIDGE_PATH } from '../studio/engine/preview-bridge.ts';
 import { BROWSER_EXPORT_VENDOR_PATH } from '../studio/routes/preview.ts';
 import { isAssetLease, renewAssetLease, resolveAssetWorkspace } from '../auth/preview-asset-lease.ts';
@@ -2008,23 +2009,20 @@ export function createMcpDomainPorts(deps: {
   return {
     componentFiles: deps.files,
     projects: {
-      async lintProject(auth, { projectId, compositionPath: path }) {
+      async lintProject(auth, { projectId, compositionPath: path }, meta) {
         const compositionPath = path === undefined ? undefined : normalizeSafeProjectPath(path);
         if (compositionPath && !/\.html?$/i.test(compositionPath)) {
           throw new CloudError('INVALID_ARGUMENT', 'Lint an HTML composition.', { status: 400 });
         }
-        const project = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
-        const virtual = await deps.files.loadVirtualProject(auth, projectId);
-        const current = await deps.workspace.getProject(auth, projectId, { allowTrashed: true });
-        if (virtual.revision !== project.revision || current.revision !== project.revision ||
-            current.currentVersionId !== project.currentVersionId) {
-          throw new CloudError('VERSION_CONFLICT', 'The project changed during lint. Read it again.', { status: 409 });
-        }
-        const lint = await lintProjectInMemory(virtual, { compositionPath });
+        const entry = await getProjectLint(deps.files, auth, projectId, {
+          compositionPath, signal: meta?.signal,
+          getProject: () => deps.workspace.getProject(auth, projectId, { allowTrashed: true }),
+        });
+        const lint = entry.motion();
         return {
-          projectId, revision: current.revision, currentVersionId: current.currentVersionId,
+          projectId, revision: entry.revision, currentVersionId: entry.currentVersionId,
           ...(compositionPath ? { compositionPath } : {}),
-          ok: !lint.blocksRender, blocksRender: lint.blocksRender,
+          ok: !lint.blocksRender, blocksRender: lint.blocksRender, skippedLibraryFiles: lint.skippedLibraryFiles,
           errors: lint.errorCount, warnings: lint.warningCount, diagnostics: lint.diagnostics,
         };
       },
@@ -6599,6 +6597,7 @@ export interface StartApiServerOptions {
 }
 
 export async function startApiServer(options: StartApiServerOptions = {}): Promise<ApiServerHandle> {
+  runProjectLint.warm();
   const config = options.config ?? getConfig();
   let resolvedLogger: Logger | undefined = options.logger;
   const lens =

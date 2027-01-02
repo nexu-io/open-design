@@ -136,7 +136,7 @@ export function resolveVirtualPath(fromDir: string, relativeRef: string): string
 }
 
 /** Older projects sometimes stored project-relative references inside nested compositions. */
-export function resolveCompositionReference(project: VirtualProjectReader, owner: string, ref: string): string | null {
+export function resolveCompositionReference(project: Pick<VirtualProjectReader, 'exists'>, owner: string, ref: string): string | null {
   const local = resolveVirtualPath(virtualDirname(owner), ref);
   if (!local || project.exists(local)) return local;
   const legacy = resolveVirtualPath('', ref);

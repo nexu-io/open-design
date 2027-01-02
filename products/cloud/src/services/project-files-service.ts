@@ -593,7 +593,8 @@ export class ProjectFilesService {
   }
 
   /** Read a text blob via SHA-256 HotTextCache -> S3 CAS fallback + async cache warm. */
-  async readTextBlob(workspaceId: string, blobScope: BlobScope, sha256: string): Promise<string> {
+  async readTextBlob(workspaceId: string, blobScope: BlobScope, sha256: string, signal?: AbortSignal): Promise<string> {
+    signal?.throwIfAborted();
     if (this.hotTextCache && blobScope !== 'patch') {
       try {
         const cached = await this.hotTextCache.getText(sha256);
@@ -604,7 +605,8 @@ export class ProjectFilesService {
     }
 
     const key = resolveBlobStorageKey(workspaceId, blobScope, sha256);
-    const buffer = await this.storage.getObjectBuffer(key, MAX_TEXT_FILE_BYTES);
+    signal?.throwIfAborted();
+    const buffer = await this.storage.getObjectBuffer(key, MAX_TEXT_FILE_BYTES, signal);
     const content = buffer.toString('utf8');
 
     if (this.hotTextCache && blobScope !== 'patch') {
@@ -760,6 +762,7 @@ export class ProjectFilesService {
     projectId: string,
     includeText?: (path: string) => boolean,
     maxPrefetchBytes = Infinity,
+    signal?: AbortSignal,
   ): Promise<InMemoryVirtualProject> {
     const project = await loadProjectOrThrow(this.db, ctx.workspaceId, projectId, {
       allowTrashed: true,
@@ -774,7 +777,7 @@ export class ProjectFilesService {
     const loadedByBlob = new Map<string, string>();
     await Promise.all(
       [...uniqueBlobs.entries()].map(async ([cacheId, ref]) => {
-        const text = await this.readTextBlob(ctx.workspaceId, ref.blobScope, ref.sha256);
+        const text = await this.readTextBlob(ctx.workspaceId, ref.blobScope, ref.sha256, signal);
         loadedByBlob.set(cacheId, text);
       }),
     );

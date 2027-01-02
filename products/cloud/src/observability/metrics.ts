@@ -438,6 +438,14 @@ export const cspCloudflareScriptReportsTotal = new Counter({
   registers: [metricsRegistry],
 });
 
+export const projectLintDuration = new Histogram({
+  name: `${METRIC_NAME_PREFIX}project_lint_duration_seconds`,
+  help: 'Project lint including queue and load time, by outcome, text bytes and composition count.',
+  labelNames: ['outcome', 'bytes', 'scenes'] as const,
+  buckets: [0.01, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20, 30, 60],
+  registers: [metricsRegistry],
+});
+
 export const previewDocumentBytes = new Histogram({
   name: `${METRIC_NAME_PREFIX}preview_document_bytes`,
   help: 'UTF-8 bytes of compiled preview HTML before request-specific substitutions.',

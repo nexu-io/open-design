@@ -8,10 +8,55 @@ import { projectArchiveTool } from '../../shared/project-archive.ts';
 import { PREVIEW_BRIDGE_SOURCE, PREVIEW_BRIDGE_VERSION } from '../../studio/src/player/lib/previewAdapter.ts';
 import { buildProjectApiPath } from '../../studio/src/utils/projectRouting.ts';
 import { apiUrl } from '../../shared/api-paths.ts';
+import { runProjectLint } from '../../src/studio/engine/lint-runner.ts';
+import { InMemoryVirtualProject } from '../../src/studio/virtual-project-store.ts';
 import { buildProjectZip } from '../../src/services/project-archive-service.ts';
 import type { createApiFixture } from './api-integration.test.ts';
 
 export function registerArchiveOpenCases(fixture: typeof createApiFixture) {
+  it('imports every file with all lint slots occupied and reserves export validation capacity', async t => {
+    const { app } = fixture();
+    const gate = Promise.withResolvers<void>();
+    const snapshot = new InMemoryVirtualProject({
+      projectId: 'busy', projectName: '', revision: '', files: [], textContents: {},
+    });
+    const work = Array.from({ length: 5 }, () => runProjectLint(async () => {
+      await gate.promise;
+      return snapshot;
+    }));
+    try {
+      await assert.rejects(runProjectLint(async () => snapshot), { outcome: 'full' });
+      const files = new Map([
+        ['index.html', Buffer.from('<main data-composition-id="root">Hello</main>')],
+        ['scripts/app.js', Buffer.from('const x = 42;')],
+      ]);
+      const response = await app.request(apiUrl('project-archives/import'), {
+        method: 'POST', headers: { 'Content-Type': 'application/zip' }, body: new Uint8Array(buildProjectZip(files)),
+      });
+      assert.equal(response.status, 201);
+      const id = (await response.json()).imported[0].projectId;
+      for (const [path, bytes] of files) {
+        const read = await app.request(buildProjectApiPath(id, '/files/' + path));
+        assert.equal(read.status, 200);
+        assert.equal((await read.json()).content, bytes.toString());
+      }
+      const validate = runProjectLint.archive;
+      const calls = t.mock.method(runProjectLint, 'archive', (...args: Parameters<typeof validate>) => {
+        const result = validate(...args);
+        gate.resolve();
+        return result;
+      });
+      const exported = await app.request(apiUrl('project-archives/export'), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ projectIds: [id] }),
+      });
+      assert.equal(exported.status, 200);
+      assert.equal(calls.mock.callCount(), 1);
+    } finally {
+      gate.resolve();
+      await Promise.all(work);
+    }
+  });
+
   it('keeps failed imported previews scoped to their project and allows opening another copy', async () => {
     const studio = 'https://studio.test';
     const { app } = fixture({ config: { APP_PUBLIC_ORIGIN: studio, PREVIEW_PUBLIC_ORIGIN: 'https://preview.test' } });

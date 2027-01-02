@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -19,51 +18,15 @@ import {
   type StudioVariables,
 } from '../context.ts';
 import { infoInMemory, timelineInMemory } from '../engine/inspect.ts';
-import { lintProjectInMemory } from '../engine/lint-project.ts';
+import { getProjectLint } from '../engine/project-lint-cache.ts';
 import { installMotionComponent, motionComponentCards } from '../../services/motion-component-registry.ts';
-import { createWriteToken, fileContentVersion, getMimeType, hashIndexHeadMarkup } from '../etag.ts';
-import type { VirtualFileRecord } from '../virtual-project-store.ts';
+import { createWriteToken, getMimeType, hashIndexHeadMarkup } from '../etag.ts';
 
 const SAFE_VENDOR_PATH_RE = /^[a-zA-Z0-9._/@-]{1,200}$/;
 const VERSIONED_GSAP_PREFIX_RE = /^gsap@[a-zA-Z0-9._-]+\/(?:dist\/)?/;
 const SAFE_GSAP_ASSET_FILE_RE = /^[a-zA-Z0-9._-]+\.(?:js|mjs|cjs|map)$/;
-const LINT_CACHE_MAX_ENTRIES = 64;
 
 type StoredSelection = SelectionEvent & { selection?: unknown };
-
-interface CachedLintEntry {
-  readonly fingerprint: string;
-  readonly fullBody: string;
-  readonly fullEtag: string;
-  readonly findingsBody: string;
-  readonly findingsEtag: string;
-}
-
-function computeLintFingerprint(files: readonly VirtualFileRecord[]): string {
-  const sorted = [...files].sort((a, b) => a.path.localeCompare(b.path));
-  const hash = createHash('sha256');
-  for (const file of sorted) {
-    hash.update(file.path);
-    hash.update('\0');
-    hash.update(file.blobScope);
-    hash.update('\0');
-    hash.update(file.sha256);
-    hash.update('\0');
-    hash.update(String(file.sizeBytes));
-    if (file.metadata) {
-      const dur = file.metadata.durationSec;
-      const codec = file.metadata.codec;
-      if (typeof dur === 'number' || typeof codec === 'string') {
-        hash.update('\0');
-        hash.update(String(dur ?? ''));
-        hash.update(':');
-        hash.update(String(codec ?? ''));
-      }
-    }
-    hash.update('\n');
-  }
-  return hash.digest('hex');
-}
 
 function normalizeEtagValue(tag: string): string {
   const trimmed = tag.trim();
@@ -91,20 +54,6 @@ export function createStudioSystemRoutes(deps: StudioSystemRouteDeps): Hono<{ Va
 
   // In-memory latest selection mirror (per instance, updated via Redis pub/sub for multi-pod sync).
   const latestSelections = new Map<string, StoredSelection>();
-  // Bounded per-project lint result cache keyed by workspace+project and validated against file+metadata fingerprint.
-  const lintCache = new Map<string, CachedLintEntry>();
-  const inFlightLint = new Map<string, Promise<CachedLintEntry>>();
-
-  const putLintCache = (key: string, entry: CachedLintEntry): void => {
-    if (lintCache.has(key)) lintCache.delete(key);
-    lintCache.set(key, entry);
-    while (lintCache.size > LINT_CACHE_MAX_ENTRIES) {
-      const oldestKey = lintCache.keys().next().value;
-      if (!oldestKey) break;
-      lintCache.delete(oldestKey);
-    }
-  };
-
   // During a rolling update, old tabs need an explicit shared thumbnail digest. Read
   // only for those subscribers and share the immutable version's result across tabs.
   const legacyHeadDigests = new Map<string, Promise<string | undefined>>();
@@ -179,50 +128,12 @@ export function createStudioSystemRoutes(deps: StudioSystemRouteDeps): Hono<{ Va
     return null;
   };
 
-  // GET /api/projects/:id/lint — Pure in-memory lintProjectInMemory (reads blobs.metadata, zero ffprobe).
+  // GET /api/projects/:id/lint — Worker lint (reads blobs.metadata, zero ffprobe).
   // Cached by project file+metadata fingerprint with single-flight dedupe so 304 revalidations avoid re-linting.
   app.get('/api/projects/:id/lint', async (c) => {
     const auth = await getAuthContext(c, deps, { scope: 'projects:read' });
     const projectId = c.req.param('id');
-    const files = await deps.files.listFiles(auth, projectId);
-    const fingerprint = computeLintFingerprint(files);
-    const cacheKey = `${auth.workspaceId}:${projectId}`;
-
-    let entry = lintCache.get(cacheKey);
-    if (entry && entry.fingerprint === fingerprint) {
-      putLintCache(cacheKey, entry);
-    } else {
-      const flightKey = `${cacheKey}:${fingerprint}`;
-      let pending = inFlightLint.get(flightKey);
-      if (!pending) {
-        pending = (async () => {
-          const virtual = await deps.files.loadVirtualProject(auth, projectId);
-          const result = await lintProjectInMemory(virtual);
-          const fullBody = JSON.stringify(result);
-          // Keep the UI validator stable across edits that preserve the visible findings.
-          const findings = result.findings.map(({ severity, message, file, fixHint, elementId }) => ({
-            severity, message, file, fixHint, elementId,
-          }));
-          const findingsBody = JSON.stringify({ findings });
-          const computed: CachedLintEntry = {
-            fingerprint: computeLintFingerprint(virtual.listFiles()),
-            fullBody,
-            fullEtag: fileContentVersion(fullBody),
-            findingsBody,
-            findingsEtag: fileContentVersion(findingsBody),
-          };
-          putLintCache(cacheKey, computed);
-          return computed;
-        })().finally(() => {
-          if (inFlightLint.get(flightKey) === pending) {
-            inFlightLint.delete(flightKey);
-          }
-        });
-        inFlightLint.set(flightKey, pending);
-      }
-      entry = await pending;
-    }
-
+    const entry = await getProjectLint(deps.files, auth, projectId, { signal: c.req.raw.signal });
     const isFindingsView = c.req.query('view') === 'findings';
     const body = isFindingsView ? entry.findingsBody : entry.fullBody;
     const responseEtag = isFindingsView ? entry.findingsEtag : entry.fullEtag;
