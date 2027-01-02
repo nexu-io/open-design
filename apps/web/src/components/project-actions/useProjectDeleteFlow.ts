@@ -39,8 +39,7 @@ export function useProjectDeleteFlow(input: {
   const [failed, setFailed] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const accountGeneration = currentWorkspaceAccountGeneration();
-  const { history, status } = useProjectShareHistoryState(target && workspaceContext ? target.id : undefined, workspaceContext, 'delete-confirmation');
-  const shareReadStatus = target && !workspaceContext ? 'error' : status;
+  const { history, status: shareReadStatus } = useProjectShareHistoryState(target?.id, workspaceContext, 'delete-confirmation');
   const activeShareCount = history ? history.publications.filter(publication => publication.status === 'active').length : null;
 
   const request = useCallback((project: Project) => {

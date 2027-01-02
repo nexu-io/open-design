@@ -19,6 +19,22 @@ export async function withCommentFileDeletion(deletion: CommentFileDeletion | un
   else await mutate();
 }
 
+function hasLocalPublications(db: Database.Database, projectId: string, target?: PublicFileDeleteTarget): boolean {
+  const rows = db.prepare('SELECT file_path FROM public_file_publications WHERE project_id = ?')
+    .all(projectId) as Array<{ file_path: string }>;
+  return rows.some(row => matchesPublicFileDeleteTarget(row.file_path, target));
+}
+
+/** A headerless confirmation can only describe a project with no Workspace or sharing state. */
+export function canConfirmUnboundProjectDelete(db: Database.Database, projectId: string): boolean {
+  const project = getProject(db, projectId);
+  return Boolean(project
+    && !getWorkspaceProjectByProjectId(db, projectId)
+    && project.metadata?._commentFiles === undefined
+    && !hasLocalPublications(db, projectId)
+    && pendingCommentFileRetirements(db, projectId).length === 0);
+}
+
 /** Public stop precedes bytes; irreversible catalog retirement follows bytes.
  * The existing project mutation lane encloses this entire operation. A durable,
  * exact intent freezes old identities across remote failure/reopen; it is never
@@ -42,9 +58,7 @@ export function createCommentFileDeletion(input: {
     const pending = pendingCommentFileRetirements(input.db, projectId).filter(row => selected(row.fact));
     const binding = getWorkspaceProjectByProjectId(input.db, projectId);
     if (!binding?.workspaceId || !binding.createdByWorkspaceMemberId) {
-      const publication = (input.db.prepare('SELECT file_path FROM public_file_publications WHERE project_id = ?').all(projectId) as Array<{ file_path: string }>)
-        .some(row => matchesPublicFileDeleteTarget(row.file_path, target));
-      if (publication) throw new Error('PUBLIC_FILE_STOP_PENDING');
+      if (hasLocalPublications(input.db, projectId, target)) throw new Error('PUBLIC_FILE_STOP_PENDING');
       if (facts.length || pending.length) throw new Error('COMMENT_FILE_AUTHORITY_UNAVAILABLE');
       await mutate?.();
       return;

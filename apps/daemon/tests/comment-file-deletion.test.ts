@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { CommentFileMutation, CommentFileState } from '@open-design/contracts';
 import { closeDatabase, openDatabase, insertProject, ensureWorkspaceProject, deleteWorkspaceProject, updateWorkspaceProject, updateProject, getProject, insertConversation, upsertPreviewComment, listPreviewComments, getProjectPreviewComment } from '../src/db.js';
 import { ensureWorkspaceArtifactForPath, getWorkspaceArtifact } from '../src/chat-artifacts/store.js';
-import { createCommentFileDeletion } from '../src/collab/comment-file-deletion.js';
+import { canConfirmUnboundProjectDelete, createCommentFileDeletion } from '../src/collab/comment-file-deletion.js';
 import { createLocalCommentFiles } from '../src/collab/local-comment-files.js';
 import { createProjectPublicFileStop } from '../src/collab/project-public-file-stop.js';
 import { deleteProjectFile, deleteProjectFolder } from '../src/projects.js';
@@ -74,6 +74,17 @@ function fixture() {
     offline: (value: boolean) => { offline = value; if (!value) responseLost = false; },
     loseResponse: () => { loseResponse = true; } };
 }
+
+it('confirms an unbound local project only without sharing records', () => {
+  const f = fixture();
+  insertProject(f.db, { id: 'local', name: 'Local', createdAt: 1, updatedAt: 1 });
+  expect(canConfirmUnboundProjectDelete(f.db, 'local')).toBe(true);
+  expect(canConfirmUnboundProjectDelete(f.db, 'missing')).toBe(false);
+  expect(canConfirmUnboundProjectDelete(f.db, 'p')).toBe(false);
+  f.publications.set({ projectId: 'local', resourceTeamId: 'w', ownerMemberId: 'creator', filePath: 'index.html' },
+    { slug: 'existing-link', url: null, fileName: 'index.html' });
+  expect(canConfirmUnboundProjectDelete(f.db, 'local')).toBe(false);
+});
 
 it('a failed public stop preserves the original active lifetimes and stop witnesses before any retirement', async () => {
   const f = fixture();

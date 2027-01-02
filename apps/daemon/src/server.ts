@@ -283,7 +283,7 @@ import { isAbortedOperationError } from './integrations/aborted-error.js';
 import { projectResourceIdFor } from './integrations/vela-team-projects.js';
 import { normalizeCurrentFileComment, parseCommentFileState } from './collab/comment-file-facts.js';
 import { createLocalCommentFiles, prepareLocalProjectCommentFile } from './collab/local-comment-files.js';
-import { createCommentFileDeletion } from './collab/comment-file-deletion.js';
+import { canConfirmUnboundProjectDelete, createCommentFileDeletion } from './collab/comment-file-deletion.js';
 import { createCommentFilePublisher } from './collab/comment-file-publisher.js';
 import { createCommentFilePublicationCoordination } from './collab/comment-file-publication-coordination.js';
 import { runVelaCommand, velaWorkspaceCommandOptions } from './integrations/vela-command.js';
@@ -5605,6 +5605,10 @@ export async function startServer({
   const collabSyncRoutes = registerCollabSyncRoutes(app, {
     collab,
     publicFilePublicationStore,
+    canConfirmUnboundProjectDelete: projectId =>
+      !projectIsUnmaterializedSharedPlaceholder(projectId)
+      && !revokedTeamProjectMirrors.has(projectId)
+      && canConfirmUnboundProjectDelete(db, projectId),
     // Recording a publication and queueing its existing comments for backfill
     // is ONE transaction. Without this the route falls back to a bare
     // `publicationStore.set`, which records the share and silently drops the
