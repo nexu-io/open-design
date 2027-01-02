@@ -4,7 +4,6 @@ import type {
   ScenarioCommand,
   ScenarioRun,
   ScenarioStepState,
-  SocialPost,
   StepIteration,
 } from '../../../shared/scenario-runs';
 import type {
@@ -14,41 +13,10 @@ import type {
   ScenarioStepDefinition,
   ScenarioWorkspaceMode,
 } from '../../../shared/scenarios';
-import type { StudioProduct } from './productLibrary';
 import type { useToast } from '../hooks/useToast';
 import type { StudioDestination } from '../motion/creativeStudios';
 
-export type BriefEdit = {
-  values: Record<string, string | string[]>;
-  base: Partial<ScenarioRun['brief']>;
-  versionBase?: Partial<ScenarioRun['brief']>;
-  retry?: { requestId: string; values: ScenarioRun['brief']; base: ScenarioRun['brief']; activeIterationId?: string | null };
-  restore?: { id: string; revision: number };
-  unanswered?: { revision: number; values: ScenarioRun['brief'] };
-  conflict?: Error;
-  pending?: Promise<string | undefined>;
-};
-
-export type StepEdits = {
-  script?: string;
-  prompt?: string;
-  quickPrompt?: string;
-  posts?: SocialPost[];
-  title?: string;
-  requirements?: string;
-};
-
-export type ScenarioEdits = {
-  brief: BriefEdit;
-  product?: StudioProduct;
-  steps: Record<string, StepEdits>;
-  labels: Map<string, string>;
-};
-
 export type ScenarioRunApi = {
-  edits?: ScenarioEdits;
-  run?: ScenarioRun | null;
-  draftRunId?: string;
   ensureRun(): Promise<ScenarioRun>;
   mutate<T = { run: ScenarioRun }>(intent: string, command: ScenarioCommand, args: Record<string, unknown>): Promise<T>;
   refresh(options?: { throwOnError?: boolean }): Promise<void>;

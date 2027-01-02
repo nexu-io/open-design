@@ -1,5 +1,5 @@
 import { captureChatResponseScope } from '../utils/chatResponseScope';
-import { subscribePrivateStorageInvalidation } from '../motion/swrCache';
+import { isVerifyingPrivateOwner, subscribePrivateStorageInvalidation } from '../motion/swrCache';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type CSSProperties } from 'react';
 import { Button } from 'open-design-ui/button';
 import { Input } from 'open-design-ui/input';
@@ -10,11 +10,10 @@ import { FieldInput } from '../components/ui/FormField';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem } from '../components/ui/Menu';
 import type { useToast } from '../hooks/useToast';
 import { captureChatSubmission } from '../motion/chatOwner';
-import { captureGenerationScope } from '../motion/generationOwner';
+import { captureScenarioUpload } from './scenarioUpload';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { useUnsentContent } from '../motion/unsentContent';
-import { uploadLibraryAsset } from '../motion/assetClient';
 import { prepareReferenceImage, ReferenceImageError } from '../motion/compressReferenceImage';
 import { assetUploadMessage, recordAssetUploadFailure, type AssetUploadSummary } from '../i18n/assetUploadMessages';
 import { mediaEditorDestination, type StudioDestination } from '../motion/creativeStudios';
@@ -42,7 +41,6 @@ import { consumeAdsStudioSeed, peekAdsStudioSeed, readRunVisualSeed, readSavedOu
 import { reportAdsClick, reportAdsReferenceUpload } from './adsTracking';
 import { handleAdsMonetizationError, resolveScenarioMonetizationStudioId } from './adsMonetization';
 import { parsePastedStoreData } from './scenarioClient';
-import { useBriefAutosave } from './useBriefAutosave';
 import { restoredStudioStyle, needsProductDraft } from './studioBriefState';
 import { hasPendingVideoDeliverable, hasScenarioLaunchInput, resolvePendingUrlBeforeLaunch } from './scenarioLaunch';
 import { isAgentTaskActive, readAgentTask, useScenarioAgentTask, type AgentTask } from './useScenarioAgentTask';
@@ -54,6 +52,7 @@ import {
 import { AdsEditorialBlueprint } from './AdsEditorialBlueprint';
 import {
   agentTaskMessages,
+  AUTOSAVE_DELAY_MS,
   briefText,
   formatZipBytes,
   groupScenarioRealOutputs,
@@ -87,7 +86,7 @@ export type ScenarioStudioViewProps = {
   onOpenAgentChat?(chatId: string): void;
   onExportBundle(options?: PoolExportOptions): Promise<ScenarioBundleReceipt | null>;
   onDownloadBundle?(): Promise<void>; exportState?: ScenarioStudioExportState | null; exportingBundle: boolean;
-  agentUnavailableReason?: string | null; onCreateProductDraft?(brief: Record<string, string>, product?: StudioProduct): Promise<ScenarioRun>;
+  agentUnavailableReason?: string | null; onCreateProductDraft?(brief: Record<string, string>): Promise<ScenarioRun>;
   onSwitchToManual?: () => void; onOpenStepInManual?: (stepId: string) => void;
   onRetryStep?(stepId: string, iteration: StepIteration | null): Promise<void>;
   outputsFocusSignal?: number;
@@ -167,14 +166,10 @@ export function ScenarioStudioView({
   useLibraryProduct(usesProduct ? briefText(run?.brief, 'productName') : '', match => setProduct(current => current ?? match));
 
   const fieldIds = useMemo(() => scenario.briefFields.map(field => field.id), [scenario]);
-  const { edit, failed, flushBrief, scheduleAutosave } = useBriefAutosave(scenario.briefFields, api);
-  const [values, setValues] = useState<Record<string, string>>(() => {
-    const initial = { ...run?.brief, ...edit.values };
-    return Object.fromEntries(fieldIds.map(id => [id, briefText(initial, id)]));
-  });
+  const [values, setValues] = useState<Record<string, string>>(() => Object.fromEntries(fieldIds.map(id => [id, briefText(run?.brief, id)])));
   const selectedStyleOption = restoredStudioStyle(studio.styleOptions, values);
   const selectedStyleId = selectedStyleOption?.id;
-  const [quickUrl, setQuickUrl] = useState(values.pageUrl ?? '');
+  const [quickUrl, setQuickUrl] = useState(() => briefText(run?.brief, 'pageUrl'));
 
   // Ads Studio State: Brand accent, Format Filter & Real Output Preview
   const brandAccent = BRAND_PRESET_PALETTES.find(palette => palette.en === values.brandTone)?.primary ?? BRAND_PRESET_PALETTES[0].primary;
@@ -196,12 +191,15 @@ export function ScenarioStudioView({
   const [changingSource, setChangingSource] = useState(false);
   const [showPasteHelper, setShowPasteHelper] = useState(false);
   const [pastedStoreRaw, setPastedStoreRaw] = useState('');
+  const [saveState, setSaveState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [urlError, setUrlError] = useState('');
   const urlEdited = useRef(false);
   const rawUrlRef = useRef(quickUrl);
   rawUrlRef.current = quickUrl;
   const pendingProduct = useRef<StudioProduct | null>(null);
+  const dirty = useRef(new Set<string>());
   const latest = useRef(values);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [making, setMaking] = useState(false);
   const [handedOffAt, setHandedOffAt] = useState<number | null>(null);
   const agent = useScenarioAgentTask(run?.id ?? null, api.refresh, { tailRefresh: hasPendingVideoDeliverable(deliverables, run, poolItems) });
@@ -209,7 +207,7 @@ export function ScenarioStudioView({
   const [uploading, setUploading] = useState(false);
   useUnsentContent(() => uploading || (pendingSource !== null && pendingSource.productSource !== 'sample') || Boolean(pastedStoreRaw.trim())
     || (urlEdited.current && quickUrl.trim() !== (values.pageUrl ?? ''))
-    || Object.keys(edit.values).some(id => latest.current[id]?.trim() !== briefText(run?.brief, id).trim()));
+    || [...dirty.current].some(id => latest.current[id]?.trim() !== briefText(run?.brief, id).trim()));
 
   const fileInput = useRef<HTMLInputElement>(null);
   const [toggling, setToggling] = useState<string | null>(null);
@@ -383,7 +381,7 @@ export function ScenarioStudioView({
     const previous = runIdRef.current;
     runIdRef.current = run?.id ?? null;
     if (!run || previous === run.id) return;
-    if (!previous && Object.keys(edit.values).length) return;
+    if (!previous && dirty.current.size) return;
     setShowReferenceBoard(false);
     setLightboxCard(null);
     setQuickUrl(briefText(run.brief, 'pageUrl'));
@@ -396,8 +394,11 @@ export function ScenarioStudioView({
     setShowPasteHelper(false);
     setPastedStoreRaw('');
     setUrlError('');
+    setSaveState('saved');
     if (!peekAdsStudioSeed(scenario.id)?.isGameSeed) setSeedNotice(null);
     setVisualSeed(readRunVisualSeed(run.id));
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    dirty.current.clear();
     const reset = Object.fromEntries(fieldIds.map(id => [id, briefText(run.brief, id)]));
     latest.current = reset;
     setValues(reset);
@@ -409,7 +410,7 @@ export function ScenarioStudioView({
   useEffect(() => {
     setValues(previous => {
       const next = { ...previous };
-      for (const id of fieldIds) if (!(id in edit.values)) next[id] = briefText(run?.brief, id);
+      for (const id of fieldIds) if (!dirty.current.has(id)) next[id] = briefText(run?.brief, id);
       latest.current = next;
       return next;
     });
@@ -417,11 +418,35 @@ export function ScenarioStudioView({
 
   const runBrief = run?.brief;
   useEffect(() => {
-    if (!urlEdited.current && !('pageUrl' in edit.values)) setQuickUrl(briefText(runBrief, 'pageUrl'));
+    if (!urlEdited.current && !dirty.current.has('pageUrl')) setQuickUrl(briefText(runBrief, 'pageUrl'));
     if ((runBrief?.pageUrl || runBrief?.commerceGoal) && runBrief.productSource !== 'sample') setShowReferenceBoard(false);
   }, [runBrief]);
 
-  const flush = useCallback((explicit = false) => flushBrief(explicit).then(() => true, () => false), [flushBrief]);
+  const pendingSave = useRef<Promise<boolean> | null>(null);
+  const flush = useCallback((): Promise<boolean> => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (pendingSave.current) return pendingSave.current.then(ok => (ok && dirty.current.size ? flushRef.current() : ok));
+    if (!dirty.current.size) return Promise.resolve(true);
+    const save = async () => {
+      try {
+        while (dirty.current.size) {
+          const patch = Object.fromEntries([...dirty.current].map(id => [id, latest.current[id] ?? '']));
+          await api.mutate('studio-brief', 'update_brief', { brief: patch });
+          for (const id of Object.keys(patch)) if (latest.current[id] === patch[id]) dirty.current.delete(id);
+        }
+        setSaveState('saved');
+        return true;
+      } catch {
+        setSaveState('error');
+        return false;
+      }
+    };
+    pendingSave.current = save().finally(() => { pendingSave.current = null; });
+    return pendingSave.current;
+  }, [api]);
+
+  const flushRef = useRef(flush);
+  flushRef.current = flush;
   useEffect(() => {
     onRegisterFlush?.(async () => {
       if (urlEdited.current && rawUrlRef.current.trim() !== (latest.current.pageUrl ?? '')) {
@@ -429,27 +454,38 @@ export function ScenarioStudioView({
         return false;
       }
       const synced = await productSyncRef.current();
-      return synced && flush();
+      return synced && flushRef.current();
     });
     return () => onRegisterFlush?.(null);
-  }, [flush, onRegisterFlush, t, toast]);
+  }, [onRegisterFlush, t, toast]);
+  useEffect(() => {
+    if (dirty.current.size) timer.current = setTimeout(() => void flushRef.current(), AUTOSAVE_DELAY_MS);
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+      if (dirty.current.size && !isVerifyingPrivateOwner()) void flushRef.current();
+    };
+  }, []);
 
   const update = (patch: Record<string, string>) => {
-    scheduleAutosave(Object.fromEntries(Object.entries(patch).filter(([id]) => briefFieldIds.has(id))));
+    setSaveState('saving');
+    for (const id of Object.keys(patch)) {
+      if (briefFieldIds.has(id)) dirty.current.add(id);
+    }
     const next = { ...latest.current, ...patch };
     latest.current = next;
     setValues(next);
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(), AUTOSAVE_DELAY_MS);
   };
 
-  const { refresh } = api;
   useEffect(() => {
     if (handedOffAt === null) return;
     const id = setInterval(() => {
       if (Date.now() - handedOffAt > HANDOFF_POLL_LIMIT_MS) { clearInterval(id); return; }
-      void refresh().catch(() => {});
+      void api.refresh().catch(() => {});
     }, HANDOFF_POLL_MS);
     return () => clearInterval(id);
-  }, [refresh, handedOffAt]);
+  }, [api, handedOffAt]);
 
   const agentWorking = agent.working;
 
@@ -527,15 +563,6 @@ export function ScenarioStudioView({
     }
   };
 
-  // The view unmounts between creating a run and receiving its route.
-  useEffect(() => {
-    if (!api.edits?.product) return;
-    const next = api.edits.product;
-    delete api.edits.product;
-    setProduct(next);
-    productSync.current = syncProductPhotos(next);
-  }, [api.edits]);
-
   const applyFirstPreset = () => {
     const preset = presets[0];
     if (!preset) return;
@@ -568,8 +595,13 @@ export function ScenarioStudioView({
       setChangingSource(true);
       try {
         if (!(await productSyncRef.current()) || !(await flush())) return;
-        if (pendingProduct.current) await onCreateProductDraft(patch, pendingProduct.current);
-        else await onCreateProductDraft(patch);
+        await onCreateProductDraft(patch);
+        const nextProduct = pendingProduct.current;
+        setProduct(nextProduct);
+        if (nextProduct) {
+          productSync.current = syncProductPhotos(nextProduct);
+          await productSync.current;
+        }
         setVisualSeed(null);
         setSeedNotice(null);
         setPendingSource(null);
@@ -878,8 +910,7 @@ export function ScenarioStudioView({
 
   const uploadFiles = async (files: File[]) => {
     if (!files.length) return;
-    const submission = captureChatSubmission();
-    const scope = captureGenerationScope(submission);
+    const scope = captureScenarioUpload();
     setUploading(true);
     try {
       await api.ensureRun();
@@ -905,8 +936,8 @@ export function ScenarioStudioView({
           }
         }
         try {
-          if (!scope.isCurrent()) return;
-          const asset = await uploadLibraryAsset(ready, { submission });
+          const asset = await scope.upload(ready);
+          if (!asset) return;
           uploadSummary.uploaded += 1;
           items.push({
             ref: { type: 'asset', assetId: asset.id, versionId: asset.currentVersionId },
@@ -2460,11 +2491,11 @@ export function ScenarioStudioView({
                 </div>
               )}
 
-              {failed && (
+              {saveState === 'error' && (
                 <div className="om-ads-save-pill om-ads-save-pill--rail" role="status" aria-live="polite" data-brief-save="error">
                   <i className="om-ads-save-dot" aria-hidden="true" />
                   <span>{isZh ? '草稿保存失败，尚未保存的修改仍保留在此页' : 'Draft save failed. Unsaved edits remain on this page.'}</span>
-                  <Button variant="plain" size="sm" onClick={() => void flush(true)}>{t('Retry')}</Button>
+                  <Button variant="plain" size="sm" onClick={() => void flush()}>{t('Retry')}</Button>
                 </div>
               )}
               {pendingSource && (

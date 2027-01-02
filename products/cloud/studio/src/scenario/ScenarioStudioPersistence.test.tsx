@@ -11,7 +11,6 @@ import type { ScenarioRunApi } from './stepContract';
 import { clearAdsStudioSeed, saveRunVisualSeed, setAdsStudioSeed } from './adsStudioSeed';
 import { parseQuickProductUrl } from './studioShowcaseData';
 import { restoredStudioStyle } from './studioBriefState';
-import { saveProduct, type StudioProduct } from './productLibrary';
 import { scenarioStudio } from './scenarioStudios';
 
 vi.mock('./adsTracking', () => ({ reportAdsClick: vi.fn(), reportAdsReferenceUpload: vi.fn() }));
@@ -154,33 +153,6 @@ describe('Studio source and style persistence', () => {
     expect(safeSessionStorage()?.getItem('om-ads-run-visual:run-a')).toContain('Old sample');
     expect(safeSessionStorage()?.getItem('om-ads-run-visual:run-new')).toBeNull();
     expect(host.querySelector('.om-ads-grid')).toBeNull();
-  });
-  it('adds replacement photos using the new product draft’s pool', async () => {
-    const original = fixture('original', { productName: 'Original' });
-    run = original;
-    const oldPool = vi.fn(async () => []);
-    const newPool = vi.fn(async () => []);
-    saveProduct({ id: 'replacement', name: 'Replacement', description: '', url: '', createdAt: 1,
-      images: [{ assetId: 'a', versionId: 'v', name: 'Photo' }] });
-    function show(current: ScenarioRun, add: typeof oldPool, product?: StudioProduct) {
-      const edits = { brief: { values: {}, base: {} }, product, steps: {}, labels: new Map() };
-      root.render(<I18nProvider initialLocale="en"><ScenarioStudioView scenario={scenario} run={current}
-        api={{ ...api, edits, ensureRun: async () => current }} toast={toast} poolItems={[]}
-        onAddPoolItems={add} onRemovePoolItem={remove} onCreateProductDraft={createDraft}
-        onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn()} onCopyAgentPrompt={vi.fn()}
-        onExportBundle={vi.fn()} exportingBundle={false} onOpenMcp={vi.fn()} /></I18nProvider>);
-    }
-    createDraft.mockImplementationOnce(async (brief, product) => {
-      const created = fixture('replacement', brief);
-      show(created, newPool, product);
-      return created;
-    });
-    await act(async () => show(original, oldPool));
-    await act(async () => host.querySelector<HTMLButtonElement>('[data-product-state=empty]')!.click());
-    await act(async () => document.querySelector<HTMLButtonElement>('[data-product-item=replacement]')!.click());
-    await click('Keep old draft & create new');
-    expect(oldPool).not.toHaveBeenCalled();
-    expect(newPool).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ label: 'Replacement · Photo' })]);
   });
   it('retains the old draft when the actual backend rejects new fields and shows the error', async () => {
     run = fixture('run-a', { productName: 'Retain me', salePrice: '$79' }); const old = structuredClone(run);

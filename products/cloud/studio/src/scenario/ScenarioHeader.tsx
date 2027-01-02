@@ -9,6 +9,7 @@ import type { PoolItem, ScenarioRun, ScenarioRunSummary } from '../../../shared/
 import { buildScenarioRunProgress, type ScenarioLifecycleStatus } from '../../../shared/scenario-delivery';
 import { FieldInput } from '../components/ui/FormField';
 import { Menu, MenuGroup, MenuGroupLabel, MenuItem, MenuSeparator } from '../components/ui/Menu';
+import { isVerifyingPrivateOwner } from '../motion/swrCache';
 import { useI18n } from '../i18n/I18n';
 import { RemixIcon } from '../icons/RemixIcons';
 import { PoolItemPreviewDialog, PoolThumb } from './PoolItemPreview';
@@ -128,6 +129,7 @@ export function ScenarioHeader({
       skipBlurCommitRef.current = false;
       return;
     }
+    if (isVerifyingPrivateOwner()) return;
     const trimmed = draftTitle.trim();
     setRenaming(false);
     if (!run || !trimmed || trimmed === run.title) return;

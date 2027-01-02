@@ -8,10 +8,13 @@ import {
   type ScenarioId,
   type ScenarioStepDefinition,
 } from '../../../shared/scenarios';
-import type { IterationOutput, ScenarioCommand, ScenarioRun, ScenarioStepState } from '../../../shared/scenario-runs';
+import type {
+  ScenarioCommand,
+  ScenarioRun,
+  ScenarioStepState,
+} from '../../../shared/scenario-runs';
 import { ScenarioApiError, scenarioClient, scenarioRequest } from './scenarioClient';
-import { briefChanges, lostResponse, sameValue } from './useBriefAutosave';
-import type { BriefSaveRef, ScenarioEdits, ScenarioRunApi } from './stepContract';
+import type { BriefSaveRef, ScenarioRunApi } from './stepContract';
 import type { useToast } from '../hooks/useToast';
 
 const FOURTEEN_DAYS_MS = 14 * 24 * 60 * 60 * 1000;
@@ -24,12 +27,6 @@ const COMMANDS_WITHOUT_REVISION = new Set<ScenarioCommand>([
   'create',
   'sync',
   'export',
-]);
-
-// These commands create records, versions, jobs or bundles.
-const RETAIN_REQUEST = new Set<ScenarioCommand>([
-  'create', 'add_pool', 'add_iteration', 'generate', 'create_page', 'embed_image',
-  'link_design', 'create_motion', 'link_motion', 'export',
 ]);
 
 export function makeScenarioRequestId(prefix = 'sc'): string {
@@ -88,8 +85,6 @@ export type UseScenarioRunOptions = {
   resumeLatest?: boolean;
 };
 
-type NewRunOptions = { brief?: Record<string, string>; product?: ScenarioEdits['product'] };
-
 export type UseScenarioRunResult = ScenarioRunApi & {
   scenario: ScenarioDefinition;
   run: ScenarioRun | null;
@@ -97,238 +92,17 @@ export type UseScenarioRunResult = ScenarioRunApi & {
   deferred: boolean;
   error: string | null;
   pendingJobs: number;
-  isSelected: () => boolean;
-  startNewRun: (options?: NewRunOptions) => Promise<ScenarioRun>;
+  startNewRun: (options?: { brief?: Record<string, string> }) => Promise<ScenarioRun>;
   reload: () => void;
 };
-
-type PendingRequest = {
-  requestId: string;
-  revision?: number;
-  pageTitle?: string;
-  command: ScenarioCommand;
-  stepIds: string[];
-  pending?: Promise<unknown>;
-};
-
-type RequestScope = {
-  scenarioId: ScenarioId;
-  runId: string | null;
-  run: ScenarioRun | null;
-  edits: ScenarioEdits;
-  requests: Map<string, PendingRequest>;
-  busy: Map<string, number>;
-  refreshing?: Promise<void>;
-  creating?: Promise<ScenarioRun>;
-  starting?: Promise<ScenarioRun>;
-  draftRunId?: string;
-};
-
-function createDraft(scenario: ScenarioDefinition, runId: string | null): RequestScope {
-  const steps = Object.fromEntries(scenario.steps.map(step => [step.id, {}]));
-  return {
-    scenarioId: scenario.id, runId, run: null, requests: new Map(), busy: new Map(),
-    edits: { brief: { values: {}, base: {} }, steps, labels: new Map() },
-  };
-}
-
-function editorState(draft: RequestScope) {
-  return { draft, run: draft.run, busy: new Set(draft.busy.keys()) };
-}
 
 function stableArgsSignature(command: ScenarioCommand, args: Record<string, unknown>): string {
   const filtered: Record<string, unknown> = {};
   for (const key of Object.keys(args).sort()) {
-    if (key === 'runId' || key === 'requestId') continue;
+    if (key === 'runId' || key === 'expectedRevision' || key === 'requestId') continue;
     filtered[key] = args[key];
   }
   return `${command}:${JSON.stringify(filtered)}`;
-}
-
-function createsProject(command: ScenarioCommand) {
-  return command === 'create_page' || command === 'create_motion';
-}
-
-function superseded(request: PendingRequest, previous: ScenarioRun | null, next: ScenarioRun) {
-  // A later version can replace a save, but cannot undo a paid job.
-  if (request.command === 'generate') return false;
-  // A poll can activate a job while the new project is still being linked.
-  if (request.pending && createsProject(request.command)) return false;
-  if (request.revision === undefined) return false;
-  if (!RETAIN_REQUEST.has(request.command)) return true;
-  if (request.command === 'export') return request.revision < next.revision;
-  // Compare each snapshot so even a temporary promotion retires a saved version.
-  return request.stepIds.some(id => {
-    const before = previous?.steps[id];
-    const after = next.steps[id];
-    if (!before || !after) return false;
-    const count = before.iterations.length;
-    if (before.iterations.some((item, index) => item.id !== after.iterations[index]?.id)) return true;
-    if (after.iterations.length === count) return before.activeIterationId !== after.activeIterationId;
-    const added = after.iterations[count];
-    return after.iterations.length !== count + 1 || added.requestId !== request.requestId || after.activeIterationId !== added.id;
-  });
-}
-
-function confirmedGeneration(run: ScenarioRun | null | undefined, request: PendingRequest) {
-  const iteration = run?.steps[request.stepIds[0]]?.iterations.find(item => item.requestId === request.requestId);
-  if (iteration?.job) return { run, iteration, job: { ...iteration.job, id: iteration.job.jobId } };
-}
-
-function matchesBrief(run: ScenarioRun, values: ScenarioRun['brief']) {
-  return Object.entries(values).every(([id, value]) => sameValue(run.brief[id], value));
-}
-
-async function sendCommand<T>(
-  draft: RequestScope,
-  intent: string,
-  command: ScenarioCommand,
-  args: Record<string, unknown>,
-  readCurrent?: () => Promise<void>,
-): Promise<T> {
-  const edit = draft.edits.brief;
-  const versionBase = edit.versionBase;
-  const iteration = command === 'add_iteration' ? args.iteration as { outputs?: IterationOutput[] } : undefined;
-  const brief = iteration?.outputs?.find(output => output.type === 'brief');
-  if (brief && iteration && draft.run) {
-    const lost = edit.retry;
-    if (lost) await readCurrent?.();
-    const run = draft.run;
-    const step = run.steps[String(args.stepId)];
-    const saved = lost && step.iterations.find(item => item.requestId === lost.requestId);
-    if (saved) {
-      if (edit.retry === lost) {
-        edit.retry = undefined;
-        edit.versionBase = undefined;
-      }
-      return { run, iteration: saved } as T;
-    }
-    // New input can retire this retry while the read is in flight.
-    if (lost && edit.retry !== lost) throw new ScenarioApiError('SCENARIO_CONFLICT', 'Brief changed elsewhere');
-    // Autosave had confirmed these fields before the version was sent. Any later change is another editor's.
-    if (lost && (step.activeIterationId !== lost.activeIterationId || Object.entries(lost.values).some(([id, value]) =>
-      !sameValue(run.brief[id], lost.base[id]) && !sameValue(run.brief[id], value)))) {
-      // The local text stays visible. Another click then saves it over what this conflict reported.
-      edit.retry = { ...lost, base: run.brief, activeIterationId: step.activeIterationId };
-      throw new ScenarioApiError('SCENARIO_CONFLICT', 'Brief changed elsewhere');
-    }
-    // A retry owns only edited fields. A fresh snapshot also includes form defaults.
-    const values = lost
-      ? { ...run.brief, ...lost.values }
-      : { ...brief.values, ...run.brief };
-    const outputs = iteration.outputs?.map(output => output === brief ? { ...brief, values } : output);
-    args = { ...args, iteration: { ...iteration, outputs } };
-  }
-  const confirmed = draft.run;
-  const revision = confirmed?.revision ?? 0;
-  const retain = RETAIN_REQUEST.has(command);
-  const providedId = retain && typeof args.requestId === 'string' ? args.requestId : undefined;
-  // Brief retries reconcile the submitted fields against the latest run.
-  const key = providedId || command === 'update_brief' ? null : JSON.stringify([intent, stableArgsSignature(command, args)]);
-  const retry = key ? draft.requests.get(key) : undefined;
-  // Reopening a step can submit the same save before its first response arrives.
-  if (retry?.pending) return retry.pending as Promise<T>;
-  const request: PendingRequest = retry ?? {
-    requestId: providedId ?? makeScenarioRequestId(command === 'create' ? intent : 'mut'),
-    command,
-    stepIds: typeof args.stepId === 'string' ? [args.stepId]
-      : args.recordIteration && Array.isArray(args.items) ? args.items.flatMap(item => item.stepId ?? item.ref?.stepId ?? []) : [],
-  };
-  request.revision ??= revision;
-  if (command === 'create_page' && !args.title && draft.run) {
-    // Design checks the original title on replay, even if the workflow was renamed.
-    const step = findScenario(draft.scenarioId)?.steps.find(item => item.id === args.stepId);
-    if (step) request.pageTitle ??= `${draft.run.title} · ${step.title}`.slice(0, 120);
-    args = { ...args, title: request.pageTitle };
-  }
-  if (key) draft.requests.set(key, request);
-  const forget = () => {
-    if (key && draft.requests.get(key) === request) draft.requests.delete(key);
-  };
-  async function submit(): Promise<T> {
-    if (retry && command === 'generate') {
-      const confirmed = confirmedGeneration(draft.run, request);
-      if (confirmed) return confirmed as T;
-    }
-    const result = await scenarioRequest<T>(command, {
-      ...args, requestId: request.requestId,
-      ...(!COMMANDS_WITHOUT_REVISION.has(command) && { expectedRevision: request.revision }),
-    }).catch(error => {
-      // A failed follow-up read says nothing about whether the write was accepted.
-      if (error instanceof ScenarioApiError) {
-        // The project may already exist when linking fails the revision check.
-        if (createsProject(command) && error.code === 'SCENARIO_CONFLICT') {
-          request.revision = undefined;
-          throw error;
-        }
-        const rejected = error.code === 'SCENARIO_CONFLICT' || error.code === 'INVALID_ARGUMENT';
-        if (error.applied === false || (error.applied === undefined && (error.status ?? 0) < 500 && rejected)) forget();
-      }
-      throw error;
-    });
-    if (result == null) throw new TypeError('Incomplete workflow response');
-    // A receipt contains the run at commit time. Check the live run before
-    // acknowledging a replay, even if no focus refresh followed a remote edit.
-    const receipt = result as { run?: ScenarioRun; iteration?: { id: string }; poolItemIds?: string[] };
-    if (command === 'generate') {
-      if (retry) await readCurrent?.();
-      const confirmed = confirmedGeneration(draft.run, request)
-        ?? (receipt.run?.id === draft.run?.id && confirmedGeneration(receipt.run, request));
-      if (!confirmed) throw new TypeError('Incomplete workflow response');
-      return confirmed as T;
-    }
-    if (retry && key && readCurrent && (receipt.iteration || receipt.poolItemIds)) {
-      await readCurrent();
-      const removed = receipt.poolItemIds?.some(id => !draft.run?.pool.some(item => item.id === id));
-      if (removed || draft.requests.get(key) !== request) {
-        forget();
-        return sendCommand<T>(draft, intent, command, args);
-      }
-      return { ...result, run: draft.run };
-    }
-    // A newer snapshot can overtake even the first response.
-    if (receipt.iteration && draft.run && receipt.run && draft.run.revision > receipt.run.revision
-      && draft.run.steps[request.stepIds[0]]?.activeIterationId !== receipt.iteration.id) {
-      forget();
-      throw new ScenarioApiError('SCENARIO_CONFLICT', 'Active version changed elsewhere');
-    }
-    return result;
-  }
-
-  try {
-    const pending = submit();
-    request.pending = pending;
-    const result = await pending;
-    // Only a write sent against the click revision can advance a waiting Restore.
-    if (intent === 'brief-autosave' && edit.restore?.revision === revision) edit.restore.revision++;
-    if (brief && edit.versionBase === versionBase) {
-      edit.retry = undefined;
-      edit.versionBase = undefined;
-    }
-    forget();
-    return result;
-  } catch (error) {
-    if (brief && lostResponse(error)) {
-      forget();
-      if (edit.versionBase === versionBase) {
-        // Only fields edited here belong to the retry, even though a version stores the full form.
-        const values = briefChanges({ ...brief.values, ...versionBase }, brief.values);
-        edit.retry = {
-          requestId: request.requestId, values, base: confirmed?.brief ?? {},
-          activeIterationId: confirmed?.steps[String(args.stepId)].activeIterationId,
-        };
-      }
-    }
-    if (intent === 'brief-autosave' && args.brief && lostResponse(error)) {
-      const values = args.brief as ScenarioRun['brief'];
-      // This write may follow a previous autosave confirmed by a refresh.
-      for (const id of Object.keys(values)) edit.base[id] = confirmed?.brief[id];
-      edit.unanswered = { revision, values };
-    }
-    throw error;
-  } finally {
-    request.pending = undefined;
-  }
 }
 
 export function useScenarioRun({
@@ -348,39 +122,31 @@ export function useScenarioRun({
     [scenarioId],
   );
 
+  const [run, setRunState] = useState<ScenarioRun | null>(null);
   const [loading, setLoading] = useState(Boolean(runId) || resumeLatest);
   const [deferred, setDeferred] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<ReadonlySet<string>>(() => new Set());
   const [reloadToken, setReloadToken] = useState(0);
 
-  // Writers capture this editor's target. Navigation only changes which target is displayed.
-  const draftFor = useMemo(() => {
-    const drafts = new Map<string, RequestScope>();
-    return (id: string | null, created?: RequestScope) => {
-      if (!id) return createDraft(scenario, null);
-      const target = drafts.get(id) ?? created ?? createDraft(scenario, id);
-      drafts.set(id, target);
-      return target;
-    };
-  }, [scenario]);
-  const [{ draft, run, busy }, setEditor] = useState(() => editorState(draftFor(runId)));
-  const requestScope = useRef(draft);
-  const selectDraft = useCallback((id: string | null) => {
-    const next = draftFor(id);
-    requestScope.current = next;
-    setEditor(editorState(next));
-    return next;
-  }, [draftFor]);
+  const runRef = useRef<ScenarioRun | null>(null);
   const mountedRef = useRef(true);
   // Guest sign-in can keep the editor, but a queued write still belongs to its original session.
   const ownerEpoch = useRef(getPrivateAccountLeaveEpoch());
   const storageEpoch = getPrivateStorageEpoch();
+  const isCurrentOwner = useCallback(() =>
+    ownerEpoch.current === getPrivateAccountLeaveEpoch() && isCurrentPrivateStorageEpoch(storageEpoch), [storageEpoch]);
   const assertOwner = useCallback(() => {
-    if (ownerEpoch.current !== getPrivateAccountLeaveEpoch() || !isCurrentPrivateStorageEpoch(storageEpoch)) {
-      throw new DOMException('The active workspace changed.', 'AbortError');
-    }
-  }, [storageEpoch]);
-  const loadedRef = useRef<string | null>(null);
+    if (!isCurrentOwner()) throw new DOMException('The active workspace changed.', 'AbortError');
+  }, [isCurrentOwner]);
+  const ensurePromiseRef = useRef<Promise<ScenarioRun> | null>(null);
+  const newRunPromiseRef = useRef<Promise<ScenarioRun> | null>(null);
+  const createRequestIdRef = useRef<string>(makeScenarioRequestId('create'));
+  const intentRequestsRef = useRef<Map<string, { requestId: string; signature: string }>>(new Map());
+  const busyCountsRef = useRef<Map<string, number>>(new Map());
+  const syncInFlightRef = useRef(false);
+  const refreshPromiseRef = useRef<Promise<void> | null>(null);
+
   const onRunCreatedRef = useRef(onRunCreated);
   onRunCreatedRef.current = onRunCreated;
   const onToastRef = useRef(onToast);
@@ -390,7 +156,7 @@ export function useScenarioRun({
   const tRef = useRef(t);
   tRef.current = t;
 
-  // Activity hides a live editor during verification. Only an actual unmount retires navigation.
+  // Activity disconnects passive effects during verification, but the editor still owns pending results.
   useInsertionEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -398,16 +164,9 @@ export function useScenarioRun({
     };
   }, []);
 
-  const applyRun = useCallback((target: RequestScope, next: ScenarioRun, detectNewPool = false) => {
-    const prev = target.run;
-    if (prev && (prev.id !== next.id || prev.revision > next.revision)) return;
-    for (const [key, request] of target.requests) {
-      if (superseded(request, prev, next)) target.requests.delete(key);
-    }
-    if (prev?.revision === next.revision && JSON.stringify(prev) === JSON.stringify(next)) return;
-    target.run = next;
-    if (target !== requestScope.current) return;
-    if (mountedRef.current && detectNewPool && prev) {
+  const applyRun = useCallback((next: ScenarioRun | null, detectNewPool = false) => {
+    const prev = runRef.current;
+    if (detectNewPool && prev && next && prev.id === next.id) {
       for (const [stepId, state] of Object.entries(next.steps)) {
         const current = state.iterations.find(item => item.id === state.activeIterationId) ?? state.iterations.at(-1);
         if (current?.job?.state !== 'failed') continue;
@@ -420,62 +179,81 @@ export function useScenarioRun({
         onNewPoolItemsRef.current?.(added);
       }
     }
-    setEditor(editorState(target));
+    runRef.current = next;
+    if (mountedRef.current) {
+      setRunState(next);
+    }
   }, []);
 
-  const changeBusy = useCallback((intent: string, delta: number) => {
-    const count = (draft.busy.get(intent) ?? 0) + delta;
-    if (count > 0) draft.busy.set(intent, count);
-    else draft.busy.delete(intent);
-    if (requestScope.current === draft) setEditor(editorState(draft));
-  }, [draft]);
+  const beginBusy = useCallback((intent: string) => {
+    const nextCount = (busyCountsRef.current.get(intent) ?? 0) + 1;
+    busyCountsRef.current.set(intent, nextCount);
+    if (mountedRef.current) {
+      setBusy(new Set(busyCountsRef.current.keys()));
+    }
+  }, []);
 
-  const isSelected = useCallback(() => mountedRef.current && draft === requestScope.current, [draft]);
+  const endBusy = useCallback((intent: string) => {
+    const currentCount = busyCountsRef.current.get(intent) ?? 0;
+    if (currentCount <= 1) {
+      busyCountsRef.current.delete(intent);
+    } else {
+      busyCountsRef.current.set(intent, currentCount - 1);
+    }
+    if (mountedRef.current) {
+      setBusy(new Set(busyCountsRef.current.keys()));
+    }
+  }, []);
 
-  const startNewRun = useCallback((options?: NewRunOptions): Promise<ScenarioRun> => {
-    if (draft.starting) return draft.starting;
+  // Reset per-scenario draft request state when switching scenarios.
+  useInsertionEffect(() => {
+    createRequestIdRef.current = makeScenarioRequestId('create');
+    intentRequestsRef.current.clear();
+    ensurePromiseRef.current = null;
+  }, [scenarioId]);
+
+  const startNewRun = useCallback((options?: { brief?: Record<string, string> }): Promise<ScenarioRun> => {
+    if (newRunPromiseRef.current) return newRunPromiseRef.current;
     const intent = 'create-new-run';
-    changeBusy(intent, 1);
-    const assertSelected = () => {
-      assertOwner();
-      if (!isSelected()) throw new DOMException('The draft changed.', 'AbortError');
-    };
+    beginBusy(intent);
     const create = async () => {
-      assertSelected();
+      assertOwner();
       await briefSaveRef?.current?.();
-      assertSelected();
-      const res = await sendCommand<{ run: ScenarioRun }>(draft, 'new', 'create', {
+      assertOwner();
+      const res = await scenarioClient.create({
+        requestId: makeScenarioRequestId('new'),
         ...(options?.brief ? { brief: options.brief } : {}),
         scenarioId,
         locale,
       });
-      assertSelected();
-      const created = selectDraft(res.run.id);
-      created.edits.product = options?.product;
-      applyRun(created, res.run);
+      assertOwner();
+      createRequestIdRef.current = makeScenarioRequestId('create');
+      intentRequestsRef.current.clear();
+      ensurePromiseRef.current = null;
+      applyRun(res.run, false);
       setError(null);
       onRunCreatedRef.current(res.run.id, false);
       return res.run;
     };
-    const promise = create().finally(() => {
-      draft.starting = undefined;
-      changeBusy(intent, -1);
+    newRunPromiseRef.current = create().finally(() => {
+      newRunPromiseRef.current = null;
+      endBusy(intent);
     });
-    draft.starting = promise;
-    return promise;
-  }, [applyRun, draft, isSelected, assertOwner, changeBusy, briefSaveRef, locale, scenarioId, selectDraft]);
+    return newRunPromiseRef.current;
+  }, [applyRun, assertOwner, beginBusy, endBusy, briefSaveRef, locale, scenarioId]);
 
   const startNewRunRef = useRef(startNewRun);
   startNewRunRef.current = startNewRun;
 
-  // Publishing our own ID and reconnecting Activity continue the same editor.
+  // Reconnecting Activity must not replace an unsaved blank form with the latest run.
+  const loadedRef = useRef<string | null>(null);
   useEffect(() => {
-    const previous = requestScope.current;
-    const sameDraft = previous.scenarioId === scenarioId && (previous.runId === runId || previous.run?.id === runId);
-    const target = sameDraft ? previous : selectDraft(runId);
-    target.runId = runId;
+    const key = JSON.stringify([scenarioId, runId, resumeLatest, reloadToken]);
+    if (loadedRef.current === key) return;
+    loadedRef.current = null;
     if (!runId && !resumeLatest) {
-      loadedRef.current = null;
+      loadedRef.current = key;
+      applyRun(null, false);
       setError(null);
       setLoading(false);
       return;
@@ -483,14 +261,8 @@ export function useScenarioRun({
 
     let cancelled = false;
 
-    // Returning to a hidden workspace reconnects this effect. Loading again would unmount the editor and its unsaved text.
-    const request = JSON.stringify([scenarioId, runId, reloadToken]);
-    if (loadedRef.current === request) return;
-    loadedRef.current = null;
-
-    // Publishing an ID we just created needs no second read. Re-selecting a saved run does.
-    if (sameDraft && runId && target.run?.id === runId && reloadToken === 0) {
-      loadedRef.current = request;
+    // Skip redundant fetch if the requested runId is already loaded for this scenario.
+    if (runId && runRef.current && runRef.current.id === runId && runRef.current.scenarioId === scenarioId && reloadToken === 0) {
       setLoading(false);
       setError(null);
       return;
@@ -503,9 +275,9 @@ export function useScenarioRun({
         if (runId) {
           const res = await scenarioClient.get(runId);
           if (cancelled) return;
-          applyRun(target, res.run);
+          loadedRef.current = key;
+          applyRun(res.run, false);
           setLoading(false);
-          loadedRef.current = request;
           return;
         }
 
@@ -516,7 +288,8 @@ export function useScenarioRun({
         if (latest && latest.archivedAt === null && Date.now() - latest.updatedAt <= FOURTEEN_DAYS_MS) {
           const res = await scenarioClient.get(latest.id);
           if (cancelled) return;
-          applyRun(selectDraft(latest.id), res.run);
+          loadedRef.current = key;
+          applyRun(res.run, false);
           setLoading(false);
           onRunCreatedRef.current(res.run.id, true);
           onToastRef.current(
@@ -540,9 +313,10 @@ export function useScenarioRun({
           return;
         }
 
+        loadedRef.current = key;
         // Draft mode: run stays null until first mutation.
+        applyRun(null, false);
         setLoading(false);
-        loadedRef.current = request;
       } catch (err) {
         if (cancelled) return;
         if (isDeferredP2Error(err)) {
@@ -562,41 +336,60 @@ export function useScenarioRun({
     return () => {
       cancelled = true;
     };
-  }, [applyRun, reloadToken, resumeLatest, runId, scenarioId, selectDraft]);
+  }, [applyRun, reloadToken, resumeLatest, runId, scenarioId]);
 
   const ensureRun = useCallback(async (): Promise<ScenarioRun> => {
     assertOwner();
-    if (draft.run) return draft.run;
-    if (draft.runId) throw new DOMException('The draft has not loaded.', 'AbortError');
-    if (draft.creating) return draft.creating;
-    changeBusy('ensure-run', 1);
-    draft.creating = sendCommand<{ run: ScenarioRun }>(draft, 'create', 'create', { scenarioId, locale })
-      .then(({ run }) => {
+    if (runRef.current && runRef.current.scenarioId === scenarioId) {
+      return runRef.current;
+    }
+    if (ensurePromiseRef.current) {
+      return ensurePromiseRef.current;
+    }
+    const promise = (async () => {
+      beginBusy('ensure-run');
+      try {
+        const res = await scenarioClient.create({
+          requestId: createRequestIdRef.current,
+          scenarioId,
+          locale,
+        });
         assertOwner();
-        draftFor(run.id, draft);
-        applyRun(draft, run);
-        draft.draftRunId = run.id;
-        if (isSelected()) {
-          onRunCreatedRef.current(run.id, true);
-        }
-        return run;
-      })
-      .finally(() => {
-        draft.creating = undefined;
-        changeBusy('ensure-run', -1);
-      });
-    return draft.creating;
-  }, [applyRun, draft, isSelected, assertOwner, changeBusy, draftFor, locale, scenarioId]);
+        applyRun(res.run, false);
+        onRunCreatedRef.current(res.run.id, true);
+        return res.run;
+      } finally {
+        ensurePromiseRef.current = null;
+        endBusy('ensure-run');
+      }
+    })();
+    ensurePromiseRef.current = promise;
+    return promise;
+  }, [applyRun, assertOwner, beginBusy, endBusy, locale, scenarioId]);
 
   const refresh = useCallback((options?: { throwOnError?: boolean }): Promise<void> => {
-    const current = draft.run;
-    if (!current) return Promise.resolve();
-    draft.refreshing ??= (countPendingJobs(current) ? scenarioClient.sync(current.id) : scenarioClient.get(current.id))
-      .then(res => applyRun(draft, res.run, true))
-      .finally(() => { draft.refreshing = undefined; });
-    // Passive refresh stays quiet; task reconciliation surfaces failed reads.
-    return options?.throwOnError ? draft.refreshing : draft.refreshing.catch(() => {});
-  }, [applyRun, draft]);
+    if (refreshPromiseRef.current) {
+      // fail-open: Passive refresh suppresses background read errors.
+      return options?.throwOnError ? refreshPromiseRef.current : refreshPromiseRef.current.catch(() => {});
+    }
+    const current = runRef.current;
+    if (!current || !isCurrentOwner()) return Promise.resolve();
+    const promise = (async () => {
+      try {
+        const hasPending = countPendingJobs(current) > 0;
+        const res = hasPending ? await scenarioClient.sync(current.id) : await scenarioClient.get(current.id);
+        if (!mountedRef.current) return;
+        if (runRef.current?.id === res.run.id && res.run.revision >= runRef.current.revision) {
+          applyRun(res.run, true);
+        }
+      } finally {
+        refreshPromiseRef.current = null;
+      }
+    })();
+    refreshPromiseRef.current = promise;
+    // fail-open: Passive refresh stays quiet; task reconciliation sets throwOnError to surface failed reads.
+    return options?.throwOnError ? promise : promise.catch(() => {});
+  }, [applyRun, isCurrentOwner]);
 
   const mutate = useCallback(
     async <T = { run: ScenarioRun }>(
@@ -604,102 +397,67 @@ export function useScenarioRun({
       command: ScenarioCommand,
       args: Record<string, unknown> = {},
     ): Promise<T> => {
-      const edit = draft.edits.brief;
-      const restore = intent === 'brief-restore' && edit.restore;
-      const versionBase = edit.versionBase;
-      changeBusy(intent, 1);
+      beginBusy(intent);
       try {
-        // The blur save reports its own errors and must finish before Restore reads its base.
-        if (restore && edit.pending) await edit.pending;
         const current = await ensureRun();
-        const readCurrent = async () => {
-          assertOwner();
-          const fresh = await scenarioClient.get(current.id);
-          assertOwner();
-          applyRun(draft, fresh.run, true);
-        };
-        const patch = command === 'update_brief' ? args.brief as ScenarioRun['brief'] : undefined;
-        const unanswered = edit.unanswered;
-        if (patch && (unanswered || (restore && matchesBrief(current, patch)))) {
-          // A no-op has no revision check at the gateway, so confirm it with a fresh read.
-          const guarded = intent === 'brief-autosave' && !matchesBrief(current, patch);
-          if (!guarded || current.revision === unanswered?.revision) {
-            await readCurrent().catch(error => {
-              if (!guarded || !(error instanceof ScenarioApiError) || !lostResponse(error)) throw error;
-            });
+        assertOwner();
+        const signature = stableArgsSignature(command, args);
+        let requestId = typeof args.requestId === 'string' && args.requestId ? args.requestId : '';
+        if (!requestId) {
+          const existing = intentRequestsRef.current.get(intent);
+          if (existing && existing.signature === signature) {
+            requestId = existing.requestId;
+          } else {
+            requestId = makeScenarioRequestId('mut');
+            intentRequestsRef.current.set(intent, { requestId, signature });
           }
         }
-        const send = async () => {
-          assertOwner();
-          const latest = draft.run ?? current;
-          let payload = args;
-          if (patch) {
-            if (restore && latest.revision !== restore.revision) {
-              const ownSave = unanswered?.revision === restore.revision && latest.revision === restore.revision + 1
-                && matchesBrief(latest, unanswered.values);
-              if (!ownSave) throw new ScenarioApiError('SCENARIO_CONFLICT', 'Brief changed elsewhere');
-            }
-            // A blank draft only learns its starting values when creation finishes.
-            for (const id of Object.keys(edit.values)) {
-              if (!(id in edit.base)) edit.base[id] = current.brief[id];
-            }
-            const base = restore ? current.brief : { ...current.brief, ...edit.base };
-            // One revision cannot both commit and revert a field. After a longer gap
-            // even a missing receipt cannot rule out a restoration.
-            const prior = unanswered && (latest.revision > unanswered.revision + 1 || matchesBrief(latest, unanswered.values))
-              ? unanswered.values : undefined;
-            // The blur save may already have drained input queued after the click.
-            if (restore && edit.versionBase !== versionBase) return { run: latest } as T;
-            const changes = briefChanges(base, patch, latest.brief, prior);
-            const explicit = args.expectedRevision === latest.revision;
-            if (!explicit && !Object.keys(changes).length) return { run: latest } as T;
-            payload = { ...args, brief: explicit ? patch : changes };
-          }
-          return sendCommand<T>(draft, intent, command, { ...payload, runId: latest.id }, readCurrent);
+
+        const payload: Record<string, unknown> = {
+          ...args,
+          runId: current.id,
+          requestId,
         };
-        const result = await send().catch(async error => {
-          if (restore && patch && lostResponse(error)) {
-            await readCurrent();
-            if (draft.run && matchesBrief(draft.run, patch)) return { run: draft.run } as T;
-            throw error;
-          }
-          if (!(error instanceof ScenarioApiError && error.code === 'SCENARIO_CONFLICT')) throw error;
-          await readCurrent().catch(() => { throw error; });
-          if (!patch || restore) throw error;
-          return send();
-        });
+        if (!COMMANDS_WITHOUT_REVISION.has(command) && payload.expectedRevision === undefined) {
+          payload.expectedRevision = current.revision;
+        }
+
+        const result = await scenarioRequest<T>(command, payload);
+        intentRequestsRef.current.delete(intent);
         if (result && typeof result === 'object' && 'run' in result) {
-          const next = (result as { run?: ScenarioRun }).run;
-          if (next) {
-            if (restore) {
-              // Input accepted during the request starts from our restored values.
-              for (const id of Object.keys(edit.values)) edit.base[id] = next.brief[id];
-              edit.unanswered = undefined;
-              if (draft.run && draft.run.revision > next.revision) {
-                throw new ScenarioApiError('SCENARIO_CONFLICT', 'Brief changed elsewhere');
-              }
-            }
-            applyRun(draft, next, true);
+          const nextRun = (result as { run?: ScenarioRun }).run;
+          if (nextRun && nextRun.id === current.id && nextRun.id === runRef.current?.id && nextRun.revision >= runRef.current.revision) {
+            applyRun(nextRun, true);
           }
         }
         return result;
       } catch (err) {
-        if (err !== edit.conflict && err instanceof ScenarioApiError && err.code === 'SCENARIO_CONFLICT' && isSelected()) {
-          // Only a conflict shown to this editor can be overridden by its next click.
-          if (intent === 'brief-autosave') edit.conflict = err;
-          if (restore) edit.unanswered = undefined;
+        if (isCurrentOwner() && err instanceof ScenarioApiError && err.code === 'SCENARIO_CONFLICT') {
+          const current = runRef.current;
+          if (current) {
+            try {
+              const latest = await scenarioClient.get(current.id);
+              if (mountedRef.current && runRef.current?.id === latest.run.id) {
+                applyRun(latest.run, true);
+              }
+            } catch {
+              // Ignore secondary refetch error; primary conflict still surfaces.
+            }
+          }
           onToastRef.current(
             tRef.current('This workflow changed elsewhere. Showing the latest version.'),
             'error',
             'feedback',
           );
+        } else if (err instanceof ScenarioApiError && err.code === 'INVALID_ARGUMENT') {
+          intentRequestsRef.current.delete(intent);
         }
         throw err;
       } finally {
-        changeBusy(intent, -1);
+        endBusy(intent);
       }
     },
-    [applyRun, assertOwner, changeBusy, draft, ensureRun, isSelected],
+    [applyRun, assertOwner, beginBusy, endBusy, ensureRun, isCurrentOwner],
   );
 
   const pendingJobs = useMemo(() => countPendingJobs(run), [run]);
@@ -710,13 +468,34 @@ export function useScenarioRun({
     if (!active || !activeRunId || pendingJobs <= 0) return;
 
     let timer: ReturnType<typeof setInterval> | null = null;
-    const tick = () => {
-      if (document.visibilityState === 'visible') void refresh();
+    let cancelled = false;
+
+    const tick = async () => {
+      if (cancelled || !isCurrentOwner() || syncInFlightRef.current || document.visibilityState !== 'visible') return;
+      syncInFlightRef.current = true;
+      try {
+        const res = await scenarioClient.sync(activeRunId);
+        if (!cancelled && mountedRef.current && runRef.current?.id === res.run.id) {
+          const prev = runRef.current;
+          if (
+            res.run.revision !== prev.revision ||
+            countPendingJobs(res.run) !== countPendingJobs(prev)
+          ) {
+            applyRun(res.run, true);
+          }
+        }
+      } catch {
+        // Keep polling on transient sync error.
+      } finally {
+        syncInFlightRef.current = false;
+      }
     };
 
     const startPolling = () => {
       if (timer !== null || document.visibilityState !== 'visible') return;
-      timer = setInterval(tick, POLL_INTERVAL_MS);
+      timer = setInterval(() => {
+        void tick();
+      }, POLL_INTERVAL_MS);
     };
 
     const stopPolling = () => {
@@ -728,7 +507,7 @@ export function useScenarioRun({
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        tick();
+        void tick();
         startPolling();
       } else {
         stopPolling();
@@ -738,10 +517,11 @@ export function useScenarioRun({
     startPolling();
     document.addEventListener('visibilitychange', handleVisibility);
     return () => {
+      cancelled = true;
       stopPolling();
       document.removeEventListener('visibilitychange', handleVisibility);
     };
-  }, [active, activeRunId, refresh, pendingJobs]);
+  }, [active, activeRunId, applyRun, isCurrentOwner, pendingJobs]);
 
   // Cross-tab refresh on window focus and tab visibility restore.
   useEffect(() => {
@@ -752,7 +532,7 @@ export function useScenarioRun({
       }
     };
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible' && countPendingJobs(requestScope.current.run) === 0) {
+      if (document.visibilityState === 'visible' && countPendingJobs(runRef.current) === 0) {
         void refresh();
       }
     };
@@ -775,9 +555,6 @@ export function useScenarioRun({
     deferred,
     error,
     pendingJobs,
-    edits: draft.edits,
-    draftRunId: draft.draftRunId,
-    isSelected,
     busy,
     ensureRun,
     mutate,

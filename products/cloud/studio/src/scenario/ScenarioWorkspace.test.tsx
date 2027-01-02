@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from 'react';
+import { Activity, act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiUrl } from '../../../shared/api-paths';
@@ -8,12 +8,13 @@ import { apiUrl } from '../../../shared/api-paths';
 import type { ScenarioRun, ScenarioRunSummary, StepIteration } from '../../../shared/scenario-runs';
 import { findScenario, scenarioDefinitions, scenarioSkills } from '../../../shared/scenarios';
 import { studioScenes } from '../../../shared/studio-catalog';
+import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from '../motion/swrCache';
 import { I18nProvider } from '../i18n/I18n';
 import { clearAdsStudioSeed, peekAdsStudioSeed, saveRunVisualSeed, setAdsStudioSeed } from './adsStudioSeed';
 import { IterationHistory } from './IterationHistory';
 import { ScenarioHub } from './ScenarioHub';
 import { buildShowcaseSlides } from './ScenarioStage';
-import { saveProduct } from './productLibrary';
+import { setFieldValue } from './steps/stepTestHelpers';
 import { ScenarioWorkspace } from './ScenarioWorkspace';
 import { clearScenarioListCache } from './scenarioClient';
 
@@ -85,34 +86,89 @@ afterEach(() => {
 });
 
 describe('ScenarioWorkspace', () => {
-  it('adds replacement photos to the new draft when its route arrives after creation', async () => {
-    saveProduct({ id: 'replacement', name: 'Replacement', description: '', url: '', createdAt: 1,
-      images: [{ assetId: ITER_2, versionId: ITER_3, name: 'Photo' }] });
-    const original = makeRun();
-    const created = makeRun({ id: ITER_1, brief: { productName: 'Replacement' } });
-    const additions: unknown[] = [];
+  const renderEditor = (hidden: boolean, mode?: 'manual') => act(async () => root.render(
+    <Activity mode={hidden ? 'hidden' : 'visible'}>
+      <I18nProvider initialLocale="en">
+        <ScenarioWorkspace scenarioId="black-friday" runId={RUN_ID} stepId={mode ? 'brief' : null} mode={mode} active
+          onRoute={vi.fn()} onExplore={vi.fn()} onOpenHub={vi.fn()} onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn(async () => true)}
+          onOpenModelHub={vi.fn()} onOpenBlackFriday={vi.fn()} onOpenTemplateLibrary={vi.fn()} onOpenStudioScene={vi.fn()}
+          onOpenProviders={vi.fn()} onOpenMcp={vi.fn()} />
+      </I18nProvider>
+    </Activity>,
+  ));
+
+  it('keeps the draft title when verification blurs the rename field', async () => {
+    const owner = { userId: 'first', workspaceId: 'one' };
+    setPrivateSwrIdentity(owner);
+    const run = makeRun();
+    const writes: string[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
       const request = JSON.parse(String(init?.body ?? '{}')).arguments?.scenario;
-      if (request?.command === 'list') return jsonResponse({ runs: [], nextOffset: null });
-      if (request?.command === 'add_pool') additions.push(request);
-      return jsonResponse({ run: request?.command === 'create' || request?.runId === created.id ? created : original });
+      if (request?.command === 'update_run') writes.push(request.changes.title);
+      return jsonResponse({ run, runs: [] });
     });
-    const onRoute = vi.fn();
-    const open = (runId: string) => act(async () => {
-      root.render(<I18nProvider initialLocale="en"><ScenarioWorkspace scenarioId="black-friday" runId={runId} stepId={null} active
-        onRoute={onRoute} onExplore={vi.fn()} onOpenHub={vi.fn()} onOpenDesignProject={vi.fn()} onOpenMotionProject={vi.fn(async () => true)}
-        onOpenModelHub={vi.fn()} onOpenBlackFriday={vi.fn()} onOpenTemplateLibrary={vi.fn()} onOpenStudioScene={vi.fn()} onOpenProviders={vi.fn()} onOpenMcp={vi.fn()} /></I18nProvider>);
+    const field = () => container.querySelector<HTMLInputElement>('.om-scenario-rename-input')!;
+    try {
+      await renderEditor(false, 'manual');
+      await act(async () => container.querySelector<HTMLButtonElement>('[data-scenario-run-switcher]')!.click());
+      await act(async () => [...document.querySelectorAll<HTMLElement>('[role=menuitem]')].find(item => item.textContent.includes('Rename draft'))!.click());
+      await act(async () => setFieldValue(field(), 'Private draft'));
+      await act(async () => {
+        beginPrivateOwnerVerification();
+        field().blur();
+      });
+      await renderEditor(true, 'manual');
+      setPrivateSwrIdentity(owner);
+      await renderEditor(false, 'manual');
+      expect(writes).toEqual([]);
+      expect(field().value).toBe('Private draft');
+      await act(async () => field().blur());
+      expect(writes).toEqual(['Private draft']);
+    } finally {
+      await act(async () => { setPrivateSwrIdentity(null); });
+    }
+  });
+
+  it('keeps an interrupted generation retry with the same owner', async () => {
+    const owner = { userId: 'first', workspaceId: 'one' };
+    setPrivateSwrIdentity(owner);
+    const run = makeRun();
+    run.pool.push({ id: ITER_2, kind: 'image', source: 'generated', stepId: 'product-images', addedAt: 1,
+      label: 'Photo', pinned: false, tags: [], ref: { type: 'asset', assetId: ITER_2, versionId: ITER_3 } });
+    const step = run.steps['sales-film'];
+    step.activeIterationId = ITER_1;
+    step.iterations.push({
+      id: ITER_1, number: 1, createdAt: 1, inputs: [], outputs: [], source: 'generated', prompt: 'Film',
+      job: { jobId: 'job', state: 'failed', modality: 'video', model: 'fixture' },
     });
-    await open(original.id);
-    await act(async () => container.querySelector<HTMLButtonElement>('[data-product-state=empty]')!.click());
-    await act(async () => document.querySelector<HTMLButtonElement>('[data-product-item=replacement]')!.click());
-    await act(async () => [...container.querySelectorAll('button')].find(button => button.textContent === 'Keep old draft & create new')!.click());
-    expect(onRoute).toHaveBeenCalledWith({ run: created.id }, false);
-    expect(container.querySelector('[data-product-state]')).toBeNull();
-    await open(created.id);
-    expect(additions).toEqual([expect.objectContaining({ runId: created.id, items: [
-      expect.objectContaining({ ref: { type: 'asset', assetId: ITER_2, versionId: ITER_3 } }),
-    ] })]);
+    const first = Promise.withResolvers<Response>();
+    const ids: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      const request = JSON.parse(String(init?.body ?? '{}')).arguments?.scenario;
+      if (request?.command === 'generate') {
+        ids.push(request.requestId);
+        if (ids.length === 1) return first.promise;
+      }
+      return jsonResponse({ run, runs: [] });
+    });
+    const retry = () => act(async () => container.querySelector<HTMLButtonElement>('[data-retry-step="sales-film"]')!.click());
+    try {
+      await renderEditor(false);
+      await retry();
+      expect(ids).toHaveLength(1);
+      beginPrivateOwnerVerification();
+      await renderEditor(true);
+      await act(async () => first.reject(new TypeError('Response lost')));
+      setPrivateSwrIdentity(owner);
+      await renderEditor(false);
+      await retry();
+      expect(ids).toEqual([ids[0], ids[0]]);
+      await retry();
+      expect(ids).toHaveLength(3);
+      expect(ids[2]).not.toBe(ids[0]);
+    } finally {
+      await act(async () => { setPrivateSwrIdentity(null); });
+    }
   });
 
   it('renders Black Friday steps in order, updates route on stepper click, exports bundle on Export all click, and renders toasts in feedback layer', async () => {
