@@ -2,14 +2,14 @@
   "$schema": "https://open-design.ai/schemas/marketplace.v1.json",
   "specVersion": "1.0.0",
   "name": "open-design-community",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "owner": {
     "name": "OpenDesign Community",
     "url": "https://open-design.ai/marketplace/community"
   },
   "metadata": {
     "description": "Default community plugin registry seed. Entries here are discoverable by default but remain restricted until the user installs and trusts them.",
-    "version": "0.2.10"
+    "version": "0.2.11"
   },
   "plugins": [
     {
@@ -139,6 +139,37 @@
         "design-to-code"
       ],
       "description": "Hand an Open Design project off to OpenCode as an offline-complete bundle: a verbatim project mirror, the design system materialized with real font binaries, and a machine-enforced adherence config."
+    },
+    {
+      "name": "community/sprite-studio",
+      "title": "Sprite Studio",
+      "version": "0.7.0",
+      "source": "github:marcelosaltori/open-design-sprite-studio@v0.7.0",
+      "publisher": {
+        "id": "horseinc",
+        "github": "marcelosaltori",
+        "url": "https://github.com/marcelosaltori"
+      },
+      "homepage": "https://github.com/marcelosaltori/open-design-sprite-studio",
+      "license": "MIT",
+      "capabilitiesSummary": [
+        "prompt:inject",
+        "fs:read",
+        "fs:write",
+        "subprocess",
+        "network"
+      ],
+      "tags": [
+        "community",
+        "game",
+        "sprite",
+        "pixel-art",
+        "animation",
+        "spritesheet",
+        "tileset",
+        "aseprite"
+      ],
+      "description": "Make the sprites of a 2D game in one offline page: characters that move from a single drawing, objects, effects and tiles. Clean up generated sheets, edit pixels, check defects, play the result, and export to Phaser, Godot, Unity, GameMaker, RPG Maker, Tiled and Aseprite."
     }
   ]
 }
