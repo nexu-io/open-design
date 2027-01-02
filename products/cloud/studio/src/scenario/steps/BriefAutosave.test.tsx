@@ -65,6 +65,7 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
       if (network.holdResponse) await network.release.promise;
       throw new TypeError('Response lost');
     }
+    if (network.holdResponse && request.command === 'add_iteration') await network.release.promise;
     return response;
   });
   const copy = vi.fn(async () => true);
@@ -92,7 +93,7 @@ async function editor(studio = false, scenarioId: 'black-friday' | 'ai-influence
     [...mounted.container.querySelectorAll('button')].find(button => button.textContent?.includes(label))!.click();
   });
   return {
-    network, calls, click, field, stored, onToast, assets, copy, unmount: mounted.unmount,
+    runs, network, calls, click, field, stored, onToast, assets, copy, unmount: mounted.unmount,
     container: mounted.container,
     api: () => api,
     mode: (mode: 'studio' | 'agent') => mounted.rerender(<Editor runId={a} mode={mode} />),
@@ -187,6 +188,20 @@ it('replays an accepted generation after a lost response and run switch', async 
     await act(async () => { await expect(page.generate()).rejects.toThrow('Response lost'); });
     await page.reopen();
     await act(async () => { await page.generate(); });
+    expect(page.assets).toHaveBeenCalledTimes(1);
+    expect((await page.stored()).steps['product-images'].iterations).toHaveLength(1);
+  } finally { await page.unmount(); }
+});
+
+it.each(['unknown', 'queued', 'completed'])('recovers a lost generation once when the result is %s', async outcome => {
+  const page = await editor();
+  try {
+    if (outcome === 'completed') page.assets.mockResolvedValueOnce({ job: { id: 'job', state: 'completed' } });
+    page.network.lose = true;
+    await act(async () => { await expect(page.generate()).rejects.toThrow('Response lost'); });
+    if (outcome !== 'unknown') await page.refresh();
+    await act(async () => { await page.generate(); });
+    expect(page.calls.filter(call => call === 'generate')).toHaveLength(outcome === 'unknown' ? 2 : 1);
     expect(page.assets).toHaveBeenCalledTimes(1);
     expect((await page.stored()).steps['product-images'].iterations).toHaveLength(1);
   } finally { await page.unmount(); }
@@ -406,6 +421,77 @@ it.each(['script', 'brief'])('supersedes a lost %s version only after another sa
   } finally { await page.unmount(); }
 });
 
+for (const length of [1, 70, 4000]) {
+  it.each(['outline', 'manual', 'promotion'])(`keeps the last ${length}-character script active after %s`, async action => {
+    const page = await editor(false, 'ai-influencer');
+    try {
+      await page.click('Write or generate script');
+      const script = 'A'.repeat(length);
+      const manual = async () => {
+        await act(async () => setFieldValue(page.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="Episode script"]')!, script));
+        await page.click('Save script version');
+      };
+      const outline = () => page.click('Generate script outline');
+      const save = action === 'manual' ? outline : manual;
+      if (action === 'promotion') await outline();
+      page.network.lose = true;
+      await save();
+      await page.refresh();
+      const first = await page.stored();
+      const expected = findUpstreamScript(first);
+      if (action !== 'manual') expect(expected).toBe(script);
+      if (action === 'promotion') {
+        await page.runs.promote({ runId: first.id, stepId: 'brief', iterationId: first.steps.brief.iterations[0].id,
+          expectedRevision: first.revision, requestId: 'remote' });
+        await page.refresh();
+      } else if (action === 'manual') await manual();
+      else await outline();
+      expect(findUpstreamScript(await page.stored())).not.toBe(expected);
+      await save();
+      await page.reopen();
+      const run = await page.stored();
+      const { iterations, activeIterationId } = run.steps.brief;
+      expect(iterations).toHaveLength(3);
+      expect(activeIterationId).toBe(iterations[2].id);
+      expect(findUpstreamScript(run)).toBe(expected);
+    } finally { await page.unmount(); }
+  });
+}
+
+it('does not confirm an overtaken save when its response arrives late', async () => {
+  const page = await editor();
+  try {
+    page.network.holdResponse = true;
+    let pending!: Promise<unknown>;
+    await act(async () => {
+      pending = page.api().mutate('save', 'add_iteration', { stepId: 'brief', iteration: { source: 'manual', outputs: [] } });
+    });
+    const first = await page.stored();
+    await page.runs.addIteration({ runId: first.id, expectedRevision: first.revision, requestId: 'remote', stepId: 'brief',
+      iteration: { source: 'manual', outputs: [] } });
+    await page.refresh();
+    await act(async () => {
+      page.network.release.resolve();
+      await expect(pending).rejects.toMatchObject({ code: 'SCENARIO_CONFLICT' });
+    });
+  } finally { await page.unmount(); }
+});
+
+it('checks a replay against later versions even without a focus refresh', async () => {
+  const page = await editor();
+  try {
+    page.network.lose = true;
+    await page.version();
+    const first = await page.stored();
+    await page.runs.addIteration({ runId: first.id, expectedRevision: first.revision, requestId: 'remote', stepId: 'brief',
+      iteration: { source: 'manual', outputs: [] } });
+    await page.version();
+    const { iterations, activeIterationId } = (await page.stored()).steps.brief;
+    expect(iterations).toHaveLength(3);
+    expect(activeIterationId).toBe(iterations[2].id);
+  } finally { await page.unmount(); }
+});
+
 it('replays a lost version and a lost generation independently', async () => {
   const page = await editor();
   try {
@@ -427,7 +513,7 @@ it('replays a lost version and a lost generation independently', async () => {
   } finally { await page.unmount(); }
 });
 
-it('imports a live asset after removing an import whose response was lost', async () => {
+it.each(['confirmed', 'remote', 'lost response'])('imports a live asset after removing an import whose response was lost (%s)', async removal => {
   const page = await editor();
   try {
     const add = () => page.api().mutate<{ poolItemIds: string[] }>('add-pool', 'add_pool', {
@@ -436,8 +522,18 @@ it('imports a live asset after removing an import whose response was lost', asyn
     page.network.lose = true;
     await act(async () => { await expect(add()).rejects.toThrow('Response lost'); });
     await page.refresh();
-    const removed = (await page.stored()).pool[0].id;
-    await act(async () => { await page.api().mutate('remove-pool', 'remove_pool', { poolItemId: removed }); });
+    const run = await page.stored();
+    const removed = run.pool[0].id;
+    if (removal === 'remote') {
+      await page.runs.removePool({ runId: run.id, expectedRevision: run.revision, requestId: 'remote', poolItemId: removed });
+    } else {
+      page.network.lose = removal === 'lost response';
+      await act(async () => {
+        const result = page.api().mutate('remove-pool', 'remove_pool', { poolItemId: removed });
+        if (removal === 'lost response') await expect(result).rejects.toThrow('Response lost');
+        else await result;
+      });
+    }
     await act(async () => {
       const { poolItemIds } = await add();
       expect(poolItemIds).toEqual((await page.stored()).pool.map(item => item.id));

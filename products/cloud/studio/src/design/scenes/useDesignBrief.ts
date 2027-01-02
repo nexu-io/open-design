@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { isDesignScenario, type DesignScenarioId } from '../../../../shared/design-project';
 import { currentReturnToPath, retireUnclaimedStudioIntent } from '../../motion/authRecoveryStore';
 import { subscribeStudioDraftReset } from '../../motion/studioDraftSession';
-import { getPrivateSwrIdentity, subscribePrivateSwrIdentity } from '../../motion/swrCache';
-import { useGuestLoginStatus } from '../../motion/useStudioDraftBoundary';
+import { getPrivateStorageEpoch, getPrivateSwrIdentity, subscribePrivateStorageInvalidation, subscribePrivateSwrIdentity } from '../../motion/swrCache';
+import { useGuestLoginStatus, usePrivateDraftReady } from '../../motion/useStudioDraftBoundary';
 import { consumeGuestDraft, publicAttachments, useGuestDraftBackup } from '../../utils/guestDraftStore';
 import { useCloudDisklessMode, useIsKnownCloudGuest } from '../../utils/cloudRuntime';
 import type { SelectedBrandKit } from '../BrandKitPicker';
@@ -12,10 +12,15 @@ type Selection = { id: string; title: string };
 
 export function useDesignBrief(scene: DesignScenarioId | undefined) {
   const [brief, setBrief] = useState('');
-  const [selectedBrandKit, setSelectedBrandKit] = useState<SelectedBrandKit | null>(null);
+  const kitEpoch = useSyncExternalStore(subscribePrivateStorageInvalidation, getPrivateStorageEpoch, () => 0);
+  const [selectedBrandKit, setSelectedBrandKit] = useState<(SelectedBrandKit & { privateEpoch?: number }) | null>(null);
+  if (selectedBrandKit?.privateEpoch !== undefined && selectedBrandKit.privateEpoch !== kitEpoch) setSelectedBrandKit(null);
   const [selectedSkills, setSelectedSkills] = useState<Selection[]>([]);
   const [selectedTemplates, setSelectedTemplates] = useState<Selection[]>([]);
-  const [manualPrompt, setManualPrompt] = useState<string | null>(null);
+  // A failed clipboard write can return the private kit ID after the picker closes.
+  const [fallback, setFallback] = useState<{ text: string; privateEpoch?: number } | null>(null);
+  const setManualPrompt = (text: string | null) => setFallback(text ? { text, privateEpoch: selectedBrandKit?.privateEpoch } : null);
+  if (fallback?.privateEpoch !== undefined && fallback.privateEpoch !== kitEpoch) setFallback(null);
   const [mention, setMention] = useState<{ start: number; end: number; query: string } | null>(null);
 
   const previousScene = useRef(scene);
@@ -26,11 +31,12 @@ export function useDesignBrief(scene: DesignScenarioId | undefined) {
       setSelectedSkills([]);
     }
     if (scene) previousScene.current = scene;
-    setManualPrompt(null);
+    setFallback(null);
     setMention(null);
   }, [scene]);
 
   const cloud = useCloudDisklessMode();
+  const kitReady = usePrivateDraftReady(cloud, selectedBrandKit?.privateEpoch);
   const guest = useIsKnownCloudGuest();
   const scope = useSyncExternalStore(subscribePrivateSwrIdentity, getPrivateSwrIdentity);
   const loginStatus = useGuestLoginStatus();
@@ -56,7 +62,7 @@ export function useDesignBrief(scene: DesignScenarioId | undefined) {
     setSelectedTemplates([]);
     setSelectedSkills([]);
     setSelectedBrandKit(null);
-    setManualPrompt(null);
+    setFallback(null);
     setMention(null);
   }, [clearBackup]);
   useEffect(() => subscribeStudioDraftReset(resetBrief, retireUnclaimedStudioIntent), [resetBrief]);
@@ -83,7 +89,7 @@ export function useDesignBrief(scene: DesignScenarioId | undefined) {
   }, [cloud, guest, scope, loginStatus, hasLiveBrief, scene]);
 
   return {
-    brief, setBrief, selectedBrandKit, setSelectedBrandKit, selectedSkills, setSelectedSkills,
-    selectedTemplates, setSelectedTemplates, manualPrompt, setManualPrompt, mention, setMention, resetBrief,
+    kitEpoch, kitReady, brief, setBrief, selectedBrandKit, setSelectedBrandKit, selectedSkills, setSelectedSkills,
+    selectedTemplates, setSelectedTemplates, manualPrompt: fallback?.text, setManualPrompt, mention, setMention, resetBrief,
   };
 }

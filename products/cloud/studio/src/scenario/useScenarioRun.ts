@@ -8,11 +8,11 @@ import {
   type ScenarioId,
   type ScenarioStepDefinition,
 } from '../../../shared/scenarios';
-import type {
-  PoolRef,
-  ScenarioCommand,
-  ScenarioRun,
-  ScenarioStepState,
+import {
+  isScenarioJobPending,
+  type ScenarioCommand,
+  type ScenarioRun,
+  type ScenarioStepState,
 } from '../../../shared/scenario-runs';
 import { ScenarioApiError, scenarioClient, scenarioRequest } from './scenarioClient';
 import { briefChanged, lostResponse, reconcileBrief } from './useBriefAutosave';
@@ -107,12 +107,19 @@ export type UseScenarioRunResult = ScenarioRunApi & {
   reload: () => void;
 };
 
+type PendingRequest = {
+  requestId: string;
+  revision: number;
+  command: ScenarioCommand;
+  stepIds: string[];
+};
+
 type RequestScope = {
   scenarioId: ScenarioId;
   runId: string | null;
   run: ScenarioRun | null;
   edits: ScenarioEdits;
-  requests: Map<string, { requestId: string; revision: number; command: ScenarioCommand; targets: string[] }>;
+  requests: Map<string, PendingRequest>;
   busy: Map<string, number>;
   refreshing?: Promise<void>;
   creating?: Promise<ScenarioRun>;
@@ -141,23 +148,28 @@ function stableArgsSignature(command: ScenarioCommand, args: Record<string, unkn
   return `${command}:${JSON.stringify(filtered)}`;
 }
 
-function poolTarget(ref: PoolRef): string {
-  switch (ref.type) {
-    case 'asset': return JSON.stringify([ref.type, ref.assetId, ref.versionId]);
-    case 'text': return JSON.stringify([ref.type, ref.stepId, ref.iterationId]);
-    default: return JSON.stringify([ref.type, ref.projectId]);
-  }
-}
-
-// Only a successful write to the same target supersedes a lost receipt.
-function saveTargets(run: ScenarioRun | null, intent: string, command: ScenarioCommand, args: Record<string, unknown>): string[] {
-  if (command === 'add_iteration') return [JSON.stringify([command, intent, args.stepId])];
-  if (command === 'add_pool' && Array.isArray(args.items)) return args.items.map(item => poolTarget(item.ref));
-  if (command === 'remove_pool') {
-    const item = run?.pool.find(item => item.id === args.poolItemId);
-    if (item) return [poolTarget(item.ref)];
-  }
-  return [];
+// Every accepted snapshot advances the comparison, so even a temporary
+// promotion retires the old receipt. Only our request can add our version.
+function superseded(request: PendingRequest, previous: ScenarioRun | null, next: ScenarioRun) {
+  if (!RETAIN_REQUEST.has(request.command)) return true;
+  if (request.command === 'export') return request.revision < next.revision;
+  return request.stepIds.some(id => {
+    const before = previous?.steps[id];
+    const after = next.steps[id];
+    if (!before || !after) return false;
+    const own = after.iterations.find(item => item.requestId === request.requestId);
+    // Pending jobs are acknowledged locally, even if another version becomes active.
+    if (own?.job && isScenarioJobPending(own.job.state)) return false;
+    const count = before.iterations.length;
+    if (before.iterations.some((item, index) => item.id !== after.iterations[index]?.id)) return true;
+    const activeChanged = before.activeIterationId !== after.activeIterationId;
+    // Generation appends a job first. Sync may activate its output later.
+    if (after.iterations.length === count) {
+      return activeChanged && !(own?.job && !before.activeIterationId && after.activeIterationId === own.id);
+    }
+    if (!own || after.iterations.length !== count + 1 || after.iterations[count] !== own) return true;
+    return after.activeIterationId !== own.id && (!own.job || activeChanged);
+  });
 }
 
 async function sendCommand<T>(
@@ -165,35 +177,57 @@ async function sendCommand<T>(
   intent: string,
   command: ScenarioCommand,
   args: Record<string, unknown>,
+  readCurrent?: () => Promise<void>,
 ): Promise<T> {
   const revision = draft.run?.revision ?? 0;
   const retain = RETAIN_REQUEST.has(command);
   const providedId = retain && typeof args.requestId === 'string' ? args.requestId : undefined;
   // Brief retries reconcile the submitted fields against the latest run.
   const key = providedId || command === 'update_brief' ? null : JSON.stringify([intent, stableArgsSignature(command, args)]);
-  const request = (key && draft.requests.get(key)) || {
+  const retry = key ? draft.requests.get(key) : undefined;
+  const request = retry ?? {
     requestId: providedId ?? makeScenarioRequestId(command === 'create' ? intent : 'mut'),
     revision,
     command,
-    targets: saveTargets(draft.run, intent, command, args),
+    stepIds: typeof args.stepId === 'string' ? [args.stepId]
+      : args.recordIteration && Array.isArray(args.items) ? args.items.flatMap(item => item.stepId ?? item.ref?.stepId ?? []) : [],
   };
   if (key) draft.requests.set(key, request);
   const forget = () => {
     if (key && draft.requests.get(key) === request) draft.requests.delete(key);
   };
   try {
+    // A refreshed run can already confirm the accepted job. Consume that result once.
+    if (retry && draft.run) {
+      const iteration = draft.run.steps[request.stepIds[0]]?.iterations.find(item => item.requestId === request.requestId);
+      if (iteration?.job) {
+        forget();
+        return { run: draft.run, iteration, job: { ...iteration.job, id: iteration.job.jobId } } as T;
+      }
+    }
     const result = await scenarioRequest<T>(command, {
       ...args, requestId: request.requestId,
       ...(!COMMANDS_WITHOUT_REVISION.has(command) && { expectedRevision: request.revision }),
     });
     if (result == null) throw new TypeError('Incomplete workflow response');
-    forget();
-    if (request.targets.length) {
-      for (const [id, previous] of draft.requests) {
-        if (previous.revision <= request.revision && previous.targets.some(target => request.targets.includes(target))) {
-          draft.requests.delete(id);
-        }
+    // A receipt contains the run at commit time. Check the live run before
+    // acknowledging a replay, even if no focus refresh followed a remote edit.
+    const receipt = result as { run?: ScenarioRun; iteration?: { id: string; job?: unknown }; poolItemIds?: string[] };
+    if (retry && key && readCurrent && !receipt.iteration?.job && (receipt.iteration || receipt.poolItemIds)) {
+      await readCurrent();
+      const removed = receipt.poolItemIds?.some(id => !draft.run?.pool.some(item => item.id === id));
+      if (removed || draft.requests.get(key) !== request) {
+        forget();
+        return sendCommand<T>(draft, intent, command, args);
       }
+      forget();
+      return { ...result, run: draft.run };
+    }
+    forget();
+    // A newer snapshot can overtake even the first response.
+    if (receipt.iteration && !receipt.iteration.job && draft.run && receipt.run && draft.run.revision > receipt.run.revision
+      && draft.run.steps[request.stepIds[0]]?.activeIterationId !== receipt.iteration.id) {
+      throw new ScenarioApiError('SCENARIO_CONFLICT', 'Active version changed elsewhere');
     }
     return result;
   } catch (error) {
@@ -275,11 +309,8 @@ export function useScenarioRun({
   const applyRun = useCallback((target: RequestScope, next: ScenarioRun, detectNewPool = false) => {
     const prev = target.run;
     if (prev && (prev.id !== next.id || prev.revision > next.revision)) return;
-    // A fresh read ends setter retries. Exports hash the live revision.
     for (const [key, request] of target.requests) {
-      if (!RETAIN_REQUEST.has(request.command) || (request.command === 'export' && request.revision < next.revision)) {
-        target.requests.delete(key);
-      }
+      if (superseded(request, prev, next)) target.requests.delete(key);
     }
     if (prev?.revision === next.revision && JSON.stringify(prev) === JSON.stringify(next)) return;
     reconcileBrief(target.edits.brief, next.brief);
@@ -492,7 +523,11 @@ export function useScenarioRun({
           if (patch && briefChanged(draft.edits.brief, current.brief, latest.brief, patch)) {
             throw new ScenarioApiError('SCENARIO_CONFLICT', 'Brief changed elsewhere');
           }
-          return sendCommand<T>(draft, intent, command, { ...args, runId: latest.id });
+          return sendCommand<T>(draft, intent, command, { ...args, runId: latest.id }, async () => {
+            const fresh = await scenarioClient.get(latest.id);
+            assertOwner();
+            applyRun(draft, fresh.run, true);
+          });
         };
         const result = await send().catch(async error => {
           if (!(error instanceof ScenarioApiError && error.code === 'SCENARIO_CONFLICT')) throw error;

@@ -3,7 +3,10 @@ import { registerFrameUploadCases } from './assetFrameUploadTestCases';
 import { Activity, act, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { beginPrivateOwnerVerification, setPrivateSwrIdentity } from './swrCache';
+import { beginPrivateOwnerVerification, refreshPrivateSwrAfterSignIn, setPrivateSwrIdentity } from './swrCache';
+import { SkillsPage } from './SkillsPage';
+import { findTechniqueStudio } from '../../../shared/studio-catalog';
+import { useStudioDraftBoundary } from './useStudioDraftBoundary';
 import { AssetPicker } from './AssetBrowser';
 import { AssetsPage, preloadAssetsPageSubsurfaces } from './AssetsPage';
 import type { AssetDraft } from './AssetComposer';
@@ -3150,4 +3153,63 @@ it('uploads a reference clip unchanged in home video creation and enforces the c
   vi.mocked(uploadLibraryAsset).mockClear();
   await act(async () => { lastComposerOnUploadFiles!([file], 'drop'); });
   expect(uploadLibraryAsset).not.toHaveBeenCalled();
+});
+
+it.each([false, true])('keeps a creator seeded by a library asset only for a known owner (verified %s)', async verified => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
+  const owner = { userId: 'first', workspaceId: 'team' };
+  const field = () => container.querySelector<HTMLInputElement>('[aria-label="Creation draft"]');
+  records.get('A')!.versions[0].prompt = 'Private image';
+  try {
+    if (verified) setPrivateSwrIdentity(owner);
+    await render();
+    await openCreator();
+    expect(field()?.dataset.prompt).toBe('Private image');
+    await act(async () => {
+      if (verified) refreshPrivateSwrAfterSignIn(owner);
+      else setPrivateSwrIdentity(owner);
+    });
+    expect(field()?.dataset.prompt).toBe(verified ? 'Private image' : undefined);
+  } finally {
+    await act(async () => { setPrivateSwrIdentity(null); });
+  }
+});
+
+it('drops an unverified asset selection on first sign-in', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
+  try {
+    await act(async () => root.render(<AssetPicker onClose={vi.fn()} onPick={vi.fn()} />));
+    await flush();
+    await click('Picture A');
+    records.delete('A');
+    await act(async () => { setPrivateSwrIdentity({ userId: 'first', workspaceId: 'team' }); });
+    await flush();
+    expect(document.body.textContent).not.toContain('Picture A');
+    expect(button('Picture B')).toBeDefined();
+  } finally {
+    await act(async () => { setPrivateSwrIdentity(null); });
+  }
+});
+
+it('retires a Skills brief populated from a private asset before first sign-in', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
+  const studio = findTechniqueStudio('shorts')!;
+  const id = studio.techniques[0];
+  let boundary!: ReturnType<typeof useStudioDraftBoundary>;
+  function Page() {
+    boundary = useStudioDraftBoundary();
+    return <SkillsPage studio={studio} briefs={boundary.skillBriefs.current} skillId={id} onSkillChange={vi.fn()} />;
+  }
+  try {
+    await act(async () => root.render(<Page />));
+    await click('Choose an asset');
+    await click('Picture A');
+    await click('Use selected version');
+    expect(boundary.skillBriefs.current.get(id)?.reference?.assetId).toBe('A');
+    await act(async () => { setPrivateSwrIdentity({ userId: 'first', workspaceId: 'team' }); });
+    expect(boundary.skillBriefs.current.has(id)).toBe(false);
+    expect(container.textContent).not.toContain('Picture A');
+  } finally {
+    await act(async () => { setPrivateSwrIdentity(null); });
+  }
 });

@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act, type ComponentProps } from 'react';
+import { Activity, act, type ComponentProps } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { expect, it, vi } from 'vitest';
@@ -9,21 +9,26 @@ import { setCloudFeatureOverridesForTest } from '../utils/cloudFeatures';
 import { RouteViewport } from '../router/RouteViewport';
 import { setCachedCloudDisklessMode } from '../utils/cloudRuntime';
 import { readPersistedStudioDrafts, savePersistedStudioDraft } from './authRecoveryStore';
-import { setPrivateSwrIdentity } from './swrCache';
+import { refreshPrivateSwrAfterSignIn, setPrivateSwrIdentity } from './swrCache';
 import { useStudioDraftBoundary } from './useStudioDraftBoundary';
 import { readWorkspacePage } from './workspacePageRouting';
-import type { AssetComposer } from './AssetComposer';
+import type { AssetComposer, AssetDraft } from './AssetComposer';
 
 let activeWorkspace: { id: string; externalWorkspaceId: string } | undefined;
 
+let currentDraft: AssetDraft;
 vi.mock('./AssetComposer', () => ({
-  AssetComposer: ({ draft }: ComponentProps<typeof AssetComposer>) => <textarea readOnly value={draft.prompt} />,
+  AssetComposer: ({ draft }: ComponentProps<typeof AssetComposer>) => {
+    currentDraft = draft;
+    return <textarea readOnly value={draft.prompt} />;
+  },
 }));
 vi.mock('./AccountSettings', async original => ({
   ...await original<typeof import('./AccountSettings')>(),
   useAccountSummary: () => ({ account: { state: 'signed-in', activeWorkspace }, refresh: vi.fn() }),
 }));
-vi.mock('./assetClient', () => ({ assetRequest: async () => ({ jobs: [], assets: [], total: 0, nextOffset: null }) }));
+let jobs: unknown[] = [];
+vi.mock('./assetClient', () => ({ assetRequest: async () => ({ jobs, assets: [], total: 0, nextOffset: null }) }));
 vi.mock('./gatewayClient', () => ({ gatewayRequest: async () => ({}) }));
 vi.mock('../super-agent/GameBuildReadyNotice', () => ({ GameBuildReadyNotice: () => null }));
 
@@ -118,6 +123,58 @@ it.each([false, true])('retires the kept-alive /assets composer on account chang
   } finally {
     await act(async () => root.unmount());
     router.dispose();
+    setPrivateSwrIdentity(null);
+    setCachedCloudDisklessMode(null);
+    vi.unstubAllGlobals();
+    container.remove();
+  }
+});
+
+it.each(['unknown owner', 'hidden', 'same owner', 'guest'])('isolates the standalone creator on account publication (%s)', async source => {
+  globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const container = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(container);
+  const owner = { userId: 'first', workspaceId: 'one' };
+  const prompt = source === 'guest' ? 'Guest drawing' : 'Private drawing';
+  const field = () => container.querySelector('textarea');
+  let boundary!: ReturnType<typeof useStudioDraftBoundary>;
+  function Library({ hidden }: { hidden: boolean }) {
+    boundary = useStudioDraftBoundary();
+    return <Activity mode={hidden ? 'hidden' : 'visible'}><AssetsPage active /></Activity>;
+  }
+  const show = (hidden = false) => act(async () => root.render(<Library hidden={hidden} />));
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({})));
+  setCachedCloudDisklessMode(true);
+  if (source === 'same owner') setPrivateSwrIdentity(owner);
+  if (source === 'guest') savePersistedStudioDraft('assets/create', { modality: 'image', prompt, references: [] });
+  else jobs = [{ id: 'job', prompt, modality: 'image', model: { id: 'fixture', label: 'Fixture' },
+    saveToLibrary: true, state: 'completed', createdAt: 1, updatedAt: 1 }];
+  try {
+    await show();
+    if (source !== 'guest') {
+      await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="View tasks"]')!.click());
+      await act(async () => document.querySelector<HTMLButtonElement>('.om-task-item')!.click());
+      await act(async () => { await vi.dynamicImportSettled(); });
+    }
+    expect(field()?.value).toBe(prompt);
+    savePersistedStudioDraft('assets/create', currentDraft);
+    boundary.studioDrafts.current.set('parked', currentDraft);
+    savePersistedStudioDraft('parked', currentDraft);
+    if (source === 'hidden') await show(true);
+    jobs = [];
+    await act(async () => {
+      if (source === 'same owner') refreshPrivateSwrAfterSignIn(owner);
+      else setPrivateSwrIdentity({ userId: 'second', workspaceId: 'two' });
+    });
+    if (source === 'hidden') await show();
+    const keep = source === 'guest' || source === 'same owner';
+    expect(field()?.value).toBe(keep ? prompt : undefined);
+    expect(readPersistedStudioDrafts()['assets/create']?.prompt).toBe(keep ? prompt : undefined);
+    expect(readPersistedStudioDrafts().parked?.prompt).toBe(keep ? prompt : undefined);
+    expect(boundary.studioDrafts.current.get('parked')?.prompt).toBe(keep ? prompt : undefined);
+  } finally {
+    jobs = [];
+    await act(async () => root.unmount());
     setPrivateSwrIdentity(null);
     setCachedCloudDisklessMode(null);
     vi.unstubAllGlobals();

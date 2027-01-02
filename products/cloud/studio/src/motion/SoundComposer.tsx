@@ -1,4 +1,4 @@
-import { useGenerationSubmit } from './useStudioDraftBoundary';
+import { useGenerationSubmit, usePrivateDraftReady } from './useStudioDraftBoundary';
 import { RemixIcon } from '../icons/RemixIcons';
 import { DockableModeComposer } from '../composer/DockableModeComposer';
 import { HomeMediaPrompt } from '../composer/HomeMediaPrompt';
@@ -124,6 +124,7 @@ export function SoundComposer({
   const { busy, setBusy, mounted, submitRef, beginGeneration } = useGenerationSubmit(Boolean(home));
 
   const cloudWeb = useCloudWebMode();
+  const draftReady = usePrivateDraftReady(cloudWeb, draft.privateEpoch);
   const knownCloudGuest = useIsKnownCloudGuest();
   const { account } = useAccountSummary({ eager: cloudWeb });
   const cloudGuestSubmit = cloudWeb && (knownCloudGuest || studio.guestPreview || account?.state === 'signed-out');
@@ -216,13 +217,14 @@ export function SoundComposer({
   const promptTooLong = draft.prompt.length > promptMaxLength;
   const promptReady = Boolean(draft.prompt.trim()) || !promptRequired;
   const referencesReady = draft.references.length >= minReferences && (maxReferences === 0 || draft.references.length <= maxReferences);
-  const canSubmit = !busy && (!home || (promptReady && referencesReady && !promptTooLong)) && (cloudGuestSubmit || Boolean(selected && !accountNotIncluded && promptReady && referencesReady));
+  const canSubmit = draftReady && !busy && (!home || (promptReady && referencesReady && !promptTooLong)) && (cloudGuestSubmit || Boolean(selected && !accountNotIncluded && promptReady && referencesReady));
 
   const cjkLocale = locale === 'zh-CN' || locale === 'ja';
   const tags = tabId === 'sfx' ? SOUND_SFX_TAGS : SOUND_MUSIC_TAGS;
   const showStarterChips = effectiveTab === 'music' || effectiveTab === 'sfx' || effectiveTab === 'speech';
 
   const submit = async (autoRetry?: { submission?: ChatSubmission }): Promise<void> => {
+    if (!draftReady) return;
     if (!selected || accountNotIncluded || !promptReady || promptTooLong || !referencesReady || busy) return;
     const submission = autoRetry ? autoRetry.submission : captureChatSubmission();
     const generation = beginGeneration(submission, Boolean(autoRetry));
